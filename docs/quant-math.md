@@ -66,3 +66,30 @@ next to every Sharpe ratio, and when it can't be fetched the page says "at a 0% 
 ## What these numbers don't say
 
 They describe the past. None of them says what happens next, and none is advice.
+
+## The Lab's calculators (quant.py and dashboard/static/calc.js)
+
+The same sums live in both files; `tests/test_calc.py` runs the page's copy in node and checks it gives Python's answers.
+They work on numbers the owner types (some start from a company's own filed numbers). None of them is a forecast.
+
+- **Options (Black-Scholes).** d1 = [ln(S/K) + (r − q + σ²/2)T] / (σ√T), d2 = d1 − σ√T.
+  Call = S e^(−qT) N(d1) − K e^(−rT) N(d2); put = K e^(−rT) N(−d2) − S e^(−qT) N(−d1). N is the normal curve's area
+  to the left (`math.erf` in Python; in JavaScript a power series near zero and a continued fraction further out,
+  matching to about 1e-14). Greeks: delta, gamma, vega per volatility point, theta per calendar day, rho per rate point.
+  Check: S = K = 100, one year, 5%, 20% gives call 10.4506 and put 5.5735, and call − put = S − K e^(−rT).
+- **Discounted cash flow.** Cash grows at g for n years, each year's worth today = cash ÷ (1 + d)^year; after year n
+  it grows at g∞ for ever, worth (next year's cash) ÷ (d − g∞) at year n, brought back the same way. Add cash, take
+  away long-term debt, divide by diluted shares. Needs d > g∞. Starting cash flow: the last four saved quarters of
+  operating cash flow minus capital spending, only when both have the same four quarters in a row.
+- **Compound growth.** Each year: value × (1 + r) + the amount added.
+- **Real return.** (1 + return) ÷ (1 + inflation) − 1 (not return − inflation). Inflation can start from CPI's change
+  over a year, asked from FRED live on the private copy.
+- **Value at risk (historical).** Sort the last year's daily returns; at 95% the loss on the day 5% of the way up
+  from the worst; expected shortfall is the average of the days worse than that. Needs 100 days.
+- **Two holdings.** σ_mix = √(wA²σA² + wB²σB² + 2 wA wB ρ σA σB); below the weighted average whenever ρ < 1.
+
+## Recession watch (sources/macro.py `standing`)
+
+Each measure's monthly values since 1990 (FRED averages daily and weekly ones into months). The newest month is
+placed among them: the share of months at or below it, the lowest, highest and middle month. Like with like: a single
+day or week is never ranked against monthly averages. It describes; it doesn't forecast.
