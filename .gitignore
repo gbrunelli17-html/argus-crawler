@@ -23,3 +23,6 @@ data-backup-overnight/
 
 # built from Tiingo prices (internal use only) and simulated paper results: kept off the public repo until the owner decides
 docs/quant-report.md
+
+# the agents map's dot grid (public-domain geography, made by tools/us_dots.py): the one JSON file that is code, not data
+!dashboard/static/us-dots.json
