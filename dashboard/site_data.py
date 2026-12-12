@@ -9,6 +9,7 @@ import json
 from datetime import date, timedelta
 
 import quant
+from sources import schedules
 from dashboard.view import RULE_TITLES
 from dashboard.workspace import KIND, KIND_NAMES
 
@@ -200,6 +201,17 @@ def short_data(shorts, short_interest):
     return out
 
 
+def daily_time():
+    """"7:00" when the daily check is installed, else None. Never fails the build (one broken source never crashes)."""
+    try:
+        import schedule
+        st = schedule.state()
+        return st["at"] if st.get("on") else None
+    except Exception as ex:
+        print(f"  couldn't read the daily schedule: {str(ex)[:80]}")
+        return None
+
+
 def build(found, fstats, filings, companies_saved, sector_of, sector_order, outside, public, extra):
     """The whole object. extra: {"prices", "study", "paper_folder", "price_coverage", "sources", "checks"}."""
     data = {
@@ -214,12 +226,14 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
         "trades": trades(filings, (date.today() - timedelta(days=365)).isoformat()),   # SEC Form 4: public
         "owners": owners(outside.get("holdings_13f")),                                  # SEC Form 13F: public
         "sources": extra.get("sources") or [],
+        # official release calendars (Fed, EIA; FINRA on the private copy), the next eight weeks
+        "sched": schedules.events(date.today(), date.today() + timedelta(days=56), private=not public),
         "checks": extra.get("checks") or [],
     }
     if not public:
         data["names"] = {"px": "Tiingo", "news": "Finnhub",   # the providers' names: private copy only (site.js)
                          # the Short selling tab's words: they name FINRA's two measures, so they live here, private only
-                         "shorts": {"vol": "Off-exchange short volume, each day", "si": "Short interest, each settlement date",
+                         "shorts": {"cal": ", and FINRA's short interest dates", "vol": "Off-exchange short volume, each day", "si": "Short interest, each settlement date",
                                     "volShare": "Short volume share, latest day", "siLatest": "Short interest, latest",
                                     "volNote": "The share of the day's off-exchange volume (trades not on an exchange) that was marked short. "
                                                "Market makers short to fill buy orders, so this is not a count of bets against the company, "
@@ -236,6 +250,7 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
         data["paper"] = paper(extra["paper_folder"]) if extra.get("paper_folder") else None
         data["priceCoverage"] = extra.get("price_coverage")
         # dated filings and insider trades for the marks under each private price chart (the last year and a bit)
+        data["daily"] = daily_time()                       # when the daily check runs (this Mac's schedule): private
         data["shorts"] = short_data(outside.get("shorts"), outside.get("short_interest"))   # FINRA: private only
         data["ev"] = events(filings, (date.today() - timedelta(days=380)).isoformat())
     return data

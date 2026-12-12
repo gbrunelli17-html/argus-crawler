@@ -385,35 +385,51 @@ page("dashboards", "markets", () => {
         $$("#dashAll .pnl").forEach(p => p.hidden = b.dataset.k !== "All" && p.dataset.k !== b.dataset.k); }); } };
 });
 
-// ---- Calendar: every expected report as an event; a live countdown to the next one, a strip of the coming weeks
+// ---- Calendar: the watched companies' expected reports (SEC deadlines) and the official release calendars (Fed,
+// EIA; FINRA on the private copy), with a live countdown to the next one and a strip of the coming weeks
+// a New York wall-clock time as a moment: the offset (EST or EDT) is read from the browser's own time-zone data
+function nyTime(d, hhmm) {
+  const [h, m] = hhmm.split(":").map(Number), guess = Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10), h + 5, m);
+  const nyHour = +new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(guess);
+  return new Date(guess - (nyHour - h) * 36e5);
+}
+const CAL_KINDS = [["all", "Everything"], ["10-Q", "10-Q"], ["10-K", "10-K"], ["fed", "The Fed"], ["eia", "Energy"], ...(PRIVATE ? [["finra", "FINRA"]] : [])];
 page("calendar", "markets", (wk) => {
   const today = daysAgo(0), until = daysAgo(-56);
-  const items = D.cos.filter(c => c.due && c.due >= today && c.due <= until).map(c => ({ d: c.due, t: c.t, form: c.dueForm, sector: c.sector, period: c.duePeriod })).sort((a, b) => a.d.localeCompare(b.d) || a.t.localeCompare(b.t));
+  const filings = D.cos.filter(c => c.due && c.due >= today && c.due <= until).map(c => ({ d: c.due, time: null, kind: c.dueForm, t: c.t,
+    what: `${esc(coBy[c.t]?.name || c.t)}: ${c.dueForm} expected`, note: `for the period ending ${c.duePeriod ? fmt.day(c.duePeriod) : "?"}; the SEC deadline, by the end of the day`, label: c.sector }));
+  const sched = (D.sched || []).filter(e => e.d >= today).map(e => ({ ...e, what: esc(e.what), label: { fed: "Federal Reserve", eia: "EIA", finra: "FINRA" }[e.kind] }));
+  const items = [...filings, ...sched].sort((a, b) => a.d.localeCompare(b.d) || (a.time || "99").localeCompare(b.time || "99"));
+  // when each one happens: a published time in New York; a filing deadline at the end of its day; otherwise the day's start
+  const at = e => e.time ? nyTime(e.d, e.time) : nyTime(e.d, e.t ? "23:59" : "00:00");
+  const next = items.find(e => at(e) > Date.now());
   const monday = d => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
   const weeks = []; for (let k = 0; k < 8; k++) { const x = new Date(monday(today) + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + 7 * k); weeks.push(x.toISOString().slice(0, 10)); }
-  let week = weeks.includes(wk) ? wk : (items.length ? monday(items[0].d) : weeks[0]), form = "all";
-  const next = items[0];
-  const list = () => { const end = new Date(week + "T12:00:00Z"); end.setUTCDate(end.getUTCDate() + 6); const e = end.toISOString().slice(0, 10);
-    const xs = items.filter(i => i.d >= week && i.d <= e && (form === "all" || i.form === form));
-    return xs.map(i => `<li class="click" data-go="#company/${i.t}/ahead"><span class="d when">${fmt.day(i.d)}</span><div><span class="t"><b>${i.t}</b> ${esc(coBy[i.t]?.name || i.t)}: ${i.form} expected</span><span class="note"> for the period ending ${i.period ? fmt.day(i.period) : "?"}</span></div><span class="note">${esc(i.sector)}</span></li>`).join("")
-      || `<li><span></span><span class="note">No ${form === "all" ? "report" : form} is expected that week.</span></li>`; };
+  const endOf = w => { const e = new Date(w + "T12:00:00Z"); e.setUTCDate(e.getUTCDate() + 6); return e.toISOString().slice(0, 10); };
+  let week = weeks.includes(wk) ? wk : next && weeks.includes(monday(next.d)) ? monday(next.d) : weeks[0], kind = "all";   // opens on the next event's week
+  const list = () => { const xs = items.filter(i => i.d >= week && i.d <= endOf(week) && (kind === "all" || i.kind === kind));
+    return xs.map(i => `<li${i.t ? ` class="click" data-go="#company/${i.t}/ahead"` : ""}><span class="d when">${fmt.day(i.d)}${i.time ? `<br><span class="note">${i.time} ET</span>` : ""}</span>
+      <div><span class="t">${i.t ? `<b>${i.t}</b> ` : ""}${i.what}</span><span class="note"> ${esc(i.note)}</span></div>
+      <span class="note">${i.src ? `<a href="${esc(i.src)}" target="_blank" rel="noopener">${esc(i.label)} ↗</a>` : esc(i.label)}</span></li>`).join("")
+      || `<li><span></span><span class="note">Nothing of this kind that week.</span></li>`; };
   const html = `<div class="page-head center"><p class="crumb">${crumbOf("markets", "Calendar")}</p><h1 class="display d1">Calendar</h1>
-      <p class="lede">The reports the watched companies are expected to file in the next eight weeks. Each date is the SEC's deadline worked out from the company's last report and filer category: a company can file earlier, and none of these dates were announced by the companies.</p>
-      ${next ? `<p class="cap" style="margin-top:var(--s6)">Next deadline</p><div class="count" id="countdown">–</div>
-      <h2 class="next-ev">${esc(coBy[next.t]?.name || next.t)}, ${next.form}</h2><p class="note">${fmt.day(next.d)}, by the end of the day. ${items.filter(i => i.d === next.d).length > 1 ? `${items.filter(i => i.d === next.d).length} companies share that deadline.` : ""}</p>` : ""}</div>
-    ${items.length ? `<div class="week" id="week">${weeks.map(w => { const e = new Date(w + "T12:00:00Z"); e.setUTCDate(e.getUTCDate() + 6); const n = items.filter(i => i.d >= w && i.d <= e.toISOString().slice(0, 10)).length;
-        return `<button type="button" data-w="${w}" aria-pressed="${w === week}">Week of<b>${fmt.day(w)}</b><span class="note">${n} expected</span></button>`; }).join("")}</div>
-    <div class="filters" id="calF" style="margin:var(--s5) 0 var(--s4)">${[["all", "Every report"], ["10-Q", "10-Q"], ["10-K", "10-K"]].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === form}">${l}</button>`).join("")}</div>
-    <ul class="rows cal" id="calList">${list()}</ul>` : missing("No report deadlines fall in the next eight weeks for the saved companies.")}` +
-    legal("SEC filing deadlines: 40 days after the quarter for a 10-Q and 60 days after the year for a 10-K (large accelerated filers), longer for smaller filers. Fed, FINRA and EIA dates are left out: their schedules aren't fetched, so they aren't guessed.");
+      <p class="lede">What's due in the next eight weeks: the watched companies' expected reports, the Fed's meetings and EIA's weekly releases${D.names?.shorts?.cal || ""}. Times in New York.</p>
+      ${next ? `<p class="cap" style="margin-top:var(--s6)">Next</p><div class="count" id="countdown">–</div>
+      <h2 class="next-ev">${next.t ? `<b>${next.t}</b> ` : ""}${next.what}</h2><p class="note">${fmt.day(next.d)}${next.time ? `, ${next.time} ET` : ""}. ${esc(next.note)}</p>` : ""}
+      ${D.daily ? `<p class="note">Our own check runs every day at ${D.daily} on this Mac.</p>` : ""}</div>
+    ${items.length ? `<div class="week" id="week">${weeks.map(w => { const n = items.filter(i => i.d >= w && i.d <= endOf(w)).length;
+        return `<button type="button" data-w="${w}" aria-pressed="${w === week}">Week of<b>${fmt.day(w)}</b><span class="note">${n} event${n === 1 ? "" : "s"}</span></button>`; }).join("")}</div>
+    <div class="filters" id="calF" style="margin:var(--s5) 0 var(--s4)">${CAL_KINDS.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === kind}">${l}<b>${k === "all" ? items.length : items.filter(i => i.kind === k).length}</b></button>`).join("")}</div>
+    <ul class="rows cal" id="calList">${list()}</ul>` : missing("Nothing scheduled in the next eight weeks.")}` +
+    legal(`Company reports: the SEC's deadline worked out from each company's last report and filer category (40 days after the quarter for a 10-Q, 60 after the year for a 10-K for large accelerated filers, longer for smaller ones); a company can file earlier, and none of these dates were announced by the companies. The Fed, EIA${PRIVATE ? " and FINRA" : ""} dates are copied from their own published calendars (checked 2026-12-12, each row links to its page); past the last date they publish, nothing is shown.`);
   let timer;
   return { title: "Calendar", html, stop: () => clearInterval(timer), after: () => {
-    if (next) { const end = new Date(next.d + "T23:59:59-05:00");
-      const tick = () => { let left = Math.max(0, Math.floor((end - Date.now()) / 1000)); const d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60), sec = left % 60;
+    if (next) { const end = at(next);
+      const tick = () => { const left = Math.max(0, Math.floor((end - Date.now()) / 1000)), d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60), sec = left % 60;
         const el = $("#countdown"); if (el) el.textContent = `${d}d ${String(h).padStart(2, "0")}h ${String(m).padStart(2, "0")}m ${String(sec).padStart(2, "0")}s`; };
       tick(); if (!Web.STILL) timer = setInterval(tick, 1000); }
     $("#week")?.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; week = b.dataset.w; $$("#week button").forEach(x => x.setAttribute("aria-pressed", x === b)); $("#calList").innerHTML = list(); });
-    $("#calF")?.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; form = b.dataset.k; $$("#calF button").forEach(x => x.setAttribute("aria-pressed", x === b)); $("#calList").innerHTML = list(); });
+    $("#calF")?.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; kind = b.dataset.k; $$("#calF button").forEach(x => x.setAttribute("aria-pressed", x === b)); $("#calList").innerHTML = list(); });
   } };
 });
 // ---- Companies: the watchlist web, then a sortable table ----
