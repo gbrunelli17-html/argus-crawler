@@ -97,7 +97,7 @@ CSS = r"""
   }
 
   /* the crawl stage */
-  :root { --spider:#d7f542; --spider-tip:#ff5fa2; }
+  :root { --spider:#e2e8f0; --spider-tip:#ffffff; }   /* starlight, the default swatch */
   /* charts drawn in Python write the data colours into each shape; on a light theme these rules swap in the theme's
      darker shades (CSS wins over an SVG's own fill/stroke attributes), so no chart code has to know the theme */
   html[data-mode="light"] [fill="#2bb3a3"] { fill:var(--up); } html[data-mode="light"] [stroke="#2bb3a3"] { stroke:var(--up); }
@@ -375,11 +375,12 @@ JS = r"""
   const rail = document.getElementById("rail"), thumb = document.getElementById("railThumb");
   const sbName = document.getElementById("sbName"), sbFig = document.getElementById("sbFig"), sbObs = document.getElementById("sbObs"), sbLive = document.getElementById("sbLive");
   const rep = document.getElementById("rep");
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // standing still: reduced motion, Settings → Animations off, or ?still (web.js decides, asked each time)
+  const isStill = () => window.Web ? Web.reduce() : matchMedia("(prefers-reduced-motion: reduce)").matches;
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const COLORS = __SPIDER_COLORS__;   // every spider colour (dashboard/themes.py)
   window.SPIDER_COLORS = COLORS;
-  let C = COLORS.lime;
+  let C = COLORS.starlight;
 
   let W = 0, H = 0, item = null, idx = -1, targets = [], scroll = 0, maxScroll = 0;
   let body = { x: 0, y: 0 }, legs = [], tethers = [], speed = 1, paused = false;
@@ -591,8 +592,50 @@ JS = r"""
   }
 
   // ---------- drawing ----------
+  // a star point: a bright dot with a soft halo and a faint cross, like a star in a photo (no halo in light mode)
+  function starPt(x, y, r, col, glow) {
+    if (glow) {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 5);
+      g.addColorStop(0, col + "8c"); g.addColorStop(1, col + "00");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 5, 0, 7); ctx.fill();
+      ctx.strokeStyle = col + "59"; ctx.lineWidth = .6;
+      ctx.beginPath(); ctx.moveTo(x - r * 4, y); ctx.lineTo(x + r * 4, y); ctx.moveTo(x, y - r * 4); ctx.lineTo(x, y + r * 4); ctx.stroke();
+    }
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  }
+  // the starlight spider: the same hips, knees and feet as the classic one (so it walks the same), painted as
+  // thin glowing lines with star-point joints and a two-part outlined body
+  function drawStarlight() {
+    // the crawl's document panel is dark in both modes, so the spider always glows here
+    const light = false, glow = true, leg = C.leg, tip = C.tip;
+    for (const t of tethers) {
+      const e = Math.min(1, t.age / .25), fade = t.age > t.life ? Math.max(0, 1 - (t.age - t.life) / .4) : 1;
+      const tx = t.p.x, ty = t.p.y - scroll, x = body.x + (tx - body.x) * e, y = body.y + (ty - body.y) * e;
+      ctx.globalAlpha = fade * .9; ctx.strokeStyle = t.pink ? tip : leg; ctx.lineWidth = 1;
+      ctx.shadowColor = glow ? C.glow : "transparent"; ctx.shadowBlur = glow ? 8 : 0;
+      ctx.beginPath(); ctx.moveTo(body.x, body.y + 6); ctx.lineTo(x, y); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < legs.length; i++) {
+      const l = legs[i], side = i < 5 ? -1 : 1;
+      const hip = { x: body.x + side * 4, y: body.y - 6 + (i % 5) * 3.2 };
+      const f = { x: l.foot.x, y: l.foot.y - scroll - (l.t < 1 ? Math.sin(l.t * Math.PI) * 10 : 0) };
+      const k = knee(hip, f, side);
+      ctx.shadowColor = glow ? C.glow : "transparent"; ctx.shadowBlur = glow ? 6 : 0;
+      ctx.strokeStyle = leg; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(hip.x, hip.y); ctx.lineTo(k.x, k.y); ctx.lineTo(f.x, f.y); ctx.stroke();
+      ctx.shadowBlur = 0;
+      starPt(k.x, k.y, 1.2, leg, glow); starPt(f.x, f.y, 1.7, tip, glow);
+    }
+    ctx.shadowColor = glow ? C.glow : "transparent"; ctx.shadowBlur = glow ? 10 : 0;
+    ctx.strokeStyle = leg; ctx.lineWidth = 1.2; ctx.fillStyle = light ? "#f4f5f6" : "#000";
+    ctx.beginPath(); ctx.ellipse(body.x, body.y - 8, 6, 7, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(body.x, body.y + 9, 8, 11, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.shadowBlur = 0; starPt(body.x, body.y + 9, 2, leg, glow);
+  }
   function draw() {
     ctx.clearRect(0, 0, W, H);
+    if (!(window.SETTINGS || {}).spiderClassic) { ctx.lineCap = "round"; ctx.lineJoin = "round"; drawStarlight(); return; }
     ctx.lineCap = "round"; ctx.lineJoin = "round";
     // tethers: long straight lines out to whatever it's reading
     for (const t of tethers) {
@@ -639,7 +682,7 @@ JS = r"""
       updateBar();
       $$(".row.scan").forEach(r => r.classList.remove("scan"));
       const row = document.querySelector(`.row[data-acc="${item.acc}"]`); if (row) row.classList.add("scan");
-      if (still) { targets.forEach(t => hit(t, true)); finish(); }
+      if (isStill()) { targets.forEach(t => hit(t, true)); finish(); }
     }, 400);
   }
   function updateBar() {
@@ -734,7 +777,10 @@ JS = r"""
       if (g.k > .95) mode = "read";
     } else if (mode === "done" && STAGE.length > 1 && clock - doneAt > (item.kind === "doc" ? 10 : 3)) next();   // give your own document's report time to be read
 
-    if (!still) stepLegs(dt);
+    // the one-spider rule (web.js): on screen (its page shown, or the pop-out open) it holds the token; off screen
+    // it lets go so another page's spider may walk. Nothing else about the crawl changes.
+    if (popup || cv.offsetParent) Web.spider.take("crawl"); else Web.spider.give("crawl");
+    if (!isStill()) stepLegs(dt);
     inner.style.transform = `translateY(${-scroll}px)`;
     thumb.style.top = (maxScroll ? scroll / maxScroll * 100 : 0) + "%";
     updPage();

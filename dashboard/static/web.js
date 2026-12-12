@@ -132,5 +132,37 @@ const Web = (() => {
     return { go };
   }
 
-  return { STILL, get REDUCE() { return reduce(); }, reduce, fit, draw, spin, line, sky, twinkle };
+  // One spider moving at a time, on the whole screen (pop-out window included). A spider that wants to walk asks
+  // for the token; while someone else holds it, it stands still. Live crawl asks whenever it is on screen, so it
+  // always wins; the home page and the agents map only walk when it is free.
+  const token = { who: null };
+  const spider = {
+    take: id => { if (!token.who || token.who === id) { token.who = id; return true; } return false; },
+    give: id => { if (token.who === id) token.who = null; },
+    holder: () => token.who,
+  };
+
+  // a small starlight spider (the approved look: thin glowing legs, star-point feet, a two-part body) at (x, y),
+  // facing `heading` (radians; 0 = right). `phase` moves the legs: change it as it walks, keep it to stand still.
+  function walker(c, x, y, heading, phase, size = 1, light = false) {
+    const col = light ? "#2a2e34" : "#e2e8f0", s = size;
+    c.save(); c.translate(x, y); c.rotate(heading + Math.PI / 2); c.lineCap = "round";
+    c.shadowColor = light ? "transparent" : "rgba(226,232,240,.6)"; c.shadowBlur = light ? 0 : 6;
+    c.strokeStyle = col; c.lineWidth = 1;
+    for (let i = 0; i < 4; i++) for (const side of [-1, 1]) {
+      const swing = Math.sin(phase + i * 1.6 + (side > 0 ? Math.PI : 0)) * .22;   // the legs on each side move in turn
+      const a = (side > 0 ? 0 : Math.PI) + side * (-.9 + i * .55 + swing);
+      const hx = side * 2 * s, hy = (-2 + i * 1.4) * s;
+      const kx = hx + Math.cos(a) * 7 * s, ky = hy + Math.sin(a) * 7 * s - 3 * s;
+      const fx = kx + Math.cos(a + side * .5) * 7 * s, fy = ky + Math.sin(a + side * .5) * 7 * s + 2 * s;
+      c.beginPath(); c.moveTo(hx, hy); c.lineTo(kx, ky); c.lineTo(fx, fy); c.stroke();
+      c.fillStyle = light ? col : "#ffffff"; c.beginPath(); c.arc(fx, fy, .9 * s, 0, 7); c.fill();
+    }
+    c.fillStyle = light ? "#f4f5f6" : "#000"; c.lineWidth = 1.1;
+    c.beginPath(); c.ellipse(0, -3.5 * s, 2.6 * s, 3 * s, 0, 0, 7); c.fill(); c.stroke();
+    c.beginPath(); c.ellipse(0, 4 * s, 3.4 * s, 4.6 * s, 0, 0, 7); c.fill(); c.stroke();
+    c.restore();
+  }
+
+  return { STILL, get REDUCE() { return reduce(); }, reduce, fit, draw, spin, line, sky, twinkle, spider, walker };
 })();

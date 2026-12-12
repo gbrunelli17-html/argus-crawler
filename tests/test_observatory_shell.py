@@ -21,6 +21,30 @@ class MotionTest(unittest.TestCase):
         self.assertIn("if (reduce())", tw)
 
 
+class SpiderTest(unittest.TestCase):
+    CRAWL = (ROOT / "dashboard" / "crawler.py").read_text()
+    SITE = (ROOT / "dashboard" / "static" / "site.js").read_text()
+
+    def test_starlight_is_the_default_and_the_classic_look_is_a_setting(self):
+        self.assertIn("function drawStarlight", self.CRAWL)
+        self.assertIn("spiderClassic", self.CRAWL)
+        self.assertIn("let C = COLORS.starlight", self.CRAWL)
+        from dashboard import themes
+        self.assertIn("spiderClassic: false", (ROOT / "dashboard" / "settings.py").read_text())
+        self.assertIn("starlight", themes.SPIDERS)
+
+    def test_one_spider_moves_at_a_time(self):
+        self.assertIn("const spider = {", WEB)
+        self.assertIn('Web.spider.take("crawl")', self.CRAWL)          # Live crawl takes it whenever it's on screen
+        for who in ("home", "map"):                                     # the others only walk when they hold it
+            self.assertIn(f'Web.spider.take("{who}")', self.SITE)
+            self.assertIn(f'Web.spider.give("{who}")', self.SITE)
+
+    def test_crawl_stands_still_when_motion_is_off(self):
+        self.assertIn("Web.reduce()", self.CRAWL)
+        self.assertIn("if (!isStill()) stepLegs(dt);", self.CRAWL)
+
+
 class ShellTest(unittest.TestCase):
     def test_one_twinkle_canvas_and_a_spider_wordmark(self):
         from dashboard import site

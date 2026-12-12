@@ -48,6 +48,7 @@ HEAD_JS = r"""<script>
     tabCounts: true,           // the numbers on the tabs
     width: "normal",           // page width: normal / wide / full
     motion: true,              // small animations (tab change, hovers); off = none at all
+    spiderClassic: false,      // the Live crawl spider as it was before the starlight look (thicker lines, a box body)
     bpTop: 6,                  // Big picture: companies in "Where to look first"
     bpSince: true,             // Big picture: "new since you last looked"
     bpPinned: true, bpNewest: true, bpGrowth: true, bpPlace: true, bpInsiders: true, bpKinds: true, bpRecent: true, bpEnergy: true, bpHeadlines: true, bpPaper: true,   // its panels
@@ -122,7 +123,8 @@ PANEL_HTML = f"""
 __THEMES_SETTINGS__
   <section class="set-grp"><h3>Page</h3>
     {seg("width", "Page width", [("normal", "Normal"), ("wide", "Wide"), ("full", "Full")])}
-    {toggle("motion", "Animations", "Off: nothing slides or fades, and the webs are drawn finished (the live crawl still moves).")}
+    {toggle("motion", "Animations", "Off: nothing slides, fades or twinkles, the webs are drawn finished, and the spider stands still (each filing shows as read).")}
+    {toggle("spiderClassic", "Classic spider", "The Live crawl spider with thicker lines and a box body, as before the starlight look.")}
     <p class="set-hint">Dark or light: the button in the top bar, or press <kbd>T</kbd>.</p>
   </section>
 
