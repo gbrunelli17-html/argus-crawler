@@ -29,12 +29,16 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   (rules on the past, point in time), `research/event_study.py` (frozen rules: `docs/event-study-rules.md`; held-out
   2026 run once on 2026-12-12), `paper/` (simulated trading: `strategy.py` rules, `engine.py`, `weekly.py`;
   `python3 -m paper [--backtest]`), `findings/news_flags.py` (stories, 8-K without news, news without 8-K)
+- Lab calculators: maths in `quant.py`, the page's copy in `dashboard/static/calc.js` (`tests/test_calc.py` checks
+  they agree via node); pages `#lab`, `#lab/options|dcf|growth|real|var|pair`; `#recession` (private, FRED live),
+  `#fed` (Central banks: Fed only)
 - `tools/us_dots.py`: run by hand; turns Natural Earth's public-domain state outlines into `dashboard/static/us-dots.json`
   (the Data page's agents map; the one committed JSON). Companies' states: `state`/`city` from the SEC submissions
   business address (`company_info`). One spider moves at a time: `Web.spider` token in `web.js` (Live crawl wins)
 - `sources/`: `tiingo_prices.py` (past daily prices, needs `TIINGO_API_KEY`; "Internal Use Only": private page only;
   five years per ticker plus SPY (the benchmark), then gaps; `prices.merge_day` never overwrites a saved day), `sec_documents.py` (reads the actual filing documents; fetches via `sec_crawler.get`), `sec_text.py` (press releases, risk factors, red flags), `xbrl_series.py` (quarterly history),
-  `news.py` (GDELT), `shorts.py` (FINRA off-exchange short volume), `short_interest.py` (FINRA short interest, twice a month), `macro.py` (FRED, needs `FRED_API_KEY`; in memory only),
+  `news.py` (GDELT), `shorts.py` (FINRA off-exchange short volume), `short_interest.py` (FINRA short interest, twice a month), `macro.py` (FRED, needs `FRED_API_KEY`; in memory only: the economy box, Recession watch and FRED's release
+  calendar, served by `server.py` at /api/economy, /api/recession, /api/release-dates),
   `frames.py` (SEC frames: every large company's revenue and margins, to place the watched ones),
   `insider_history.py` (SEC insider data sets, 12 quarters, watched companies only; history for the insider rules)
   `holdings_13f.py` (SEC Form 13F data sets: big funds' holdings, newest two quarters; CUSIPs from each company's own 13G/13Ds)

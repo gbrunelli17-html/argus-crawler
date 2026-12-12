@@ -50,8 +50,13 @@ function lineChart(host, opts) {
         "text-anchor": opts.yRight === false ? "end" : "start" });
       t.textContent = opts.money ? "$" + Math.round(v / 1000) + "k" : v.toFixed(0); svg.append(t);
     }
-    // month ticks along the bottom
+    // ticks along the bottom: years on a chart over four years long (spaced so labels never touch), else months
     let last = "";
+    const years = (new Date(opts.dates[n - 1]) - new Date(opts.dates[0])) / 3.156e10;
+    if (years > 4) { const step = Math.max(1, Math.ceil(years * 44 / (W - m.l - m.r)));
+      opts.dates.forEach((d, i) => { const yr = d.slice(0, 4); if (yr !== last && i > 0 && +yr % step === 0) {
+        const t = el("text", { x: x(i), y: H - m.b + 15, class: "axis", "text-anchor": "middle" }); t.textContent = yr; svg.append(t); } last = yr; });
+    } else
     opts.dates.forEach((d, i) => { const mo = d.slice(0, 7); if (mo !== last && i > 3) {
       const every = n > 400 ? 6 : 2; if (+d.slice(5, 7) % every === 1 || every === 1) {
         const t = el("text", { x: x(i), y: H - m.b + 15, class: "axis", "text-anchor": "middle" });
@@ -178,19 +183,35 @@ const crumbOf = (hub, name) => `<a href="#${hub}">${hub[0].toUpperCase() + hub.s
 const HUBS = {
   markets: { title: "Markets", line: "The watchlist today, and everything around it.", tint: "226 230 238", corner: [.9, .92], seed: 5, vals: () => spyLine ? spyLine.slice(-160) : weekly,
     subs: [["Today", "#today", "New, pinned, where to look first", 20, 42], ["Dashboards", "#dashboards", "One figure per panel", 50, 44], ["Calendar", "#calendar", "Reports due, our checks", 79, 41],
-      ["Companies", "#companies", `${D.cos.length} companies on one web`, 18, 64], ["Compare", "#compare", "Two companies side by side", 80, 66]] },
+      ["Companies", "#companies", `${D.cos.length} companies on one web`, 18, 64], ["Compare", "#compare", "Two companies side by side", 80, 66],
+      ["Central banks", "#fed", "The Fed's meetings, rate and releases", PRIVATE ? 35 : 50, 84], ...(PRIVATE ? [["Recession watch", "#recession", "Four measures against their own past", 65, 84]] : [])],
+    note: () => spyLine ? `The line: SPY's last ${Math.min(160, spyLine.length)} closes` : "The line: findings per week" },
   research: { title: "Research", line: "What each check found, and what came after.", tint: "200 190 245", corner: [.08, .95], seed: 8, vals: () => weekly,
     subs: [["Daily note", "#notes", "Each check's new findings", 20, 42], ["Findings library", "#library", `All ${D.findings.length} findings`, 50, 44], ["Event study", "#study", "What followed each kind", 80, 41],
-      ["Filing reader", "#reader", "Drop a filing, the spider reads it", 23, 66], ["Chart of the day", "#chart", "One chart, one sentence", 50, 76], ["Insider history", "#insiders", "Every saved buy and sale", 78, 66]] },
-  data: { title: "Data", line: "Where every number comes from, and how much of it is saved.", tint: "245 215 160", corner: [.1, .1], seed: 11, vals: () => weekly,
+      ["Filing reader", "#reader", "Drop a filing, the spider reads it", 23, 66], ["Chart of the day", "#chart", "One chart, one sentence", 50, 76], ["Insider history", "#insiders", "Every saved buy and sale", 78, 66]],
+    note: () => "The line: findings per week" },
+  data: { title: "Data", line: "Where every number comes from, and how much of it is saved.", tint: "245 215 160", corner: [.1, .1], seed: 11, vals: () => filedPerDay().length > 1 ? filedPerDay() : weekly,
+    note: () => filedPerDay().length > 1 ? `The line: SEC filings saved per day, the last ${D.web.days} days` : "The line: findings per week",
     subs: [["Sources", "#sources", "Each source and its terms", 20, 42], ["Coverage", "#coverage", "What each source saved", 50, 44], ["Filings", "#filings", "Everything the crawler read", 80, 41],
       ...(PRIVATE ? [["Prices", "#data/prices", "Days saved per company", 50, 70]] : [])] },
-  tools: { title: "Tools", line: "Calculators on the watchlist's own prices, and a strategy run with fake money.", tint: "170 205 245", corner: [.92, .1], seed: 13, vals: () => spyLine ? spyLine.slice(-200) : weekly,
+  tools: { title: "Tools", line: "Calculators on the watchlist's own prices, and a strategy run with fake money.", tint: "170 205 245", corner: [.92, .1], seed: 13,
+    vals: () => spyLine ? spyLine.slice(-200) : bigRevenue()?.vals || weekly,
+    note: () => spyLine ? `The line: SPY's last ${Math.min(200, spyLine.length)} closes` : bigRevenue() ? `The line: ${bigRevenue().t}'s quarterly revenue (SEC XBRL)` : "The line: findings per week",
     subs: [["Risk and correlation", "#lab/risk", "Which companies move together", 21, 40], ["Drawdown and volatility", "#lab/drawdown", "How far and how often it fell", 52, 46], ["Position size", "#lab/size", "How the paper strategy sizes", 81, 40],
-      ["Paper account", "#sim/paper", "The rules-run simulated account", 19, 66], ["Replay", "#sim/replay", "The backtest, day by day", 48, 77], ["League", "#league", "Each rule against plain guesses", 78, 66]] },
+      ["Calculators", "#lab", "Options, DCF, growth, real return", 50, 92], ["Paper account", "#sim/paper", "The rules-run simulated account", 19, 66], ["Replay", "#sim/replay", "The backtest, day by day", 48, 77], ["League", "#league", "Each rule against plain guesses", 78, 66]] },
 };
+// FRED, asked from this Mac's own server (python3 sec_crawler.py --serve): the private copy only, kept in memory.
+// Any failure (a file:// page, no server, no key) comes back as a status, never an error on the page
+const FRED_NOTICE = "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.";
+const live = url => !PRIVATE ? Promise.resolve({ status: "not here" }) : fetch(url, { cache: "no-store" }).then(r => r.ok ? r.json() : { status: "failed" }).catch(() => ({ status: "no server" }));
+const liveWhy = d => d.status === "no key" ? "there's no FRED key in .env" : d.status === "no server" ? "the page isn't served by python3 sec_crawler.py --serve (FRED is only asked live, by this Mac)" : "FRED didn't answer just now";
+// what some hub lines draw: filings saved per day (Data) and the largest company's quarterly revenue (Tools, public)
+const filedPerDay = () => { const w = D.web; if (!w?.rows.length) return []; const by = {}; w.rows.forEach(r => by[r[2]] = (by[r[2]] || 0) + 1);
+  const out = []; for (let k = w.days - 1; k >= 0; k--) { const d = new Date(D.made + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - k); out.push(by[d.toISOString().slice(0, 10)] || 0); } return out; };
+const bigRevenue = () => { const rows = Object.entries(D.q || {}).map(([t, q]) => [t, q.s.Revenue]).filter(([, r]) => r?.length > 3);
+  if (!rows.length) return null; rows.sort((a, b) => b[1][b[1].length - 1][1] - a[1][a[1].length - 1][1]); return { t: rows[0][0], vals: rows[0][1].map(x => x[1]) }; };
 // the KPI strip (Markets): six figures from saved data, each with its last 12 weeks; built in site_data.kpis
-const compactUsd = v => (v < 0 ? "−" : "") + "$" + (Math.abs(v) >= 1e9 ? (Math.abs(v) / 1e9).toFixed(1) + "B" : Math.abs(v) >= 1e6 ? (Math.abs(v) / 1e6).toFixed(1) + "M"
+const compactUsd = v => (v < 0 ? "−" : "") + "$" + (Math.abs(v) >= 1e12 ? (Math.abs(v) / 1e12).toFixed(2) + "T" : Math.abs(v) >= 1e9 ? (Math.abs(v) / 1e9).toFixed(1) + "B" : Math.abs(v) >= 1e6 ? (Math.abs(v) / 1e6).toFixed(1) + "M"
   : Math.abs(v) >= 1e3 ? (Math.abs(v) / 1e3).toFixed(0) + "K" : Math.abs(v).toFixed(0));
 const kpiStrip = () => !(D.kpis || []).length ? "" : `<div class="kpis" aria-label="Key figures from saved data">${D.kpis.map(k =>
   `<div class="kpi"><span class="lab">${esc(k.label)}</span><b>${k.unit === "$" ? compactUsd(k.v) : k.v.toLocaleString("en-US")}</b>
@@ -199,7 +220,7 @@ const kpiStrip = () => !(D.kpis || []).length ? "" : `<div class="kpis" aria-lab
 function hubPage(key) {
   const h = HUBS[key];
   const html = `<section class="hub"><canvas id="hubCv" aria-hidden="true"></canvas>
-    <div class="title"><h1 class="display d1">${h.title}</h1><p>${h.line}</p></div>
+    <div class="title"><h1 class="display d1">${h.title}</h1><p>${h.line}</p>${h.note ? `<p class="hub-note">${esc(h.note())}</p>` : ""}</div>
     ${h.subs.map(([n, href, d, x, y]) => `<a class="sub" href="${href}" style="left:${x}%;top:${y}%"><b>${n}</b><span>${esc(d)}</span></a>`).join("")}</section>
     ${key === "markets" ? kpiStrip() : ""}
     <div class="hub-list"><ul class="rows">${h.subs.map(([n, href, d]) => `<li class="click" data-go="${href}"><span class="t">${n}</span><span class="note">${esc(d)}</span></li>`).join("")}</ul></div>`;
@@ -432,13 +453,17 @@ function nyTime(d, hhmm) {
   const nyHour = +new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(guess);
   return new Date(guess - (nyHour - h) * 36e5);
 }
-const CAL_KINDS = [["all", "Everything"], ["10-Q", "10-Q"], ["10-K", "10-K"], ["fed", "The Fed"], ["eia", "Energy"], ...(PRIVATE ? [["finra", "FINRA"]] : [])];
+const CAL_KINDS = [["all", "Everything"], ["10-Q", "10-Q"], ["10-K", "10-K"], ["fed", "The Fed"], ["eia", "Energy"], ...(PRIVATE ? [["fred", "Data releases"], ["finra", "FINRA"]] : [])];
+// FRED's release calendar: asked from this Mac's server when the Calendar opens (private copy), kept in memory only
+let fredDates = null, calRedraw = false;   // null: not asked yet; {status, rows}
 page("calendar", "markets", (wk) => {
   const today = daysAgo(0), until = daysAgo(-56);
   const filings = D.cos.filter(c => c.due && c.due >= today && c.due <= until).map(c => ({ d: c.due, time: null, kind: c.dueForm, t: c.t,
     what: `${esc(coBy[c.t]?.name || c.t)}: ${c.dueForm} expected`, note: `for the period ending ${c.duePeriod ? fmt.day(c.duePeriod) : "?"}; the SEC deadline, by the end of the day`, label: c.sector }));
   const sched = (D.sched || []).filter(e => e.d >= today).map(e => ({ ...e, what: esc(e.what), label: { fed: "Federal Reserve", eia: "EIA", finra: "FINRA" }[e.kind] }));
-  const items = [...filings, ...sched].sort((a, b) => a.d.localeCompare(b.d) || (a.time || "99").localeCompare(b.time || "99"));
+  const fred = (fredDates?.rows || []).filter(r => r.date >= today && r.date <= until).map(r => ({ d: r.date, time: null, kind: "fred", what: esc(r.name),
+    note: "the day FRED lists for it (dates come from each agency and can move; no time listed)", label: "FRED", src: `https://fred.stlouisfed.org/release?rid=${r.id}` }));
+  const items = [...filings, ...sched, ...fred].sort((a, b) => a.d.localeCompare(b.d) || (a.time || "99").localeCompare(b.time || "99"));
   // when each one happens: a published time in New York; a filing deadline at the end of its day; otherwise the day's start
   const at = e => e.time ? nyTime(e.d, e.time) : nyTime(e.d, e.t ? "23:59" : "00:00");
   const next = items.find(e => at(e) > Date.now());
@@ -455,14 +480,18 @@ page("calendar", "markets", (wk) => {
       <p class="lede">What's due in the next eight weeks: the watched companies' expected reports, the Fed's meetings and EIA's weekly releases${D.names?.shorts?.cal || ""}. Times in New York.</p>
       ${next ? `<p class="cap" style="margin-top:var(--s6)">Next</p><div class="count" id="countdown">–</div>
       <h2 class="next-ev">${next.t ? `<b>${next.t}</b> ` : ""}${next.what}</h2><p class="note">${fmt.day(next.d)}${next.time ? `, ${next.time} ET` : ""}. ${esc(next.note)}</p>` : ""}
-      ${D.daily ? `<p class="note">Our own check runs every day at ${D.daily} on this Mac.</p>` : ""}</div>
+      ${D.daily ? `<p class="note">Our own check runs every day at ${D.daily} on this Mac.</p>` : ""}
+      ${PRIVATE ? `<p class="note" id="fredNote">${fredDates === null ? "Asking FRED for the data release dates…" : fredDates.status === "ok" ? `Data releases from FRED's release calendar, fetched ${fmt.day(fredDates.fetched.slice(0, 10))} and kept in memory only. ${FRED_NOTICE}`
+        : `No data release dates: ${fredDates.status === "no key" ? "there's no FRED key in .env" : "FRED didn't answer, or the page isn't served by python3 sec_crawler.py --serve"}.`}</p>` : ""}</div>
     ${items.length ? `<div class="week" id="week">${weeks.map(w => { const n = items.filter(i => i.d >= w && i.d <= endOf(w)).length;
         return `<button type="button" data-w="${w}" aria-pressed="${w === week}">Week of<b>${fmt.day(w)}</b><span class="note">${n} event${n === 1 ? "" : "s"}</span></button>`; }).join("")}</div>
     <div class="filters" id="calF" style="margin:var(--s5) 0 var(--s4)">${CAL_KINDS.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === kind}">${l}<b>${k === "all" ? items.length : items.filter(i => i.kind === k).length}</b></button>`).join("")}</div>
     <ul class="rows cal" id="calList">${list()}</ul>` : missing("Nothing scheduled in the next eight weeks.")}` +
     legal(`Company reports: the SEC's deadline worked out from each company's last report and filer category (40 days after the quarter for a 10-Q, 60 after the year for a 10-K for large accelerated filers, longer for smaller ones); a company can file earlier, and none of these dates were announced by the companies. The Fed, EIA${PRIVATE ? " and FINRA" : ""} dates are copied from their own published calendars (checked 2026-12-12, each row links to its page); past the last date they publish, nothing is shown.`);
   let timer;
-  return { title: "Calendar", html, stop: () => clearInterval(timer), after: () => {
+  const redraw = calRedraw; calRedraw = false;   // only the redraw when FRED's dates arrive keeps the scroll
+  return { title: "Calendar", html, keepScroll: redraw, stop: () => clearInterval(timer), after: () => {
+    if (PRIVATE && fredDates === null) live("/api/release-dates").then(d => { fredDates = d; if (location.hash.startsWith("#calendar")) { calRedraw = true; route(); } });
     if (next) { const end = at(next);
       const tick = () => { const left = Math.max(0, Math.floor((end - Date.now()) / 1000)), d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60), sec = left % 60;
         const el = $("#countdown"); if (el) el.textContent = `${d}d ${String(h).padStart(2, "0")}h ${String(m).padStart(2, "0")}m ${String(sec).padStart(2, "0")}s`; };
@@ -1110,6 +1139,197 @@ page("lab/compare", "tools", (a, b) => {
      <p class="src">${PX} closes (private copy only). Not investment advice.</p>`,
     after: () => { const go = () => location.hash = `#lab/compare/${$("#cA").value}/${$("#cB").value}`; $("#cA").onchange = go; $("#cB").onchange = go;
       lineChart($("#cmpChart"), { dates: ST.days, series: [{ name: cmpSel[0], values: rebase(ST.co[cmpSel[0]].px), cls: "price" }, { name: cmpSel[1], values: rebase(ST.co[cmpSel[1]].px), cls: "alt" }, { name: "SPY", values: rebase(ST.spy), cls: "spy", dash: "4 3" }], labelEnds: true, height: 280 }); } };
+});
+
+// ===================== Tools: calculators =====================
+// Each one works on numbers you type (some start from a company's own saved numbers). The sums are in calc.js,
+// the same as quant.py's (tests/test_calc.py checks they agree). None of them is a forecast or advice.
+const CALCS = [
+  ["options", "Options pricer", "Black-Scholes price and Greeks for numbers you type", false],
+  ["dcf", "Discounted cash flow", "A company's own cash flow, your assumptions", false],
+  ["growth", "Compound growth", "What steady growth adds up to", false],
+  ["real", "Real return", "A return after prices rose", false],
+  ["var", "Value at risk", "The one-day loss only the worst days beat", true],
+  ["pair", "Two companies together", "How mixing two changes the swings", true],
+];
+const fieldN = (id, label, v, extra = "") => `<div class="field"><label for="${id}">${label}</label><input id="${id}" type="number" value="${v}" step="any" ${extra}></div>`;
+const val = id => parseFloat($("#" + id)?.value);
+const kfs = pairs => `<div class="kf">${pairs.map(([l, v]) => `<div><span>${l}</span>${v}</div>`).join("")}</div>`;
+const money = (v, d = 2) => v == null || !isFinite(v) ? "–" : (v < 0 ? "−" : "") + fmt.usd(Math.abs(v), d);
+const bigMoney = v => v == null || !isFinite(v) ? "–" : compactUsd(v);
+const formula = text => `<details class="formula"><summary>How it's worked out</summary><p>${text}</p></details>`;
+const wire = (ids, calc) => { ids.forEach(i => { const el = $("#" + i); if (el) el.oninput = el.onchange = calc; }); calc(); };
+page("lab", "tools", () => ({ title: "Calculators", html: head(crumbOf("tools", "Calculators"), "Calculators", "Small calculators for checking an idea with your own numbers. Each one shows how it works it out. None of them is a forecast or advice.") +
+  `<ul class="rows">${CALCS.map(([k, n, d, priv]) => `<li class="click" data-go="#lab/${k}"><span class="t">${n}${priv ? ` <span class="private">Private</span>` : ""}</span><span class="note">${esc(d)}</span></li>`).join("")}</ul>` }));
+
+page("lab/options", "tools", () => {
+  const cos = ST ? statCos() : [];
+  const html = head(crumbOf("tools", "Options pricer"), "Options pricer", "The Black-Scholes model's price for a European call and put, and how that price moves when each input moves (the Greeks). Your numbers; the model's assumptions (steady volatility, no early exercise) rarely hold exactly.") +
+    (cos.length ? `<div class="grid3"><div class="field"><label for="opCo">Start from a company (optional)</label><select id="opCo"><option value="">Type your own</option>${cos.map(c => `<option>${c.t}</option>`).join("")}</select></div></div>` : "") +
+    `<div class="grid3">${fieldN("opS", "Share price ($)", 100)}${fieldN("opK", "Strike price ($)", 105)}${fieldN("opD", "Days to expiry", 30, 'min="1"')}
+      ${fieldN("opR", "Risk-free rate (% a year)", 4.5)}${fieldN("opV", "Volatility (% a year)", 25, 'min="0.1"')}${fieldN("opQ", "Dividend yield (% a year)", 0)}</div>
+    <div id="opOut"></div>` + formula("d1 = [ln(S/K) + (r − q + σ²/2)·T] / (σ√T), d2 = d1 − σ√T. Call = S·e^(−qT)·N(d1) − K·e^(−rT)·N(d2); put = K·e^(−rT)·N(−d2) − S·e^(−qT)·N(−d1). N is the normal curve's area to the left. T is days ÷ 365. Delta: the price change for $1 in the share; gamma: how fast delta changes; vega: per 1 point of volatility; theta: per calendar day; rho: per 1 point of the rate.")
+    + legal("Your inputs." + (cos.length ? ` "Start from a company" fills in its last ${PX} close and its 90-day volatility (private copy).` : ""));
+  return { title: "Options pricer", html, after: () => {
+    $("#opCo")?.addEventListener("change", e => { const s = ST.co[e.target.value]; if (!s) return; const px = s.px.filter(v => v != null);
+      $("#opS").value = px[px.length - 1].toFixed(2); if (s.vol_90 != null) $("#opV").value = (s.vol_90 * 100).toFixed(1); calc(); });
+    const calc = () => { const b = Calc.blackScholes(val("opS"), val("opK"), val("opD") / 365, val("opR") / 100, val("opV") / 100, val("opQ") / 100);
+      if (!b) { $("#opOut").innerHTML = missing("Price, strike, days and volatility must all be above zero."); return; }
+      const f = (v, d = 4) => v.toFixed(d);
+      $("#opOut").innerHTML = kfs([["Call price", money(b.call)], ["Put price", money(b.put)], ["d1 / d2", `${f(b.d1, 3)} / ${f(b.d2, 3)}`]]) +
+        `<table><thead><tr><th>Greek</th><th class="n">Call</th><th class="n">Put</th><th>Means</th></tr></thead><tbody>
+        <tr><td>Delta</td><td class="n">${f(b.delta_call)}</td><td class="n">${f(b.delta_put)}</td><td class="note">Price change for a $1 move in the share</td></tr>
+        <tr><td>Gamma</td><td class="n">${f(b.gamma)}</td><td class="n">${f(b.gamma)}</td><td class="note">How much delta changes for that $1</td></tr>
+        <tr><td>Vega</td><td class="n">${f(b.vega)}</td><td class="n">${f(b.vega)}</td><td class="note">Per 1 point more volatility</td></tr>
+        <tr><td>Theta</td><td class="n">${f(b.theta_call)}</td><td class="n">${f(b.theta_put)}</td><td class="note">Per calendar day that passes</td></tr>
+        <tr><td>Rho</td><td class="n">${f(b.rho_call)}</td><td class="n">${f(b.rho_put)}</td><td class="note">Per 1 point higher rate</td></tr></tbody></table>`; };
+    wire(["opS", "opK", "opD", "opR", "opV", "opQ"], calc); } };
+});
+
+// a company's trailing free cash flow: the last four saved quarters of operating cash flow minus capital spending,
+// only when both have the same four quarters in a row (each about three months after the one before)
+const ttmFcf = t => { const s = D.q?.[t]?.s, o = s?.["Operating cash flow"], c = s?.["Capital spending"];
+  if (!o || !c || o.length < 4 || c.length < 4) return null; const lo = o.slice(-4), lc = c.slice(-4);
+  if (lo.map(x => x[0]).join() !== lc.map(x => x[0]).join()) return null;
+  for (let k = 1; k < 4; k++) { const g = (new Date(lo[k][0]) - new Date(lo[k - 1][0])) / 864e5; if (g < 80 || g > 100) return null; }
+  return { v: lo.reduce((a, x) => a + x[1], 0) - lc.reduce((a, x) => a + x[1], 0), from: lo[0][0], through: lo[3][0] }; };
+const lastQ = (t, k) => { const p = D.q?.[t]?.s?.[k]; return p?.length ? { v: p[p.length - 1][1], d: p[p.length - 1][0] } : null; };
+let dcfCo = null;
+page("lab/dcf", "tools", t => {
+  const ok = D.cos.filter(c => ttmFcf(c.t) && lastQ(c.t, "Diluted shares"));
+  if (!ok.length) return { title: "Discounted cash flow", html: head(crumbOf("tools", "Discounted cash flow"), "Discounted cash flow", "") + missing("No company has four quarters of operating cash flow and capital spending saved yet.") };
+  dcfCo = (t || dcfCo || ok[0].t).toUpperCase(); if (!ok.some(c => c.t === dcfCo)) dcfCo = ok[0].t;
+  const f = ttmFcf(dcfCo), cash = lastQ(dcfCo, "Cash"), debt = lastQ(dcfCo, "Long-term debt"), sh = lastQ(dcfCo, "Diluted shares");
+  const html = head(crumbOf("tools", "Discounted cash flow"), "Discounted cash flow", "What a stream of cash is worth today, under assumptions you choose. It starts from the company's own reported cash flow; every number after that is yours. <b>Your assumptions, not a forecast</b>, and not compared with the share price.") +
+    `<div class="grid3"><div class="field"><label for="dcCo">Company</label><select id="dcCo">${ok.map(c => `<option ${c.t === dcfCo ? "selected" : ""}>${c.t}</option>`).join("")}</select></div></div>
+    <p class="note">${esc(coBy[dcfCo]?.name || dcfCo)}: free cash flow ${bigMoney(f.v)} over the four quarters ${fmt.day(f.from)} to ${fmt.day(f.through)} (operating cash flow minus capital spending, from its filings).
+      ${D.q[dcfCo].link ? `<a href="${esc(D.q[dcfCo].link)}" target="_blank" rel="noopener">SEC data ↗</a>` : ""}</p>
+    <div class="grid3">${fieldN("dcF", "Free cash flow, a year ($M)", (f.v / 1e6).toFixed(0))}${fieldN("dcG", "Growth, first years (% a year)", 5)}${fieldN("dcN", "Years of that growth", 5, 'min="1" max="30"')}
+      ${fieldN("dcT", "Growth after that, for ever (% a year)", 2.5)}${fieldN("dcR", "Discount rate (% a year)", 9)}
+      ${fieldN("dcC", `Cash ($M, ${cash ? fmt.day(cash.d) : "not saved"})`, cash ? (cash.v / 1e6).toFixed(0) : 0)}
+      ${fieldN("dcD", `Long-term debt ($M, ${debt ? fmt.day(debt.d) : "not saved"})`, debt ? (debt.v / 1e6).toFixed(0) : 0)}
+      ${fieldN("dcS", `Diluted shares (millions, ${fmt.day(sh.d)})`, (sh.v / 1e6).toFixed(1))}</div><div id="dcOut"></div>` +
+    formula("Each year's cash = last year's × (1 + growth). Its value today = that cash ÷ (1 + discount rate)^year. After the last year, the cash keeps growing at the 'for ever' rate: its value then is next year's cash ÷ (discount − for-ever growth), brought back to today the same way. Add cash, take away debt, divide by shares. Small changes in the discount or for-ever rate move the answer a lot: try them.") +
+    legal("Starting numbers: the company's SEC filings (XBRL), as saved. Every other number is an assumption you type.");
+  return { title: "Discounted cash flow", html, after: () => {
+    $("#dcCo").onchange = e => location.hash = "#lab/dcf/" + e.target.value;
+    const calc = () => { const r = Calc.dcf(val("dcF") * 1e6, val("dcG") / 100, val("dcN"), val("dcT") / 100, val("dcR") / 100, val("dcC") * 1e6, val("dcD") * 1e6, val("dcS") * 1e6);
+      if (!r) { $("#dcOut").innerHTML = missing("The discount rate has to be above the for-ever growth rate (otherwise the sum never ends), and there must be at least one year."); return; }
+      const share = r.terminal_pv / (r.explicit + r.terminal_pv);
+      $("#dcOut").innerHTML = kfs([["Value of the cash, years 1–" + r.rows.length, bigMoney(r.explicit)], ["Value of everything after", bigMoney(r.terminal_pv)],
+        ["Plus cash, minus debt", bigMoney(r.equity)], ["Per share, on your assumptions", money(r.per_share)]]) +
+        `<p class="note">${Math.round(share * 100)}% of the total comes from the years after year ${r.rows.length}: the for-ever part.</p>
+        <table><thead><tr><th>Year</th><th class="n">Cash that year</th><th class="n">Worth today</th></tr></thead><tbody>${r.rows.map(x => `<tr><td>${x.year}</td><td class="n">${bigMoney(x.fcf)}</td><td class="n">${bigMoney(x.pv)}</td></tr>`).join("")}</tbody></table>`; };
+    wire(["dcF", "dcG", "dcN", "dcT", "dcR", "dcC", "dcD", "dcS"], calc); } };
+});
+
+page("lab/growth", "tools", () => ({ title: "Compound growth", html: head(crumbOf("tools", "Compound growth"), "Compound growth", "What a sum grows to at a steady rate, with an amount added each year. Real returns are never steady; this shows the arithmetic only.") +
+  `<div class="grid3">${fieldN("cgS", "Starting amount ($)", 10000)}${fieldN("cgR", "Growth (% a year)", 7)}${fieldN("cgN", "Years", 20, 'min="1" max="80"')}${fieldN("cgA", "Added at each year's end ($)", 1200)}</div><div id="cgOut"></div>` +
+  formula("Each year: value = last year's value × (1 + rate) + the amount added. A rate of 7% doubles a sum in about 10 years (the 'rule of 72': 72 ÷ 7)."),
+  after: () => wire(["cgS", "cgR", "cgN", "cgA"], () => { const r = Calc.compound(val("cgS"), val("cgR") / 100, Math.min(80, val("cgN")), val("cgA"));
+    $("#cgOut").innerHTML = kfs([["After " + (r.path.length - 1) + " years", money(r.end, 0)], ["Put in", money(r.put_in, 0)], ["Grown on top", money(r.end - r.put_in, 0)]]) +
+      `<div class="block"><h3>Value at each year's end</h3>${spark(r.path, "l", null, 120)}</div>`; }) }));
+
+page("lab/real", "tools", () => {
+  const html = head(crumbOf("tools", "Real return"), "Real return", "A return after prices rose: what the money buys, not just how many dollars there are.") +
+    `<div class="grid3">${fieldN("rrN", "Return (% over the period)", 7)}${fieldN("rrI", "Inflation over the same period (%)", 3)}</div><p class="note" id="rrCpi">${PRIVATE ? "Asking FRED for the latest consumer price index…" : "Type the inflation rate (the public copy doesn't ask FRED)."}</p><div id="rrOut"></div>` +
+    formula("Real return = (1 + return) ÷ (1 + inflation) − 1. Taking inflation away from the return is close for small numbers but not exact: 7% with 3% inflation is 3.88%, not 4%.");
+  return { title: "Real return", html, after: () => {
+    const calc = () => { const n = val("rrN") / 100, i = val("rrI") / 100, r = Calc.realReturn(n, i);
+      $("#rrOut").innerHTML = kfs([["Real return", pct(r, 2)], ["Simple subtraction (close, not exact)", pct(n - i, 2)], ["$1,000 becomes, in today's prices", money(1000 * (1 + r), 0)]]); };
+    wire(["rrN", "rrI"], calc);
+    if (PRIVATE) live("/api/economy").then(d => { const c = d.series?.CPIAUCSL?.summary;
+      if (d.status === "ok" && c?.year_ago) { const yoy = c.value / c.year_ago - 1; $("#rrI").value = (yoy * 100).toFixed(2); calc();
+        $("#rrCpi").textContent = `Filled in: consumer prices (CPI) rose ${pct(yoy, 2)} in the year to ${fmt.day(c.date)} (FRED, fetched now, not saved). Type over it to try another rate. ${FRED_NOTICE}`; }
+      else $("#rrCpi").textContent = `No CPI: ${d.status === "ok" ? "FRED has no value for a year earlier" : liveWhy(d)}. Type the inflation rate yourself.`; });
+  } };
+});
+
+let varCo = null;
+page("lab/var", "tools", t => {
+  const gate = labGate(); if (gate) return { title: "Value at risk", html: head(crumbOf("tools", "Value at risk"), "Value at risk", "") + gate };
+  const cos = statCos(); varCo = (t || varCo || topCos[0]?.t || cos[0].t).toUpperCase(); if (!ST.co[varCo]) varCo = cos[0].t;
+  const html = head(crumbOf("tools", "Value at risk"), "Value at risk", "Of the last year's trading days, how much would one day's fall have cost: the loss that only the worst 5% (or 1%) of days were worse than. History only; a future day can be worse than any of them.") +
+    `<div class="grid3"><div class="field"><label for="vaCo">Company</label><select id="vaCo">${cos.map(c => `<option ${c.t === varCo ? "selected" : ""}>${c.t}</option>`).join("")}</select></div>
+      <div class="field"><label for="vaL">Level</label><select id="vaL"><option value="0.95">95%</option><option value="0.99">99%</option></select></div>${fieldN("vaV", "Amount held ($)", 10000)}</div><div id="vaOut"></div>` +
+    formula("Sort the daily returns from worst to best. At 95%, the value at risk is the loss on the day 5% of the way up that list. Expected shortfall is the average of the days worse than it.") + legal(`${PX} closes, the last year (private copy only).`);
+  return { title: "Value at risk", html, after: () => {
+    $("#vaCo").onchange = e => location.hash = "#lab/var/" + e.target.value;
+    wire(["vaL", "vaV"], () => { const r = Calc.historicalVar(ST.co[varCo].ret, +$("#vaL").value, val("vaV"));
+      $("#vaOut").innerHTML = !r ? missing("Fewer than 100 days of returns saved for this company.")
+        : kfs([[`One-day loss, ${Math.round(+$("#vaL").value * 100)}% level`, money(r.var, 0)], ["Average of the worse days", money(r.shortfall, 0)], ["The worst day", money(r.worst, 0)], ["Days measured", r.days]]); }); } };
+});
+
+let pairSel = null;
+const annVol = r => { const x = r.filter(v => v != null), m = x.reduce((a, b) => a + b, 0) / x.length; return Math.sqrt(x.reduce((a, b) => a + (b - m) ** 2, 0) / (x.length - 1) * 252); };
+page("lab/pair", "tools", (a, b) => {
+  const gate = labGate(); if (gate) return { title: "Two companies together", html: head(crumbOf("tools", "Two companies together"), "Two companies together", "") + gate };
+  const cos = statCos(); pairSel = [(a || pairSel?.[0] || cos[0].t).toUpperCase(), (b || pairSel?.[1] || cos[1].t).toUpperCase()];
+  const [A, B] = pairSel, x = [], y = []; ST.co[A].ret.forEach((v, i) => { const w = ST.co[B].ret[i]; if (v != null && w != null) { x.push(v); y.push(w); } });
+  const rho = x.length >= 120 ? corr(x, y) : null, va = annVol(ST.co[A].ret), vb = annVol(ST.co[B].ret);
+  const opt = sel => cos.map(c => `<option ${c.t === sel ? "selected" : ""}>${c.t}</option>`).join("");
+  const html = head(crumbOf("tools", "Two companies together"), "Two companies together", "How much a mix of two companies swung, against each one alone, using the last year of their daily moves. The less they move together, the more the mix calms the swings.") +
+    `<div class="grid3"><div class="field"><label for="paA">First</label><select id="paA">${opt(A)}</select></div><div class="field"><label for="paB">Second</label><select id="paB">${opt(B)}</select></div>
+      <div class="field"><label for="paW">Share in ${A}: <b id="paWv">50%</b></label><input id="paW" type="range" min="0" max="100" value="50"></div></div><div id="paOut"></div>` +
+    formula("Mix volatility = √(wA²·σA² + wB²·σB² + 2·wA·wB·ρ·σA·σB), with σ each one's yearly volatility (daily swings × √252) and ρ their correlation. If ρ is below 1, the mix swings less than the weighted average of the two.") + legal(`${PX} closes, the last year (private copy only). Past swings, not a forecast.`);
+  return { title: "Two companies together", html, after: () => {
+    const go = () => location.hash = `#lab/pair/${$("#paA").value}/${$("#paB").value}`; $("#paA").onchange = go; $("#paB").onchange = go;
+    wire(["paW"], () => { const w = val("paW") / 100; $("#paWv").textContent = Math.round(w * 100) + "%";
+      if (rho == null) { $("#paOut").innerHTML = missing("Fewer than 120 shared trading days for these two."); return; }
+      const r = Calc.twoAsset(w, va, vb, rho), curve = [...Array(21).keys()].map(k => Calc.twoAsset(k / 20, va, vb, rho).vol);
+      $("#paOut").innerHTML = kfs([["Correlation", rho.toFixed(2)], [`${A} alone`, size(va)], [`${B} alone`, size(vb)], ["The mix", size(r.vol)], ["Weighted average of the two", size(r.average_vol)]]) +
+        `<div class="block"><h3>The mix's volatility, from all ${B} (left) to all ${A} (right)</h3>${spark(curve, "l", null, 110)}</div>`; }); } };
+});
+
+// ===================== Markets: Recession watch and Central banks =====================
+let recession = null;
+page("recession", "markets", () => {
+  const top = head(crumbOf("markets", "Recession watch"), "Recession watch", "Four measures people watch for the economy, each with what it is and where it stands against its own past since 1990. It describes; it doesn't forecast, and no company's findings are explained by it.");
+  if (!PRIVATE) return { title: "Recession watch", html: top + privateOnly("These come from FRED, asked live by your own copy (python3 sec_crawler.py --serve) and never saved.") };
+  const body = () => {
+    if (!recession) return missing("Asking FRED…");
+    if (recession.status !== "ok") return missing(`No data: ${liveWhy(recession)}.`);
+    // in words: the lowest or highest month outright, else the share of months at or below it
+    const place = st => st.rank * st.months <= 1 ? `the lowest of ${st.months} months` : st.rank >= 1 ? `the highest of ${st.months} months`
+      : `at or above ${Math.round(st.rank * 100)}% of months`;
+    const unit = (s, v) => s.unit === "claims" ? Math.round(v).toLocaleString() : s.unit === "%" ? v.toFixed(1) + "%" : (v > 0 ? "+" : "") + v.toFixed(2);
+    return Object.entries(recession.series).map(([id, s]) => { const st = s.standing;
+      return `<div class="block rw"><h3>${esc(s.name)}</h3><p class="note">${esc(s.what)}</p>
+        ${kfs([["Latest", s.latest ? `${unit(s, s.latest[1])} <span class="note">${s.freq === "monthly" ? s.latest[0].slice(0, 7) : fmt.day(s.latest[0])}</span>` : "–"],
+          [s.freq === "monthly" ? "Against its past" : `${s.month ? s.month[0] : ""} average, against its past`,
+            st ? `${s.freq === "monthly" ? "" : unit(s, s.month[1]) + ": "}${place(st)}` : "–"], ["Range since " + (st ? st.since.slice(0, 4) : "–"), st ? `${unit(s, st.low)} to ${unit(s, st.high)}` : "–"], ["Middle month", st ? unit(s, st.median) : "–"]])}
+        <div class="chart-host" id="rw-${id}"></div><p class="src">Monthly ${s.freq === "monthly" ? "values" : "averages"} since 1990. Source: ${esc(s.source)}, via FRED (series ${id}).</p></div>`; }).join("")
+      + `<p class="src">${FRED_NOTICE} <a href="https://fred.stlouisfed.org/docs/api/terms_of_use.html" target="_blank" rel="noopener">FRED API terms of use</a>. Fetched ${esc(recession.fetched || "")}, kept in memory only.</p>`;
+  };
+  const charts = () => { if (recession?.status !== "ok") return; Object.entries(recession.series).forEach(([id, s]) => { const host = $("#rw-" + id); if (!host || s.history.length < 2) return;
+    const ref = id === "T10Y3M" ? [0, "zero (inverted below)"] : id === "SAHMREALTIME" ? [.5, "0.50 (the rule's mark)"] : null;
+    lineChart(host, { dates: s.history.map(h => h[0] + "-01"), height: 200, series: [{ name: s.name, values: s.history.map(h => h[1]), cls: "price" },
+      ...(ref ? [{ name: ref[1], values: s.history.map(() => ref[0]), cls: "spy", dash: true }] : [])] }); }); };
+  return { title: "Recession watch", html: top + `<div id="rwBody">${body()}</div>` + `<p class="legal">Describes where each measure stands. Not a forecast and not investment advice.</p>`, after: () => {
+    charts();
+    if (!recession) live("/api/recession").then(d => { recession = d; const el = $("#rwBody"); if (el) { el.innerHTML = body(); charts(); } });
+  } };
+});
+
+let fedRate = null;
+page("fed", "markets", () => {
+  const today = daysAgo(0), meetings = D.fed?.fomc || [], next = meetings.find(m => m.d >= today);
+  const html = head(crumbOf("markets", "Central banks"), "Central banks", "The Federal Reserve: its meetings, its rate and its newest press releases. Other central banks (the ECB, the Bank of England, the Bank of Japan…) aren't fetched by the crawler.") +
+    `<div class="grid3"><div class="pnl"><h3>Next FOMC decision</h3><div class="fig">${next ? fmt.day(next.d) : "–"}</div><p>${next ? esc(next.what) + "; " + esc(next.note) : "None on the published schedule."}</p></div>
+      <div class="pnl"><h3>Fed funds rate</h3><div class="fig" id="fedRate">${PRIVATE ? "…" : "–"}</div><p id="fedRateNote">${PRIVATE ? "Asking FRED…" : "Shown on your own copy only (FRED, live)."}</p></div>
+      <div class="pnl"><h3>Meetings listed</h3><div class="fig">${meetings.length}</div><p>From a year back to the end of the Fed's published calendar.</p></div></div>
+    <div class="section-head"><h2 class="display d2">FOMC meetings</h2><span class="note"><a href="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" target="_blank" rel="noopener">The Fed's calendar ↗</a></span></div>
+    <ul class="rows">${meetings.map(m => `<li${m.d < today ? ' class="past"' : ""}><span class="d">${fmt.day(m.d)} ${m.d.slice(0, 4)}</span><span class="t">${esc(m.what)}</span><span class="note">${m.d < today ? "held" : esc(m.note)}</span></li>`).join("")}</ul>
+    <div class="section-head"><h2 class="display d2">Newest press releases</h2><span class="note">The Fed's own RSS feeds, titles and links only</span></div>
+    ${(D.fed?.news || []).length ? `<ul class="rows">${D.fed.news.map(n => `<li><span class="d">${n.d ? fmt.day(n.d) : ""}</span><a class="t" href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a><span class="note">${esc(n.topics.join(", "))}</span></li>`).join("")}</ul>`
+      : missing("No Fed press releases saved yet: the next check fetches them.")}` + legal("Federal Reserve Board: FOMC calendar (copied by hand, checked 2026-12-12) and press-release RSS feeds." + (PRIVATE ? " Fed funds rate: FRED, live, not saved." : ""));
+  return { title: "Central banks", html, after: () => {
+    if (!PRIVATE) return;
+    const show = d => { const s = d.series?.DFF?.summary;
+      if (d.status === "ok" && s) { $("#fedRate").textContent = s.value.toFixed(2) + "%"; $("#fedRateNote").textContent = `The effective rate on ${fmt.day(s.date)}${s.year_ago != null ? `; ${s.year_ago.toFixed(2)}% a year before` : ""}. ${FRED_NOTICE}`; }
+      else { $("#fedRate").textContent = "no data"; $("#fedRateNote").textContent = liveWhy(d) + "."; } };
+    if (fedRate) show(fedRate); else live("/api/economy").then(d => { fedRate = d; if ($("#fedRate")) show(d); });
+  } };
 });
 
 // ===================== Tools: simulated paper trading =====================

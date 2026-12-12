@@ -75,5 +75,19 @@ class MapTest(unittest.TestCase):
         self.assertIn("DC", m["centers"])
 
 
+
+class FedTest(unittest.TestCase):
+    def test_only_fed_items_newest_first(self):
+        h = {"items": [{"feed": "fed_rss", "title": "Old", "published": "2026-11-01T10:00:00+00:00", "topics": ["Federal Reserve", "Monetary policy"]},
+                       {"feed": "gdelt", "title": "Not the Fed", "published": "2026-12-10T10:00:00+00:00"},
+                       {"feed": "fed_rss", "title": "New", "link": "https://www.federalreserve.gov/x", "published": "2026-12-04T21:30:00+00:00"}]}
+        rows = site_data.fed_news(h)
+        self.assertEqual([r["title"] for r in rows], ["New", "Old"])
+        self.assertEqual(rows[1]["topics"], ["Monetary policy"])
+        self.assertEqual(site_data.fed_news(None), [])
+        keyed = {"items": {str(k): x for k, x in enumerate(h["items"])}}      # how the store really keeps them
+        self.assertEqual([r["title"] for r in site_data.fed_news(keyed)], ["New", "Old"])
+
+
 if __name__ == "__main__":
     unittest.main()

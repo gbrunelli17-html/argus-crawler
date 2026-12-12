@@ -216,6 +216,16 @@ def kpis(filings, found, q, stories_by_co, today):
     ]
 
 
+def fed_news(headlines, n=20):
+    """The Fed's newest press releases from its own RSS feeds (titles and links only, as saved): public."""
+    items = (headlines or {}).get("items") or {}
+    items = items.values() if isinstance(items, dict) else items   # the store keys each headline by an id
+    items = [h for h in items if h.get("feed") == "fed_rss" and h.get("title")]
+    items.sort(key=lambda h: h.get("published") or h.get("first_seen") or "", reverse=True)
+    return [{"title": h["title"], "link": h.get("link", ""), "d": (h.get("published") or h.get("first_seen") or "")[:10],
+             "topics": [t for t in h.get("topics", []) if t not in ("Federal Reserve", "Press release")][:2]} for h in items[:n]]
+
+
 def us_map():
     """The agents map's dot grid (tools/us_dots.py made it from Natural Earth's public-domain outlines), or None."""
     try:
@@ -318,6 +328,10 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
         "web": web_filings(filings, date.today()),
     }
     data["map"] = us_map()
+    data["fed"] = {"news": fed_news(outside.get("headlines")),
+                   # every FOMC meeting from a year back to the end of the published schedule (sources/schedules.py)
+                   "fomc": [e for e in schedules.events(date.today() - timedelta(days=365), date.today() + timedelta(days=800), private=False)
+                            if e.get("kind") == "fed"]}
     data["kpis"] = kpis(filings, found, data["q"], data["stories"], date.today())
     if not public:
         data["names"] = {"px": "Tiingo", "news": "Finnhub",   # the providers' names: private copy only (site.js)
