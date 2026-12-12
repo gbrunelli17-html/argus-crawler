@@ -156,9 +156,13 @@ def fetch_recession(say=print):
             # the newest value at its own frequency (a day, a week or a month)
             last = observations(_get("series/observations", key, series_id=sid, sort_order="desc", limit=1))
             latest = list(last[0]) if last else None
+            # like with like: the newest MONTH (for a daily or weekly series, that month's average so far) is placed
+            # among the other months, never a single day or week among monthly averages
+            month = list(hist[-1]) if hist else None
             out["series"][sid] = {"name": name, "unit": unit, "freq": freq, "what": what, "source": source, "latest": latest,
+                                  "month": [month[0][:7], round(month[1], 3)] if month else None,
                                   "history": [[d[:7], round(v, 3)] for d, v in hist],
-                                  "standing": standing(hist, latest[1] if latest else None)}
+                                  "standing": standing(hist, month[1] if month else None)}
             got += 1
         except Exception as e:
             say(f"  FRED {sid} not fetched: {type(e).__name__}")

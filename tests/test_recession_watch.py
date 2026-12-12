@@ -51,6 +51,9 @@ class FetchTest(unittest.TestCase):
         s = out["series"]["T10Y3M"]
         self.assertEqual(s["latest"], ["2026-12-11", 0.51])
         self.assertEqual(s["history"], [["2026-09", -1.0], ["2026-11", 1.0]])   # "." (missing) left out
+        # the newest month is what's ranked, not the single newest day
+        self.assertEqual(s["month"], ["2026-11", 1.0])
+        self.assertEqual(s["standing"]["rank"], 1.0)
         # daily and weekly series are averaged by FRED into months; monthly ones are asked as they are
         monthly_asks = [c.kwargs["params"] if "params" in c.kwargs else c.args[1] for c in g.call_args_list]
         asked = {p["series_id"]: p for p in monthly_asks if "observation_start" in p}
