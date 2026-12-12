@@ -48,7 +48,9 @@ def companies(found, companies_saved, sector_of, filings):
         dl = c.get("deadline") or {}
         out.append({"t": t, "name": c.get("name", t), "sector": sector_of.get(t, "Other"), "n": n.get(t, 0),
                     "top": top.get(t), "buys": ins.get(t, [0, 0])[0], "sales": ins.get(t, [0, 0])[1],
-                    "due": dl.get("due"), "dueForm": dl.get("form"), "duePeriod": dl.get("period_end")})
+                    "due": dl.get("due"), "dueForm": dl.get("form"), "duePeriod": dl.get("period_end"),
+                    # the business address the company gives the SEC (a US state, else None): the agents map's beams
+                    "st": c.get("state"), "city": (c.get("city") or "").title() or None})
     return out
 
 
@@ -140,6 +142,90 @@ def stories(news, headlines, filings, tickers, public):
     return out
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# the home page's web: one strand per kind of SEC filing, one node per filing of the last 30 days
+WEB_STRANDS = [("4", "Form 4", ("4",)), ("144", "Form 144", ("144",)), ("8-K", "8-K", ("8-K", "8-K/A")),
+               ("13", "13D / 13G", ("13D", "13G")), ("rep", "10-Q / 10-K", ("10-Q", "10-K", "10-Q/A", "10-K/A"))]
+
+
+def web_filings(filings, today, days=30):
+    """{"strands": [[id, name, count]], "rows": [[ticker, strand id, date]], "newest": date}: the filings saved for
+    the last `days` days, by filing date, newest first. Nothing is made up: a quiet strand just has no nodes."""
+    since = (today - timedelta(days=days)).isoformat()
+    strand_of = {form: sid for sid, _, forms in WEB_STRANDS for form in forms}
+    rows = sorted(([f["ticker"], strand_of[f["form"]], f["date"]] for f in filings
+                   if f.get("form") in strand_of and since < f.get("date", "") <= today.isoformat()), key=lambda r: r[2], reverse=True)
+    n = {sid: 0 for sid, _, _ in WEB_STRANDS}
+    for r in rows:
+        n[r[1]] += 1
+    return {"strands": [[sid, name, n[sid]] for sid, name, _ in WEB_STRANDS], "rows": rows[:600],
+            "newest": rows[0][2] if rows else None, "days": days}
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# the KPI strip: six figures from saved data, each with its last 12 weeks as a sparkline
+def _weekly(today, dated, weeks=12):
+    """dated: [(date string, amount)]. The sum in each of the last `weeks` 7-day windows, oldest first (the last
+    window ends today)."""
+    out = []
+    for k in range(weeks):
+        end = today - timedelta(days=7 * (weeks - 1 - k))
+        lo, hi = (end - timedelta(days=7)).isoformat(), end.isoformat()
+        out.append(round(sum(v for d, v in dated if lo < d[:10] <= hi), 2))
+    return out
+
+
+def _within(dated, today, days):
+    lo, hi = (today - timedelta(days=days)).isoformat(), today.isoformat()
+    return round(sum(v for d, v in dated if lo < d[:10] <= hi), 2)
+
+
+def kpis(filings, found, q, stories_by_co, today):
+    """[{id, label, v, unit, cap, spark}]: what the strip on Markets shows. Public sources only (SEC, GDELT)."""
+    # open-market insider trades by trade date: sales count up, buys count down (net selling)
+    net, f144, d13 = [], [], []
+    for f in filings:
+        form, day = f.get("form"), f.get("date", "")
+        if form == "144":
+            f144.append((day, 1))
+        elif form == "13D" and not f.get("amend"):
+            d13.append((day, 1))
+        elif form == "4" and f.get("insider"):
+            for x in f["insider"].get("txs", []):
+                if x.get("code") in ("S", "P") and x.get("value"):
+                    net.append((str(x.get("date", "")), x["value"] if x["code"] == "S" else -x["value"]))
+    high = [(x["date"], 1) for x in found if x.get("strength") == "high" and x.get("date")]
+    news = [(s.get("first") or "", 1) for ss in (stories_by_co or {}).values() for s in ss if s.get("first")]
+    quarters = sum(len({e for pts in c["s"].values() for e, *_ in pts}) for c in (q or {}).values())
+    return [
+        {"id": "net", "label": "Net insider selling", "v": _within(net, today, 45), "unit": "$",
+         "cap": "Open-market Form 4 sales minus buys, last 45 days (by trade date)", "spark": _weekly(today, net)},
+        {"id": "144", "label": "Form 144s", "v": _within(f144, today, 7), "unit": "",
+         "cap": "Notices of a planned insider sale, filed in the last 7 days", "spark": _weekly(today, f144)},
+        {"id": "13d", "label": "New 13D stakes", "v": _within(d13, today, 30), "unit": "",
+         "cap": "Someone passed 5% and may act on it, last 30 days (not amendments)", "spark": _weekly(today, d13)},
+        {"id": "high", "label": "High findings", "v": _within(high, today, 7), "unit": "",
+         "cap": "Findings of high strength dated in the last 7 days", "spark": _weekly(today, high)},
+        {"id": "xbrl", "label": "Quarters of XBRL", "v": quarters, "unit": "",
+         "cap": f"Quarterly reports read from the SEC's data, {len(q or {})} companies (up to 12 each)", "spark": None,
+         "nospark": "not a weekly count"},
+        {"id": "news", "label": "News stories", "v": _within(news, today, 7), "unit": "",
+         # no weekly chart: only each company's newest 12 stories are kept, so older weeks would look emptier than they were
+         "cap": "Stories first seen in the last 7 days (the newest 12 per company are kept)", "spark": None,
+         "nospark": "older weeks not fully kept"},
+    ]
+
+
+def us_map():
+    """The agents map's dot grid (tools/us_dots.py made it from Natural Earth's public-domain outlines), or None."""
+    try:
+        from pathlib import Path
+        return json.loads((Path(__file__).parent / "static" / "us-dots.json").read_text())
+    except (OSError, ValueError) as ex:   # a missing map must never stop the page: the Data page says so
+        print(f"Site: no US map ({ex})")
+        return None
+
+
 MARKED_FORMS = ("10-K", "10-Q", "8-K")   # the reports and news-type filings; amendments (10-Q/A...) count as the form
 
 
@@ -229,7 +315,10 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
         # official release calendars (Fed, EIA; FINRA on the private copy), the next eight weeks
         "sched": schedules.events(date.today(), date.today() + timedelta(days=56), private=not public),
         "checks": extra.get("checks") or [],
+        "web": web_filings(filings, date.today()),
     }
+    data["map"] = us_map()
+    data["kpis"] = kpis(filings, found, data["q"], data["stories"], date.today())
     if not public:
         data["names"] = {"px": "Tiingo", "news": "Finnhub",   # the providers' names: private copy only (site.js)
                          # the Short selling tab's words: they name FINRA's two measures, so they live here, private only

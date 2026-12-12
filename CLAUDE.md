@@ -29,6 +29,9 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   (rules on the past, point in time), `research/event_study.py` (frozen rules: `docs/event-study-rules.md`; held-out
   2026 run once on 2026-12-12), `paper/` (simulated trading: `strategy.py` rules, `engine.py`, `weekly.py`;
   `python3 -m paper [--backtest]`), `findings/news_flags.py` (stories, 8-K without news, news without 8-K)
+- `tools/us_dots.py`: run by hand; turns Natural Earth's public-domain state outlines into `dashboard/static/us-dots.json`
+  (the Data page's agents map; the one committed JSON). Companies' states: `state`/`city` from the SEC submissions
+  business address (`company_info`). One spider moves at a time: `Web.spider` token in `web.js` (Live crawl wins)
 - `sources/`: `tiingo_prices.py` (past daily prices, needs `TIINGO_API_KEY`; "Internal Use Only": private page only;
   five years per ticker plus SPY (the benchmark), then gaps; `prices.merge_day` never overwrites a saved day), `sec_documents.py` (reads the actual filing documents; fetches via `sec_crawler.get`), `sec_text.py` (press releases, risk factors, red flags), `xbrl_series.py` (quarterly history),
   `news.py` (GDELT), `shorts.py` (FINRA off-exchange short volume), `short_interest.py` (FINRA short interest, twice a month), `macro.py` (FRED, needs `FRED_API_KEY`; in memory only),

@@ -189,11 +189,19 @@ const HUBS = {
     subs: [["Risk and correlation", "#lab/risk", "Which companies move together", 21, 40], ["Drawdown and volatility", "#lab/drawdown", "How far and how often it fell", 52, 46], ["Position size", "#lab/size", "How the paper strategy sizes", 81, 40],
       ["Paper account", "#sim/paper", "The rules-run simulated account", 19, 66], ["Replay", "#sim/replay", "The backtest, day by day", 48, 77], ["League", "#league", "Each rule against plain guesses", 78, 66]] },
 };
+// the KPI strip (Markets): six figures from saved data, each with its last 12 weeks; built in site_data.kpis
+const compactUsd = v => (v < 0 ? "−" : "") + "$" + (Math.abs(v) >= 1e9 ? (Math.abs(v) / 1e9).toFixed(1) + "B" : Math.abs(v) >= 1e6 ? (Math.abs(v) / 1e6).toFixed(1) + "M"
+  : Math.abs(v) >= 1e3 ? (Math.abs(v) / 1e3).toFixed(0) + "K" : Math.abs(v).toFixed(0));
+const kpiStrip = () => !(D.kpis || []).length ? "" : `<div class="kpis" aria-label="Key figures from saved data">${D.kpis.map(k =>
+  `<div class="kpi"><span class="lab">${esc(k.label)}</span><b>${k.unit === "$" ? compactUsd(k.v) : k.v.toLocaleString("en-US")}</b>
+   ${k.spark ? bars(k.id === "net" ? k.spark.map(v => -v) : k.spark, k.id === "net", 30) : `<span class="nospark">${esc(k.nospark || "")}</span>`}<small>${esc(k.cap)}</small></div>`).join("")}
+  <p class="note kpi-note">Each small chart: the last 12 weeks, one bar a week${D.kpis.some(k => k.id === "net") ? "; in net selling, a bar below the line is a week with more selling than buying" : ""}. Counts of what was saved, not a full record.</p></div>`;
 function hubPage(key) {
   const h = HUBS[key];
   const html = `<section class="hub"><canvas id="hubCv" aria-hidden="true"></canvas>
     <div class="title"><h1 class="display d1">${h.title}</h1><p>${h.line}</p></div>
     ${h.subs.map(([n, href, d, x, y]) => `<a class="sub" href="${href}" style="left:${x}%;top:${y}%"><b>${n}</b><span>${esc(d)}</span></a>`).join("")}</section>
+    ${key === "markets" ? kpiStrip() : ""}
     <div class="hub-list"><ul class="rows">${h.subs.map(([n, href, d]) => `<li class="click" data-go="${href}"><span class="t">${n}</span><span class="note">${esc(d)}</span></li>`).join("")}</ul></div>`;
   let sp;
   return { title: h.title, html, stop: () => sp?.stop(), after: () => { sp = webScene($("#hubCv"), { ...h, vals: h.vals() }); } };
@@ -233,9 +241,10 @@ const SCENES = [
     go: [["Risk and correlation", "#lab/risk"], ["Compare from 100", "#lab/compare"]],
     web: { cx: .74, cy: .42, R: .4, rot: 2.9, tilt: .8, tint: "240 200 140", drops: 0, line: 1, agents: 0 } },
   { id: "crawler", kicker: "Crawler", h: "Watch it read",
-    p: "A spider walks down a real filing and marks each line it uses, then checks every number against the SEC's own data.",
+    p: (D.web?.rows.length ? `Each strand is one kind of filing: ${D.web.rows.length} filed in the last ${D.web.days} days, further out is newer, and the newest day (${fmt.day(D.web.newest)}) is lit. ` : "")
+       + "In Live crawl a spider walks down a real filing and marks each line it uses, then checks every number against the SEC's own data.",
     go: [["The crawler", "#crawler"], ["Read your own filing", "#reader"]],
-    web: { cx: .28, cy: .5, R: .44, rot: 3.6, tilt: 1, tint: "226 230 238", drops: 0, line: 0, agents: 0 } },
+    web: { cx: .3, cy: .52, R: .36, rot: 3.6, tilt: 1, tint: "226 230 238", drops: 0, line: 0, agents: 0, strands: 1 } },
 ];
 const lerp = (a, b, f) => a + (b - a) * f;
 const mixTint = (a, b, f) => { const x = a.split(" ").map(Number), y = b.split(" ").map(Number); return x.map((v, k) => Math.round(lerp(v, y[k], f))).join(" "); };
@@ -263,7 +272,7 @@ page("home", "home", () => {
     els.forEach((el, k) => { if (el.offsetTop <= mid) i = k; });
     const a = els[i], next = els[i + 1];
     if (next) f = Math.max(0, Math.min(1, (mid - a.offsetTop - a.offsetHeight * .5) / (a.offsetHeight * .6)));
-    const A = SCENES[i].web, B = (SCENES[i + 1] || SCENES[i]).web, m = k => lerp(A[k], B[k], f);
+    const A = SCENES[i].web, B = (SCENES[i + 1] || SCENES[i]).web, m = k => lerp(A[k] ?? 0, B[k] ?? 0, f);
     const light = root.dataset.mode === "light", tint = light ? null : mixTint(A.tint, B.tint, f);
     const glow = +getComputedStyle(root).getPropertyValue("--glow"), silk = silkNow(tint);
     const o = { cx: W * m("cx"), cy: H * m("cy"), R: Math.min(W, H) * m("R"), rot: m("rot"), tilt: m("tilt"), spokes: 16, rings: 11, seed: 11, tint, t: spun };
@@ -283,12 +292,42 @@ page("home", "home", () => {
       c.strokeStyle = `rgb(${col} / .6)`; c.beginPath(); c.ellipse(ax, ay, 11, 4, -.3, 0, 7); c.stroke();
       if (W >= 680) { c.font = "12px " + getComputedStyle(root).getPropertyValue("--font"); c.fillStyle = `rgb(${col} / .8)`; c.textAlign = "center"; c.fillText(ag.name.replace(/^SEC /, ""), ax, ay - 14); }
       c.globalAlpha = 1; });
+    // the last scene: one strand per kind of SEC filing, a node for each filing of the last 30 days (further out =
+    // newer; bigger = more that day), the newest day's lit amber. A spider walks out to the newest one as you scroll
+    // in, if no other spider is moving (web.js token); with motion off it is simply standing there.
+    const strandsA = m("strands");
+    if (strandsA > .02 && D.web?.rows.length) {
+      const { at } = Web.draw(c, { ...o, alpha: 0, drops: null });   // the same web's geometry
+      // the five spokes furthest left (away from the words on the right), top to bottom, spaced one apart
+      const left = [...Array(16).keys()].sort((p, q) => at(p, 1)[0] - at(q, 1)[0]).slice(0, 9).sort((p, q) => at(p, 1)[1] - at(q, 1)[1]);
+      const SP = [0, 2, 4, 6, 8].map(k => left[k]);
+      const today = new Date(D.made + "T12:00:00"), ago = d => (today - new Date(d + "T12:00:00")) / 864e5;
+      const groups = {}; D.web.rows.forEach(([t, sid, d]) => { const k = sid + "|" + d; (groups[k] ??= { sid, d, n: 0, ts: [] }).n++; groups[k].ts.push(t); });
+      const font = getComputedStyle(root).getPropertyValue("--font");
+      c.globalAlpha = strandsA;
+      D.web.strands.forEach(([sid, name, n], k) => { const [x, y] = at(SP[k], 1.1), cs = Math.cos(Math.atan2(y - o.cy, x - o.cx));
+        c.font = "12px " + font; c.fillStyle = light ? "#3a3f46" : "rgb(226 230 238 / .85)"; c.textAlign = Math.abs(cs) < .2 ? "center" : cs > 0 ? "left" : "right";
+        c.fillText(`${name} · ${n}`, x, y + 4); });
+      let goal = null;
+      Object.values(groups).forEach(g => { const k = D.web.strands.findIndex(x => x[0] === g.sid), fr = .18 + .78 * (1 - Math.min(30, ago(g.d)) / 30);
+        const [x, y] = at(SP[k], fr), lit = g.d === D.web.newest, col = lit ? "#f0b45a" : light ? "#6b7178" : "#8d9396";
+        c.fillStyle = col; c.shadowColor = col; c.shadowBlur = lit && !light ? 8 : 0;
+        c.beginPath(); c.arc(x, y, Math.min(7, 1.6 + Math.sqrt(g.n) * .9), 0, 7); c.fill(); c.shadowBlur = 0;
+        if (lit && (!goal || g.n > goal.n)) goal = { k, fr, n: g.n }; });
+      c.globalAlpha = 1;
+      if (goal) {
+        const walking = strandsA < .999 && !Web.reduce() && Web.spider.take("home");
+        if (!walking) Web.spider.give("home");
+        const p = walking ? strandsA : 1, fr = (goal.fr - .05) * p,   /* it stops just short, so the lit node shows */ [x, y] = at(SP[goal.k], Math.max(.02, fr)), [x0, y0] = at(SP[goal.k], 0);
+        Web.walker(c, x, y, Math.atan2(y - y0, x - x0), p * 40, 1.1, light);
+      }
+    }
     const cur = f > .5 && next ? i + 1 : i;
     $$(".ladder a").forEach((l, k) => l.setAttribute("aria-current", k === cur));
   };
   const onScroll = () => { if (!raf) raf = requestAnimationFrame(paint); };
   const mo = new MutationObserver(onScroll);
-  return { title: "", html, stop: () => { alive = false; removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); mo.disconnect(); },
+  return { title: "", html, stop: () => { alive = false; Web.spider.give("home"); removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); mo.disconnect(); },
     after: () => {
       addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll);
       mo.observe(root, { attributes: true, attributeFilter: ["data-mode"] });
@@ -872,35 +911,107 @@ page("data/prices", "data", () => {
 // ---- the Data hub: every source as an "agent" hanging over a web that lies flat, beams down to the companies it
 // reads about, then a strip with each one's latest state. Amber agents failed on their last fetch.
 const SRC_TINTS = ["226 230 238", "200 190 245", "170 205 245", "245 215 160", "180 230 215", "240 200 170", "210 215 225", "190 210 250"];
+// ---- Data: six agents over a dotted map of the US. Each agent is one kind of data the crawler gathers; its beams go
+// to the states the companies it has data for say their business is in (the SEC's own address field). Hover an
+// agent (or tab to it) and a spider crawls its beam; with nothing hovered it crawls the beam of an agent with
+// filings on the newest day. The map: Natural Earth's public-domain outlines turned into dots (tools/us_dots.py).
+const strandCos = sid => [...new Set((D.web?.rows || []).filter(r => r[1] === sid).map(r => r[0]))];
+const AGENTS = [
+  { n: "01", name: "Form 4", what: "insider buys and sales", sid: "4", src: "sec-edgar-filings", go: "#insiders" },
+  { n: "02", name: "Form 144", what: "planned insider sales", sid: "144", src: "sec-edgar-filings", go: "#filings" },
+  { n: "03", name: "13D / 13G", what: "stakes over 5%", sid: "13", src: "sec-edgar-filings", go: "#filings" },
+  { n: "04", name: "XBRL", what: "quarterly numbers", cos: () => Object.keys(D.q || {}), src: "sec-xbrl-frames", go: "#coverage" },
+  { n: "05", name: "News", what: "GDELT stories", cos: () => Object.keys(D.stories || {}), src: "gdelt-company-news", go: "#data/src/gdelt-company-news" },
+  { n: "06", name: "Macro", what: "rates, prices, jobs (FRED)", national: true, src: "fred", go: "#data/src/fred" },
+].map(a => {
+  const tickers = a.national ? [] : a.sid ? strandCos(a.sid) : a.cos();
+  const byState = {}, abroad = [];
+  tickers.forEach(t => { const c = coBy[t]; if (!c) return; if (c.st) (byState[c.st] ??= []).push(t); else abroad.push(t); });
+  const src = (D.sources || []).find(x => x.id === a.src);
+  const fresh = a.sid ? (D.web?.rows || []).some(r => r[1] === a.sid && r[2] === D.web.newest) : false;
+  return { ...a, tickers, byState, abroad, status: src ? src.status : null, fresh };
+});
+const agentLine = a => a.national ? (a.status ? "The whole US: national series, fetched live when the page is served, never saved." : "Not on this copy: FRED is fetched live on your own copy only.")
+  : !a.tickers.length ? `No ${a.name} data saved${a.sid ? ` in the last ${D.web?.days || 30} days` : ""}.`
+  : `${a.tickers.length} compan${a.tickers.length === 1 ? "y" : "ies"} in ${Object.keys(a.byState).length} state${Object.keys(a.byState).length === 1 ? "" : "s"}`
+    + (a.abroad.length ? `, ${a.abroad.length} based outside the US (${a.abroad.join(", ")})` : "") + (a.sid ? `, filed in the last ${D.web.days} days` : "") + ".";
 page("data", "data", () => {
   const src = D.sources || [], tint = (a, k) => a.status === "ok" || a.status === "live" ? SRC_TINTS[k % SRC_TINTS.length] : "240 180 90";
   const html = `<div class="page-head" style="padding-bottom:0;position:relative;z-index:2"><p class="crumb">Data</p><h1 class="display d1">Data</h1>
-      <p class="lede">Where every number comes from: ${src.length} sources, what each one gives, how its last fetch went, and what its terms let this page show.</p></div>
-    <div class="agents" id="agents"><canvas id="agCv" aria-hidden="true"></canvas>${src.map((a, k) => `<a class="agent" data-k="${k}" href="#data/src/${a.id}"><b>${esc(a.name)}</b></a>`).join("")}</div>
+      <p class="lede">Where every number comes from: six agents gather it, ${src.length} sources answer them. The beams go to the states the companies give the SEC as their business address.</p></div>
+    <div class="agents usmap" id="agents"><canvas id="agCv" aria-hidden="true"></canvas>${AGENTS.map((a, k) => `<a class="agent" data-k="${k}" href="${a.go}"
+      aria-describedby="agLine"><span class="ag-n">AGENT ${a.n}</span><b>${esc(a.name)}</b><small>${esc(a.what)}</small></a>`).join("")}
+      <p class="ag-line" id="agLine" aria-live="polite"></p></div>
     <div class="srcstrip">${src.map((a, k) => `<a href="#data/src/${a.id}"><span class="lab"><i style="background:rgb(${tint(a, k)})"></i>${esc(a.name)}${a.private ? " · private" : ""}</span>
       <b class="${a.status === "ok" || a.status === "live" ? "" : "warn"}">${esc(statusWord(a.status))}</b><small>${esc(a.saved || a.detail || a.every)}</small></a>`).join("")}</div>
     <div class="section-head"><h2 class="display d2">Every source</h2><span class="note"><a href="#coverage">What each one has saved, on one time axis →</a></span></div>${sourcesTable()}` +
-    legal("Official APIs and public data files only. Private sources (FINRA, licensed prices) never reach the public copy; FRED is fetched when the page opens and never saved.");
-  let sp;
-  return { title: "Data", html, stop: () => sp?.stop(), after: () => {
-    const cv = $("#agCv"), drops = D.cos.map((c, k) => ({ spoke: k % 18, at: .25 + ((k * 29) % 70) / 100, colour: c.top === "high" ? "#f0b45a" : "#8d9396", r: 2.6 }));
-    sp = Web.spin(cv, (c, W, H, t) => {
-      const light = root.dataset.mode === "light", glow = +getComputedStyle(root).getPropertyValue("--glow"), small = W < 680;
-      const o = { cx: W * .5, cy: H * .7, R: Math.min(W * .46, H * 1.1), spokes: 18, rings: 12, seed: 21, rot: .2, tilt: .3, t, tint: light ? null : "200 205 215", drops };
-      if (small) { o.R = W * .5; o.cy = H * .74; }
-      const { hits, at } = Web.draw(c, o);
-      const pts = drops.map(dp => at(dp.spoke % 18, dp.at));
-      src.forEach((ag, k) => {
-        const n = src.length, cols = small ? 4 : n, row = small ? Math.floor(k / 4) : 0;
-        const ax = small ? W * (.12 + (k % 4) * .25) : W * (.06 + .88 * k / Math.max(1, n - 1)), ay = small ? H * (.1 + row * .13) : H * [.3, .16, .38, .22, .44, .14, .34, .26][k % 8];
-        const col = light ? "50 54 60" : tint(ag, k), el = $(`.agent[data-k="${k}"]`);
-        if (el) { el.style.left = ax + "px"; el.style.top = (ay - 12) + "px"; }
-        for (let j = 0; j < 4; j++) { const [tx, ty] = pts[(k * 7 + j * 11) % pts.length];
-          const g = c.createLinearGradient(ax, ay, tx, ty); g.addColorStop(0, `rgb(${col} / ${.5 * t})`); g.addColorStop(1, `rgb(${col} / 0)`);
-          c.strokeStyle = g; c.lineWidth = 1; c.beginPath(); c.moveTo(ax, ay); c.quadraticCurveTo((ax + tx) / 2, ay + (ty - ay) * .2, tx, ty); c.stroke(); }
-        c.shadowColor = `rgb(${col})`; c.shadowBlur = glow * 2; c.fillStyle = `rgb(${col})`; c.beginPath(); c.arc(ax, ay, 4, 0, 7); c.fill(); c.shadowBlur = 0;
-        c.strokeStyle = `rgb(${col} / .7)`; c.lineWidth = 1; c.beginPath(); c.ellipse(ax, ay, 16, 6, -.25, 0, 7); c.stroke(); });
-    }, 2600); } };
+    legal("Official APIs and public data files only. Private sources (FINRA, licensed prices) never reach the public copy; FRED is fetched when the page opens and never saved. "
+      + "Map: Natural Earth (public domain), lower 48 states; a company's state is the business address in its SEC filings, not where its work happens.");
+  let raf = 0, alive = true, hover = null, t0 = null, intro = Web.reduce() ? 1 : 0, walk = 0, last = 0;
+  const auto = AGENTS.findIndex(a => a.fresh && Object.keys(a.byState).length);
+  const line = () => { const a = AGENTS[hover ?? (auto >= 0 ? auto : 0)]; $("#agLine").textContent = `Agent ${a.n} · ${a.name}: ${agentLine(a)}`; };
+  const paint = now => {
+    raf = 0; if (!alive || document.hidden) return; const cv = $("#agCv"); if (!cv || !D.map) return;
+    if (intro < 1) { t0 ??= now; intro = Math.min(1, (now - t0) / 1400); }
+    const { c, W, H } = Web.fit(cv), light = root.dataset.mode === "light", small = W < 680, M = D.map;
+    // the map lies tilted away from you: rows further back (north) are a little narrower and squeezed
+    const mw = Math.min(W * (small ? .96 : .74), (H * .62) / (M.aspect * .62)), top = H * (small ? .36 : .3), cx = W / 2;
+    const proj = (x, y) => { const back = 1 - y / M.aspect; return [cx + (x - .5) * mw * (1 - .16 * back), top + y * mw * .62]; };
+    const sel = hover ?? (auto >= 0 ? auto : null), A = sel != null ? AGENTS[sel] : null;
+    const lit = new Set(AGENTS.flatMap(a => Object.keys(a.byState))), on = new Set(A ? Object.keys(A.byState) : []);
+    for (const [x, y, st] of M.dots) {
+      const [px, py] = proj(x, y), here = on.has(st), any = lit.has(st);
+      c.globalAlpha = intro * (here ? .95 : any ? .5 : .22);
+      c.fillStyle = here ? "#f0b45a" : light ? "#4a4f56" : "#c8ced8";
+      c.beginPath(); c.arc(px, py, here ? 1.7 : 1.3, 0, 7); c.fill();
+    }
+    c.globalAlpha = 1;
+    // the agents sit in an arc above the map; their HTML labels are moved to match
+    const spots = AGENTS.map((a, k) => small ? [W * (.17 + (k % 3) * .33), H * (.05 + Math.floor(k / 3) * .13)]
+      : [W * (.1 + .8 * k / 5), H * (.08 + .07 * Math.abs(k - 2.5) / 2.5)]);
+    let walkPath = null;
+    AGENTS.forEach((a, k) => {
+      const [ax, ay] = spots[k], el = $(`.agent[data-k="${k}"]`), me = k === sel, ok = a.status === "ok" || a.status === "live";
+      if (el) { el.style.left = ax + "px"; el.style.top = (ay + 10) + "px"; el.classList.toggle("on", me); }
+      const col = !ok ? "240 180 90" : light ? "50 54 60" : "226 232 240";
+      const targets = a.national ? (a.status ? [["DC", 1]] : []) : Object.entries(a.byState).map(([st, ts]) => [st, ts.length]);
+      targets.forEach(([st, n]) => { const ctr = M.centers[st]; if (!ctr) return; const [tx, ty] = proj(ctr[0], ctr[1]);
+        // each beam leaves from under the agent's name, drops, then bends toward its state, so beams never cross names
+        const sx = ax, sy = ay + (small ? 34 : 54), qx = ax, qy = ty;
+        c.strokeStyle = `rgb(${col} / ${(me ? .55 : .1) * intro})`; c.lineWidth = me ? Math.min(2.4, .8 + Math.sqrt(n) * .5) : .7;
+        c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(qx, qy, tx, ty); c.stroke();
+        if (me && (!walkPath || n > walkPath.n)) walkPath = { ax: sx, ay: sy, qx, qy, tx, ty, n }; });
+      c.shadowColor = `rgb(${col})`; c.shadowBlur = light ? 0 : me ? 12 : 6; c.fillStyle = `rgb(${col})`;
+      c.beginPath(); c.arc(ax, ay, me ? 4.5 : 3.5, 0, 7); c.fill(); c.shadowBlur = 0;
+      c.strokeStyle = `rgb(${col} / .6)`; c.lineWidth = 1; c.beginPath(); c.ellipse(ax, ay, 15, 5.5, -.25, 0, 7); c.stroke();
+    });
+    // the spider on the chosen beam (its busiest state): it walks there and back while it holds the token
+    let moving = false;
+    if (walkPath && intro >= 1) {
+      moving = !Web.reduce() && Web.spider.take("map");
+      if (!moving) Web.spider.give("map");
+      if (moving) { walk += Math.min(.05, (now - (last || now)) / 1000) * .22; }
+      last = now;
+      const u = moving ? .5 - .5 * Math.cos(walk * Math.PI) : 1, { ax, ay, qx, qy, tx, ty } = walkPath;
+      const bx = (1 - u) * (1 - u) * ax + 2 * (1 - u) * u * qx + u * u * tx, by = (1 - u) * (1 - u) * ay + 2 * (1 - u) * u * qy + u * u * ty;
+      const dx = 2 * (1 - u) * (qx - ax) + 2 * u * (tx - qx), dy = 2 * (1 - u) * (qy - ay) + 2 * u * (ty - qy);
+      const back = Math.floor(walk) % 2 === 1;   // every other trip it walks back up the thread
+      Web.walker(c, bx, by, Math.atan2(dy, dx) + (back ? Math.PI : 0), walk * 30, .9, light);
+    }
+    if (intro < 1 || moving) raf = requestAnimationFrame(paint);
+  };
+  const go = () => { if (!raf) raf = requestAnimationFrame(paint); };
+  const vis = () => { if (!document.hidden) { last = 0; go(); } };
+  const mo = new MutationObserver(go);
+  return { title: "Data", html, stop: () => { alive = false; Web.spider.give("map"); removeEventListener("resize", go); document.removeEventListener("visibilitychange", vis); mo.disconnect(); },
+    after: () => {
+      if (!D.map) { $("#agents").insertAdjacentHTML("beforeend", missing("The US map file (dashboard/static/us-dots.json) is missing: run tools/us_dots.py to make it.")); }
+      $$(".agent").forEach(el => { const k = +el.dataset.k, on = () => { hover = k; walk = 0; line(); go(); }, off = () => { hover = null; walk = 0; line(); go(); };
+        el.addEventListener("mouseenter", on); el.addEventListener("focus", on); el.addEventListener("mouseleave", off); el.addEventListener("blur", off); });
+      addEventListener("resize", go); document.addEventListener("visibilitychange", vis);
+      mo.observe(root, { attributes: true, attributeFilter: ["data-mode"] });
+      line(); go();
+    } };
 });
 // one page per source: what it gives, how often, how the last fetch went, what its terms let us show
 page("data/src", "data", id => {
