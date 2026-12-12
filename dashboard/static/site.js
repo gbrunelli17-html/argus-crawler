@@ -417,6 +417,12 @@ page("calendar", "markets", (wk) => {
   } };
 });
 // ---- Companies: the watchlist web, then a sortable table ----
+let coColour = null;
+const dayMove = t => { const px = ST?.co[t]?.px; if (!px || px.length < 2) return null; const a = px[px.length - 2], b = px[px.length - 1]; return a && b ? b / a - 1 : null; };
+const dot = v => `<svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="${v}"/></svg>`;
+const coLegend = () => (coColour ??= ST ? "move" : "findings") === "move"
+  ? `<span>${dot("var(--up)")}Up on ${fmt.day(ST.days[ST.days.length - 1])} (+)</span><span>${dot("var(--down)")}Down (−)</span><span>${dot("#6b7075")}No close saved</span><span class="note">${PX} closes, private copy</span>`
+  : `<span>${dot("var(--amber)")}Has a high finding</span><span>${dot("#a3a8aa")}Has findings</span><span>${dot("#555b60")}None</span>`;
 let coSort = { k: "n", dir: -1 }, coSec = "All", coQ = "";
 function coTable() {
   const rows = D.cos.filter(c => (coSec === "All" || c.sector === coSec) && (!coQ || (c.t + " " + c.name).toLowerCase().includes(coQ))).sort((a, b) => { const k = coSort.k, x = a[k] ?? -Infinity, y = b[k] ?? -Infinity; return (x > y ? 1 : x < y ? -1 : 0) * coSort.dir || a.t.localeCompare(b.t); });
@@ -427,8 +433,10 @@ function coTable() {
 }
 page("companies", "markets", () => {
   D.cos.forEach(c => c.r1 = ST?.co[c.t]?.return_1y ?? null);
-  const html = head(crumbOf("markets", "Companies"), "Companies", `The ${D.cos.length} watched companies on one web: each spoke a sector, each drop a company, amber when it has a high finding.`) +
+  const html = head(crumbOf("markets", "Companies"), "Companies", `The ${D.cos.length} watched companies on one web: each spoke a sector, each drop a company${ST ? ", coloured by the last day's move or by its findings (switch below the web)" : ", amber when it has a high finding"}.`) +
     `<section class="hub co-web"><canvas id="coCv" aria-label="The watchlist as a web: one spoke per sector"></canvas><div class="tip web-tip" id="webLabels" hidden></div></section>
+     ${ST ? `<div class="filters center-row" id="coColour"><button type="button" data-k="move" aria-pressed="${coColour === "move"}">The last day's move</button><button type="button" data-k="findings" aria-pressed="${coColour === "findings"}">Findings</button></div>` : ""}
+     <div class="legend center-row" id="coLegend">${coLegend()}</div>
      <div class="section-head"><h2 class="display d2">Every company</h2><span class="note">Click a heading to sort. Insider lines are the last 12 months of saved Form 4s.</span></div>
      <div class="searchbox"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="coSearch" placeholder="Search by ticker or name" aria-label="Search companies" value="${esc(coQ)}"></div>
      <div class="filters" id="secF">${["All", ...D.sectors.filter(x => D.cos.some(c => c.sector === x))].map(x => `<button type="button" aria-pressed="${x === coSec}" data-s="${esc(x)}">${x === "All" ? "All sectors" : esc(x)}<b>${x === "All" ? D.cos.length : D.cos.filter(c => c.sector === x).length}</b></button>`).join("")}</div>
@@ -442,9 +450,17 @@ page("companies", "markets", () => {
     $("#secF").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; coSec = b.dataset.s; $$("#secF button").forEach(x => x.setAttribute("aria-pressed", x === b)); $("#coTable").innerHTML = coTable(); });
     const secs = D.sectors.filter(s => D.cos.some(c => c.sector === s));
     const spokes = Math.max(secs.length, 3), drops = [];
-    secs.forEach((s, i) => D.cos.filter(c => c.sector === s).forEach((c, j, all) => drops.push({ spoke: i, at: .3 + .65 * (j + 1) / (all.length + 1), colour: c.top === "high" ? "#f0b45a" : c.n ? "#a3a8aa" : "#555b60", t: c.t })));
+    secs.forEach((s, i) => D.cos.filter(c => c.sector === s).forEach((c, j, all) => drops.push({ spoke: i, at: .3 + .65 * (j + 1) / (all.length + 1), t: c.t })));
+    // the drops' colour: findings (amber for a high one) or, on the private copy, the last day's move (teal up, orange down)
+    const colour = () => { const css = getComputedStyle(root), up = css.getPropertyValue("--up").trim(), down = css.getPropertyValue("--down").trim(), amber = css.getPropertyValue("--amber").trim();
+      drops.forEach(dp => { const c = coBy[dp.t], m = dayMove(dp.t);
+        dp.colour = coColour === "move" ? (m == null ? "#6b7075" : m >= 0 ? up : down) : c.top === "high" ? amber : c.n ? "#a3a8aa" : "#555b60"; }); };
+    colour();
+    $("#coColour")?.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; coColour = b.dataset.k;
+      $$("#coColour button").forEach(x => x.setAttribute("aria-pressed", x === b)); $("#coLegend").innerHTML = coLegend(); colour(); sp?.redo(); });
     let hits = [];
     sp = Web.spin($("#coCv"), (c, W, H, t) => {
+      colour();   // each draw: a switch of colouring or of dark/light mode takes effect at once
       const res = Web.draw(c, { cx: W / 2, cy: H / 2, R: Math.min(W, H) * .4, spokes, rings: 9, seed: 21, t, tint: root.dataset.mode === "light" ? null : "226 230 238", rot: 0, drops, labels: secs });
       hits = res.hits;
     });
@@ -454,7 +470,8 @@ page("companies", "markets", () => {
     cv.addEventListener("mousemove", ev => { const h = near(ev); cv.style.cursor = h ? "pointer" : "";
       if (!h) { lab.hidden = true; return; } const c = coBy[h.dp.t];
       lab.hidden = false; lab.style.left = h.x + 12 + "px"; lab.style.top = h.y - 10 + "px";
-      lab.innerHTML = `<b>${c.t}</b> ${esc(c.name)}<br><span class="note">${c.n} finding${c.n === 1 ? "" : "s"}${c.top ? ", strongest " + c.top : ""}</span>`; });
+      const m = dayMove(c.t);
+      lab.innerHTML = `<b>${c.t}</b> ${esc(c.name)}<br>${m != null ? `<span class="${dirc(m)}">${pct(m)}</span> on ${fmt.day(ST.days[ST.days.length - 1])}<br>` : ""}<span class="note">${c.n} finding${c.n === 1 ? "" : "s"}${c.top ? ", strongest " + c.top : ""}</span>`; });
     cv.addEventListener("mouseleave", () => lab.hidden = true);
     cv.addEventListener("click", ev => { const h = near(ev); if (h) location.hash = "#company/" + h.dp.t; });
   } };

@@ -174,3 +174,4 @@ header.top .tools .run-btn .run-dot { width: 7px; height: 7px; }
 /* one bar split in proportion: buys teal, sales orange (each part at least a sliver, so a small share stays visible) */
 .split { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; margin-top: var(--s3); }
 .split span { min-width: 3px; } .split .up-bg { background: var(--up); } .split .down-bg { background: var(--down); }
+.center-row { justify-content: center; margin-top: var(--s3); }
