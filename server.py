@@ -82,12 +82,18 @@ class Runner:
         self.proc, self.job, self.started = None, None, 0.0
         self.lines = collections.deque(maxlen=300)
         self.last = None          # the last finished job: name, whether it worked, when
+        self.done = None          # the process whose result is in self.last
         self.loop_on, self.next_at = False, 0.0
         threading.Thread(target=self._loop, daemon=True).start()
 
+    def busy(self):
+        """A job counts as running until its result is written down, not just until its process ends: otherwise a
+        status asked in between shows "not running" next to the job before's result."""
+        return bool(self.proc) and self.done is not self.proc
+
     def start(self, job):
         with self.lock:
-            if self.proc and self.proc.poll() is None:
+            if self.busy():
                 return False, f"Already running: {JOBS[self.job][1].lower()}."
             flags, _ = JOBS[job]
             self.lines.clear()
@@ -104,6 +110,7 @@ class Runner:
         code = proc.wait()
         with self.lock:
             self.last = {"job": job, "ok": code == 0, "code": code, "ended": time.time()}
+            self.done = proc
 
     def stop(self):
         with self.lock:
@@ -129,7 +136,7 @@ class Runner:
                 self.next_at = time.time() + (self.every * 60 if ok else 30)
 
     def status(self):
-        running = bool(self.proc and self.proc.poll() is None)
+        running = self.busy()
         return {"token": self.token, "running": self.job if running else None,
                 "label": JOBS[self.job][1] if running else "", "started": self.started if running else None,
                 "lines": list(self.lines)[-60:], "last": self.last, "loop": self.loop_on,
