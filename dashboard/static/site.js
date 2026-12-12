@@ -410,7 +410,67 @@ page("companies", "markets", () => {
 
 // ---- one company: header, then tabs. Overview holds the Workspace (chart, findings rail, panels) ----
 const TABS = [["overview", "Overview"], ["income", "Income"], ["balance", "Balance and cash"], ["peers", "Against its peers"], ["risk", "Price and risk"],
-  ["findings", "Findings"], ["news", "News"], ["ahead", "Ahead"], ["memo", "Memo"]];
+  ["insiders", "Insiders"], ["owners", "Funds"], ...(PRIVATE ? [["shorts", "Short selling"]] : []), ["findings", "Findings"], ["news", "News"], ["ahead", "Ahead"], ["memo", "Memo"]];
+// money of any size: $1.2B, $34M, $560K, $900
+const usd = v => v == null ? "–" : Math.abs(v) >= 1e6 ? big(v) : (v < 0 ? "−" : "") + "$" + (Math.abs(v) >= 1e3 ? (Math.abs(v) / 1e3).toFixed(0) + "K" : Math.abs(v).toFixed(0));
+const shares = v => v == null ? "–" : v >= 1e9 ? (v / 1e9).toFixed(2) + "B" : v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e3 ? (v / 1e3).toFixed(1) + "K" : String(Math.round(v));
+// ---- insiders: every open-market buy and sale in the last year, by month and one by one
+function insidersTab(t) {
+  const xs = D.trades?.[t] || [];
+  if (!xs.length) return missing(`No open-market insider buys or sales saved for ${t} in the last year. Grants, option exercises and gifts aren't counted.`) + legal("SEC Form 4.");
+  const buys = xs.filter(x => x.buy), sales = xs.filter(x => !x.buy), sum = a => a.reduce((s, x) => s + (x.v || 0), 0);
+  const planned = sales.filter(x => x.plan).length, people = new Set(xs.map(x => x.who)).size;
+  // twelve months of bars: sales hang down in the "down" colour, buys stand up in the "up" colour
+  const months = []; for (let k = 11; k >= 0; k--) { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - k); months.push(d.toISOString().slice(0, 7)); }
+  const per = months.map(m => ({ m, b: sum(buys.filter(x => x.d.startsWith(m))), s: sum(sales.filter(x => x.d.startsWith(m))) }));
+  const top = Math.max(1, ...per.map(p => Math.max(p.b, p.s))), W = 560, H = 190, mid = 95, bw = W / 12;
+  const svg = `<svg class="qchart" viewBox="0 0 ${W} ${H + 18}" role="img" aria-label="Insider buys and sales by month, by value"><line class="zero" x1="0" x2="${W}" y1="${mid}" y2="${mid}"/>${per.map((p, i) => {
+    const x = i * bw + bw * .2, w = bw * .6, hb = (mid - 12) * p.b / top, hs = (mid - 12) * p.s / top, lab = new Date(p.m + "-15").toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
+    return (p.b ? `<rect class="qb up" x="${x}" y="${mid - hb}" width="${w}" height="${Math.max(1, hb)}"><title>${lab}: bought ${usd(p.b)}</title></rect>` : "") +
+      (p.s ? `<rect class="qb neg" x="${x}" y="${mid}" width="${w}" height="${Math.max(1, hs)}"><title>${lab}: sold ${usd(p.s)}</title></rect>` : "") +
+      (i % 2 === 1 ? `<text class="axis" x="${x + w / 2}" y="${H + 14}" text-anchor="middle">${lab}</text>` : ""); }).join("")}</svg>`;
+  const shown = xs.slice(0, 100);
+  const left = `<div class="block"><h3>By month, by value</h3>${svg}<p class="note">Buys above the line, sales below, each month's total value.</p></div>
+    <div class="block"><h3>Each trade</h3><table><thead><tr><th>Traded</th><th>Who</th><th></th><th class="n">Shares</th><th class="n">Price</th><th class="n">Value</th><th></th></tr></thead><tbody>${shown.map(x =>
+      `<tr><td>${fmt.day(x.d)}</td><td>${esc(x.who)}<div class="note">${esc(x.role || "")}</div></td><td class="${x.buy ? "up" : "down"}">${x.buy ? "Buy" : "Sale"}${x.plan && !x.buy ? ' <span class="note">plan</span>' : ""}</td>
+       <td class="n">${shares(x.sh)}</td><td class="n">${x.px ? "$" + x.px.toFixed(2) : "–"}</td><td class="n">${usd(x.v)}</td><td>${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">Form 4 ↗</a>` : ""}</td></tr>`).join("")}</tbody></table>
+      ${xs.length > shown.length ? `<p class="note">The newest ${shown.length} of ${xs.length}.</p>` : ""}</div>`;
+  const right = `<h3>Key figures</h3>` + kf([["Open-market buys", `<b class="up">${buys.length}</b>`], ["Bought", usd(sum(buys))], ["Sales", `<b class="down">${sales.length}</b>`], ["Sold", usd(sum(sales))],
+      ["People trading", people], ["Sales under a 10b5-1 plan", sales.length ? `${planned} of ${sales.length}` : "–"]]) +
+    `<p class="note">A 10b5-1 plan is a schedule of trades set up in advance; the filing says when a sale was made under one. The last 12 months of saved Form 4s, which are capped per company: never a complete history.</p>`;
+  return `<div class="two-col"><div>${left}</div><aside>${right}</aside></div>` + legal("SEC Form 4, as filed. Trade dates, not filing dates.");
+}
+// ---- funds: what the big investment managers reported holding at the last two quarter ends (Form 13F)
+function ownersTab(t) {
+  const o = D.owners?.[t];
+  if (!o || !o.filers) return missing(`No Form 13F holdings matched for ${t}: its CUSIP wasn't found in the saved quarters.`) + legal("SEC Form 13F data sets.");
+  const ch = (a, b) => a != null && b ? a / b - 1 : null, topMax = Math.max(...o.top.map(h => h.shares));
+  const left = `<div class="block"><h3>The ten largest holders at ${fmt.day(o.period)}</h3><table><thead><tr><th>Fund</th><th class="n">Shares</th><th></th><th class="n">Value</th><th class="n">Since ${fmt.day(o.before)}</th></tr></thead><tbody>${o.top.map(h =>
+      `<tr><td>${esc(h.name)}</td><td class="n">${shares(h.shares)}</td><td style="width:22%"><span class="hbar" style="width:${(100 * h.shares / topMax).toFixed(1)}%"></span></td><td class="n">${usd(h.value)}</td>
+       <td class="n ${dirc(ch(h.shares, h.shares_before))}">${h.shares_before ? pct(ch(h.shares, h.shares_before)) : "new"}</td></tr>`).join("")}</tbody></table>
+      <p class="note">"New": not reported at the quarter before. Value as the fund reported it, at the quarter end.</p></div>`;
+  const right = `<h3>Key figures</h3>` + kf([["Funds reporting it", o.filers.toLocaleString()], [`At ${fmt.day(o.before)}`, (o.filers_before || 0).toLocaleString()],
+      ["Shares they held", shares(o.shares)], ["Change in a quarter", pct(ch(o.shares, o.shares_before))]]) +
+    `<p class="note">Form 13F is filed by managers with $100M+ in US stocks, up to 45 days after each quarter, so it shows the quarter end, not today. Long positions only. ${o.left_out ? `${o.left_out} filings whose value per share was far from everyone else's were left out as likely typing errors.` : ""}</p>`;
+  return `<div class="two-col"><div>${left}</div><aside>${right}</aside></div>` + legal("SEC Form 13F data sets; the company's CUSIP from its own 13G/13D filings.");
+}
+// ---- short selling (private only): two different measures, never mixed up. Their words come from D.names.shorts,
+// which only the private copy has, so the public page never names them.
+function shortsTab(t) {
+  const N = D.names?.shorts;
+  if (!PRIVATE || !N) return privateOnly("This data's terms allow personal use only, so it shows on the private copy only.");
+  const s = D.shorts?.[t];
+  if (!s || (!s.vol.length && !s.si.length)) return missing(N.none);
+  const v = s.vol, si = s.si, lastSi = si[si.length - 1], avg = v.length ? mean(v.map(p => p[1])) : null;
+  const left = `<div class="block"><h3>${N.vol}</h3>${v.length > 1 ? `<div class="chart-host" id="svChart"></div>` : missing("Fewer than two days saved.")}<p class="note">${N.volNote}</p></div>
+    <div class="block"><h3>${N.si}</h3>${si.length ? `<table><thead><tr><th>Settlement date</th><th class="n">Shares sold short</th><th class="n">Change</th><th class="n">Days to cover</th></tr></thead><tbody>${[...si].reverse().map(([d, n, b, dtc]) =>
+      `<tr><td>${fmt.day(d)}</td><td class="n">${shares(n)}</td><td class="n">${b ? pct(n / b - 1) : "–"}</td><td class="n">${dtc == null ? "–" : dtc.toFixed(1)}</td></tr>`).join("")}</tbody></table>` : missing(N.noSi)}<p class="note">${N.siNote}</p></div>`;
+  const right = `<h3>Key figures</h3>` + kf([[N.volShare, v.length ? size(v[v.length - 1][1]) : "–"], [`Average, ${v.length} days`, size(avg)],
+      [N.siLatest, lastSi ? shares(lastSi[1]) : "–"], ["Days to cover", lastSi?.[3] == null ? "–" : lastSi[3].toFixed(1)]]);
+  return { html: `<div class="two-col"><div>${left}</div><aside>${right}</aside></div>` + legal(N.src),
+    after: () => v.length > 1 && lineChart($("#svChart"), { dates: v.map(p => p[0]), series: [{ name: t, values: v.map(p => p[1] * 100), cls: "price" }], height: 220, label: `${t}: ${N.vol}, %` }) };
+}
+
 
 // ---- the quarterly numbers (SEC XBRL): one bar per quarter; a quarter worked out as the year minus nine months is
 // drawn hollow and footnoted, a loss in the "down" colour with its sign. Values in billions or millions.
@@ -574,14 +634,18 @@ function aheadTab(t) {
 page("company", "markets", (t, tab = "overview") => {
   t = (t || "").toUpperCase(); if (!coBy[t]) t = topCos[0]?.t || D.cos[0].t;
   const c = coBy[t], fs = fdOf(t), s = ST?.co[t];
+  const fsAll = fdOf(t), tabFn = { risk: riskTab, income: incomeTab, balance: balanceTab, peers: peersTab, memo: memoTab, news: newsTab, ahead: aheadTab,
+    insiders: insidersTab, owners: ownersTab, shorts: shortsTab }[tab] || (() => findList(fsAll) + `<p class="legal">Says what happened. Not investment advice.</p>`);
+  const tabOut = tab === "overview" ? "" : tabFn(t), tabBody = typeof tabOut === "string" ? tabOut : tabOut.html, tabAfter = typeof tabOut === "string" ? null : tabOut.after;
   const sentence = `${fs.length ? `${fs.length} finding${fs.length === 1 ? "" : "s"}${fs.some(f => f.s === "high") ? `, ${fs.filter(f => f.s === "high").length} high` : ""}` : "No findings"}; insiders made ${c.buys} open-market buy${c.buys === 1 ? "" : "s"} and ${c.sales} sale${c.sales === 1 ? "" : "s"} in 12 months of saved Form 4s${c.due ? `; next ${c.dueForm} expected around ${fmt.day(c.due)}` : ""}.`;
   const price = s?.close != null ? `<div class="price"><span class="big">$${s.close.toFixed(2)}</span> <span class="${dirc(s.return_1y)}">${pct(s.return_1y)} in a year</span> <span class="note">close of ${s.last}, ${PX} (private)</span></div>` : "";
   const html = head(`<a href="#markets">Markets</a> / <a href="#companies">Companies</a> / ${t}`, c.name, esc(sentence), `<p class="note">${t} · ${esc(c.sector)}</p>${price}`) +
     `<nav class="tabs" role="tablist">${TABS.map(([k, n]) => `<a href="#company/${t}/${k}" role="tab" aria-selected="${k === tab}">${n}</a>`).join("")}</nav>` +
-    (tab === "overview" ? "" : `<div class="tab-body">${({ risk: riskTab, income: incomeTab, balance: balanceTab, peers: peersTab, memo: memoTab, news: newsTab, ahead: aheadTab }[tab] || (() => findList(fs) + `<p class="legal">Says what happened. Not investment advice.</p>`))(t)}</div>`);
+    (tab === "overview" ? "" : `<div class="tab-body">${tabBody}</div>`);
   const same = lastCo === t; lastCo = t;
   return { title: t, html, keepScroll: same, blocks: tab === "overview" ? ["ws"] : [], after: () => {
     if (tab === "overview" && window.wsSelect) window.wsSelect(t);
+    tabAfter?.();
     if (tab === "risk" && s?.px && ST) {
       lineChart($("#pxChart"), { dates: ST.days, series: [{ name: t, values: rebase(s.px), cls: "price" }, { name: "SPY", values: rebase(ST.spy), cls: "spy", dash: "4 3" }], labelEnds: true, height: 290, label: `${t} and SPY from 100, with its filings, insider trades, findings and news below`, events: chartEvents(t) });
       lineChart($("#uwChart"), { dates: ST.days, series: [{ name: "Below high", values: underwater(s.px).map(v => v * 100), cls: "down" }], height: 150, label: `${t} below its high, %` });

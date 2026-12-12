@@ -129,7 +129,7 @@ header.top .tools .run-btn .run-dot { width: 7px; height: 7px; }
 .dots .me { fill: var(--text); stroke: var(--bg); stroke-width: 2; }
 .dots .med { stroke: var(--muted); stroke-dasharray: 3 3; }
 .dots-legend { display: flex; justify-content: space-between; max-width: 760px; font-size: 12px; color: var(--faint); }
-.tabs { flex-wrap: wrap; }
+.tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: var(--s5); } .tabs::-webkit-scrollbar { display: none; } .tabs a { white-space: nowrap; flex: none; }
 
 /* the daily note's line: SPY (or a plain axis) with each check as a glowing point, the open one amber */
 .noteline { width: 100%; height: auto; display: block; margin: var(--s4) 0 var(--s2); overflow: visible; }
@@ -165,3 +165,5 @@ header.top .tools .run-btn .run-dot { width: 7px; height: 7px; }
 .chart .ev { cursor: default; }
 [data-mode=light] .noteline .np { filter: none; fill: var(--muted); }
 [data-mode=light] .noteline .np.on { filter: none; fill: var(--amber); }
+.qchart .qb.up { fill: var(--up); }
+.hbar { display: block; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--muted) 60%, transparent); }

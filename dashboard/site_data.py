@@ -161,6 +161,45 @@ def events(filings, since):
     return {t: sorted(v) for t, v in out.items()}
 
 
+def trades(filings, since):
+    """{ticker: [trade]}: open-market Form 4 buys (P) and sales (S) traded since `since`, newest first.
+    Grants, option exercises and gifts are left out: they aren't decisions to buy or sell in the market."""
+    out = {}
+    for f in filings:
+        ins = f.get("insider") if f.get("form") == "4" else None
+        if not ins:
+            continue
+        for x in ins.get("txs", []):
+            if x.get("code") in ("P", "S") and str(x.get("date", "")) >= since:
+                out.setdefault(f["ticker"], []).append({
+                    "d": str(x["date"]), "who": ins.get("owner", ""), "role": ins.get("role", ""), "buy": int(x["code"] == "P"),
+                    "sh": x.get("shares"), "px": x.get("price"), "v": x.get("value"), "plan": int(bool(ins.get("plan_10b5_1"))),
+                    "link": f.get("link", "")})
+    return {t: sorted(v, key=lambda x: x["d"], reverse=True) for t, v in out.items()}
+
+
+def owners(funds):
+    """{ticker: 13F summary}: how many funds reported holding it, their shares, two quarters, and the ten largest."""
+    keep = ("period", "before", "filers", "shares", "left_out", "filers_before", "shares_before", "left_out_before", "top")
+    return {t: {k: c.get(k) for k in keep} for t, c in ((funds or {}).get("companies") or {}).items()}
+
+
+def short_data(shorts, short_interest):
+    """{ticker: {"vol": [[day, short ÷ total]], "si": [[settlement date, shares short, before, days to cover]]}}.
+    Two different FINRA numbers, kept apart: daily off-exchange short VOLUME, and short INTEREST twice a month.
+    Private copy only (FINRA's terms: personal use)."""
+    out = {}
+    for day, rows in sorted(((shorts or {}).get("days") or {}).items()):
+        for t, r in (rows or {}).items():   # None: a market holiday, no file
+            if r.get("total"):    # no volume that day: left out, never shown as 0%
+                out.setdefault(t, {"vol": [], "si": []})["vol"].append([day, round(r["short"] / r["total"], 4)])
+    for day, rows in sorted(((short_interest or {}).get("dates") or {}).items()):
+        for t, r in (rows or {}).items():
+            if r.get("short") is not None:
+                out.setdefault(t, {"vol": [], "si": []})["si"].append([day, r["short"], r.get("before"), r.get("days_to_cover")])
+    return out
+
+
 def build(found, fstats, filings, companies_saved, sector_of, sector_order, outside, public, extra):
     """The whole object. extra: {"prices", "study", "paper_folder", "price_coverage", "sources", "checks"}."""
     data = {
@@ -172,11 +211,24 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
         "stories": stories(outside.get("news"), outside.get("headlines"), filings, list(companies_saved), public),
         "q": quarters(companies_saved),
         "place": placement(outside.get("frames"), companies_saved),
+        "trades": trades(filings, (date.today() - timedelta(days=365)).isoformat()),   # SEC Form 4: public
+        "owners": owners(outside.get("holdings_13f")),                                  # SEC Form 13F: public
         "sources": extra.get("sources") or [],
         "checks": extra.get("checks") or [],
     }
     if not public:
-        data["names"] = {"px": "Tiingo", "news": "Finnhub"}   # the providers' names: private copy only (site.js)
+        data["names"] = {"px": "Tiingo", "news": "Finnhub",   # the providers' names: private copy only (site.js)
+                         # the Short selling tab's words: they name FINRA's two measures, so they live here, private only
+                         "shorts": {"vol": "Off-exchange short volume, each day", "si": "Short interest, each settlement date",
+                                    "volShare": "Short volume share, latest day", "siLatest": "Short interest, latest",
+                                    "volNote": "The share of the day's off-exchange volume (trades not on an exchange) that was marked short. "
+                                               "Market makers short to fill buy orders, so this is not a count of bets against the company, "
+                                               "and it is not short interest.",
+                                    "siNote": "Shares sold short and not yet bought back, as brokers reported them for the settlement date. "
+                                              "Days to cover: those shares ÷ average daily volume.",
+                                    "none": "No FINRA short data saved for this company yet.",
+                                    "noSi": "No short interest saved yet (FINRA publishes it twice a month).",
+                                    "src": "FINRA daily short sale volume files and FINRA equity short interest. Personal use only: private copy."}}
         prices = extra.get("prices") or {}
         if (prices.get("closes") or {}).get(quant.BENCHMARK):
             data["stats"] = stats(prices, list(companies_saved))
@@ -184,6 +236,7 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
         data["paper"] = paper(extra["paper_folder"]) if extra.get("paper_folder") else None
         data["priceCoverage"] = extra.get("price_coverage")
         # dated filings and insider trades for the marks under each private price chart (the last year and a bit)
+        data["shorts"] = short_data(outside.get("shorts"), outside.get("short_interest"))   # FINRA: private only
         data["ev"] = events(filings, (date.today() - timedelta(days=380)).isoformat())
     return data
 
