@@ -32,7 +32,8 @@ const Ask = (() => {
     [/\bimpairments?\b/, ["impairment"], "impairments"],
     [/\b(share counts?|buybacks?|dilution)\b/, ["share_count"], "share count"],
     [/\boutliers?\b/, ["sector_outlier", "market_extreme"], "outliers"],
-    [/\b(short volume|short selling|shorts?)\b/, ["short_volume"], "short volume"],
+    // the short-selling rules are found by their kind, so no FINRA name is written here (the public copy has none)
+    [/\bshort(s|ing)?( selling| vol\w*)?\b/, "Short data", "short selling data"],
     [/\b(lined up|convergence|several sources)\b/, ["convergence"], "several sources lined up"],
     [/\b(accounting|financials?|quarterly numbers)\b/, "F", "financials"],
   ];
@@ -109,7 +110,8 @@ const Ask = (() => {
     if (f.side) { f.trades = true; chips.push(["side", f.side === "sell" ? "insider sales" : "insider buys"]); }
     // kinds of finding
     KIND_WORDS.forEach(([re, rules, label, trades]) => { const r = q.match(re); if (!r) return;
-      const ids = rules === "F" ? (ctx.rules || []).filter(x => x.kind === "Financials").map(x => x.rule) : rules.filter(x => have.has(x));
+      const byKind = { F: "Financials", "Short data": "Short data" }[rules];
+      const ids = byKind ? (ctx.rules || []).filter(x => x.kind === byKind).map(x => x.rule) : rules.filter(x => have.has(x));
       if (trades) f.trades = true;
       if (ids.length) { ids.forEach(x => { if (!f.rules.includes(x)) f.rules.push(x); }); chips.push(["kind", label]); }
       else chips.push(["kind", label + " (none on this copy)"]);

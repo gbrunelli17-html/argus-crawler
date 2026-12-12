@@ -70,8 +70,8 @@ class AskTest(unittest.TestCase):
         self.assertEqual(self.ask("since 2026-11-15")["f"]["from"], "2026-11-15")
 
     def test_a_kind_this_copy_doesnt_have_says_so(self):
-        a = self.ask("short volume")
-        self.assertIn(["kind", "short volume (none on this copy)"], a["chips"])
+        a = self.ask("shorts")
+        self.assertIn(["kind", "short selling data (none on this copy)"], a["chips"])
         self.assertEqual(a["f"]["rules"], [])
 
     def test_nothing_understood(self):
