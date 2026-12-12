@@ -57,7 +57,7 @@ class ServerTests(unittest.TestCase):
         c.close()
 
     def test_economy_has_numbers_and_notice_but_no_key(self):
-        server._held.update(at=0.0, data=None)
+        server._held.clear()   # nothing held from another test
         with mock.patch.object(server.macro, "fetch", return_value=FAKE) as fetch:
             status, body, headers = self.get("/api/economy")
             self.get("/api/economy")   # asked again right away: answered from memory
