@@ -1098,6 +1098,8 @@ addEventListener("keydown", e => {
 
 // ===================== start =====================
 const sky = $("#sky"); Web.sky(sky); addEventListener("resize", () => Web.sky(sky));
+const twinkles = Web.twinkle($("#twinkle"));   // the breathing stars; Settings → motion off clears them
+document.addEventListener("click", () => setTimeout(twinkles.go, 0));   // a settings change restarts them if motion came back on
 const modeLabel = () => $$("[data-mode-label]").forEach(s => s.textContent = root.dataset.mode === "dark" ? "Light mode" : "Dark mode");
 $("#modeBtn").addEventListener("click", () => { root.dataset.mode = root.dataset.mode === "dark" ? "light" : "dark"; try { localStorage.setItem("crawler.mode", root.dataset.mode); } catch (e) {} modeLabel(); Web.sky(sky); });
 modeLabel(); palette();

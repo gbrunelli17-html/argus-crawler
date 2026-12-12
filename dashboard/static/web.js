@@ -4,7 +4,10 @@
    (or the address has ?still, used for screenshots), when it is drawn finished straight away. */
 const Web = (() => {
   const STILL = new URLSearchParams(location.search).has("still");
-  const REDUCE = STILL || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // still drawings when: the address has ?still (screenshots), the computer asks for reduced motion, or the
+  // Settings drawer's "motion" is off. Asked each time, so flipping the setting takes effect without a reload.
+  const mq = matchMedia("(prefers-reduced-motion: reduce)");
+  const reduce = () => STILL || mq.matches || (window.SETTINGS && window.SETTINGS.motion === false);
   const css = () => getComputedStyle(document.documentElement);
 
   // a canvas sized to its box, sharp on retina screens; returns the 2-D context and the size in CSS pixels
@@ -71,7 +74,7 @@ const Web = (() => {
     let start = null, alive = true;
     const frame = now => {
       if (!alive || !canvas.isConnected) return; if (start === null) start = now;
-      const t = REDUCE ? 1 : Math.min(1, (now - start) / ms), g = fit(canvas);
+      const t = reduce() ? 1 : Math.min(1, (now - start) / ms), g = fit(canvas);
       if (g.W) paint(g.c, g.W, g.H, t); if (t < 1) requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
@@ -103,5 +106,31 @@ const Web = (() => {
     }
   }
 
-  return { STILL, REDUCE, fit, draw, spin, line, sky };
+  // a few dozen stars whose brightness slowly breathes, on their own canvas over the still sky, so the whole sky
+  // isn't redrawn each frame. About 24 frames a second is plenty for a twinkle; it stops when the tab is hidden
+  // (no frames are asked for at all) and when motion is off (the layer is cleared and the still sky shows).
+  function twinkle(canvas) {
+    let stars = [], last = 0, raf = 0;
+    const seed = () => { const W = canvas.clientWidth, H = canvas.clientHeight; let s = 7;
+      const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647;
+      stars = Array.from({ length: 36 }, () => ({ x: rnd() * W, y: rnd() * H, r: .5 + rnd() * .9, p: rnd() * 6.28, f: .4 + rnd() * .9 })); };
+    const frame = now => {
+      raf = 0;
+      if (document.hidden) return;                       // visibilitychange starts it again
+      if (reduce()) { fit(canvas); return; }             // cleared: the still sky stays
+      if (now - last > 41) {
+        last = now; const { c } = fit(canvas);
+        for (const st of stars) { const a = .15 + .55 * (.5 + .5 * Math.sin(st.p + now / 1000 * st.f));
+          c.fillStyle = `rgba(235,238,242,${a.toFixed(2)})`; c.beginPath(); c.arc(st.x, st.y, st.r, 0, 7); c.fill(); }
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    const go = () => { if (!raf) raf = requestAnimationFrame(frame); };
+    seed(); go();
+    addEventListener("resize", seed);
+    document.addEventListener("visibilitychange", go);
+    return { go };
+  }
+
+  return { STILL, get REDUCE() { return reduce(); }, reduce, fit, draw, spin, line, sky, twinkle };
 })();

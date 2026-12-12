@@ -66,10 +66,10 @@ __SITE_CSS__
 </style>
 __VENDOR__</head>
 <body>
-<canvas id="sky" aria-hidden="true"></canvas>
+<canvas id="sky" aria-hidden="true"></canvas><canvas id="twinkle" aria-hidden="true"></canvas>
 <a class="skip" href="#app">Skip to the page</a>
 <header class="top"><div class="wrap">
-  <a class="mark" href="#home" aria-label="SEC Crawler, home"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2.4"/><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1"/></g></svg>SEC Crawler</a>
+  <a class="mark" href="#home" aria-label="SEC Crawler, home"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"><path d="M12 9.5L6 3L2 6M12 9.5L18 3L22 6M12 10.5L5 8L1 11M12 10.5L19 8L23 11M12 11.5L5 13L1 16M12 11.5L19 13L23 16M12 12.5L6 17L3 21M12 12.5L18 17L21 21"/><ellipse cx="12" cy="10" rx="1.8" ry="2.1"/><ellipse cx="12" cy="14.2" rx="2.4" ry="3.2"/></g><circle cx="12" cy="14.2" r=".7" fill="currentColor"/></svg>SEC Crawler</a>
   <nav class="main" aria-label="Sections">
     <a href="#markets" data-nav="markets">Markets</a><a href="#research" data-nav="research">Research</a><a href="#data" data-nav="data">Data</a><a href="#tools" data-nav="tools">Tools</a><a href="#crawler" data-nav="crawler">Crawler</a>
   </nav>
