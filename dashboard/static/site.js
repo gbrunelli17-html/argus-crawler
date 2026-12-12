@@ -346,8 +346,11 @@ page("today", "markets", () => {
   return { title: "Today", html };
 }, ["big"]);
 
+// each panel's kind, for the Dashboards filter row
+const panelKind = title => /Insider/.test(title) ? "Insiders" : /Reports due/.test(title) ? "Filings" : /News/.test(title) ? "News"
+  : /SPY|Paper|Event study/.test(title) ? "Prices and research" : "Findings";
 function panel(title, fig, sub, sentence, chart, src) {
-  return `<div class="pnl dash-p"><h3>${title}</h3><div class="fig">${fig}${sub ? ` <small>${sub}</small>` : ""}</div><p>${sentence}</p>${chart || ""}<p class="src">${src}</p></div>`;
+  return `<div class="pnl dash-p" data-k="${panelKind(title)}"><h3>${title}</h3><div class="fig">${fig}${sub ? ` <small>${sub}</small>` : ""}</div><p>${sentence}</p>${chart || ""}<p class="src">${src}</p></div>`;
 }
 page("dashboards", "markets", () => {
   const wk = D.findings.filter(f => f.d >= daysAgo(7)).length, prev = D.findings.filter(f => f.d >= daysAgo(14) && f.d < daysAgo(7)).length;
@@ -359,7 +362,7 @@ page("dashboards", "markets", () => {
   const ps = [
     panel("Findings this week", wk, (wk - prev >= 0 ? "+" : "−") + Math.abs(wk - prev), `${wk} findings dated in the last 7 days, against ${prev} the 7 days before.`, bars(weekly.slice(-20), false), "Findings, by the date of the event."),
     panel("High strength", counts.high, `of ${counts.all}`, "Findings the rules rate high. Each one names the rule and the numbers that set it.", "", "Findings."),
-    panel("Insider trades, 12 months", `${buys} <small class="up">buys</small> · ${sales} <small class="down">sales</small>`, "", "Open-market Form 4 lines saved across the watchlist. Saved Form 4s are capped per company, so not a complete history.", bars([buys, sales], false, 40), "SEC Form 4."),
+    panel("Insider trades, 12 months", `${buys} <small class="up">buys</small> · ${sales} <small class="down">sales</small>`, "", "Open-market Form 4 lines saved across the watchlist. Saved Form 4s are capped per company, so not a complete history.", `<div class="split" role="img" aria-label="${buys} buys and ${sales} sales"><span class="up-bg" style="flex:${buys}"></span><span class="down-bg" style="flex:${sales}"></span></div><p class="note">Buys ${(100 * buys / ((buys + sales) || 1)).toFixed(1)}% of the trades, sales ${(100 * sales / ((buys + sales) || 1)).toFixed(1)}%.</p>`, "SEC Form 4."),
     panel("Reports due in 14 days", due.length, "", due.length ? due.slice(0, 6).map(c => c.t).join(", ") + (due.length > 6 ? " …" : "") : "No 10-Q or 10-K is expected in the next two weeks.", "", "Estimated from each company's last report and its filer category."),
     panel("Kinds of finding", ks.length, "", ks.slice(0, 4).map(([k, n]) => `${esc(k)} ${n}`).join(" · "), bars(ks.map(k => k[1]), false, 40), "Findings, grouped by the source they read."),
     panel("News stories this week", storiesWk, "", "Headlines about watched companies, copies of one story counted once. Titles and links only.", "", "GDELT" + (NEWS2 ? ` and ${NEWS2} (private)` : "") + "."),
@@ -374,7 +377,12 @@ page("dashboards", "markets", () => {
     ps.push(panel("Event study", ok, `of ${Object.keys(D.study.development).length} kinds`, "Kinds of finding with 30+ events in the development years (5-day window).", "", "research/event_study.py (private copy only).")); }
   return { title: "Dashboards", html: `<div class="page-head center"><p class="crumb">${crumbOf("markets", "Dashboards")}</p><h1 class="display d1">Dashboards</h1><p class="lede">${ps.length} panels. Each one shows one figure, says what happened, and names its source.</p></div>
     <div class="wall-stage"><div class="wall">${ps.slice(0, 9).join("")}</div></div><p class="note center">Hover the wall to straighten it.</p>
-    <div class="section-head"><h2 class="display d2">All dashboards</h2></div><div class="grid3">${ps.join("")}</div>` };
+    <div class="section-head"><h2 class="display d2">All dashboards</h2></div>
+    <div class="filters" id="dashF">${[["All", ps.length], ...Object.entries(ps.reduce((m, p) => { const k = p.match(/data-k="([^"]+)"/)[1]; m[k] = (m[k] || 0) + 1; return m; }, {}))].map(([k, n]) =>
+      `<button type="button" data-k="${k}" aria-pressed="${k === "All"}">${k === "All" ? "Every kind" : k}<b>${n}</b></button>`).join("")}</div>
+    <div class="grid3" id="dashAll">${ps.join("")}</div>`, after: () => {
+      $("#dashF").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; $$("#dashF button").forEach(x => x.setAttribute("aria-pressed", x === b));
+        $$("#dashAll .pnl").forEach(p => p.hidden = b.dataset.k !== "All" && p.dataset.k !== b.dataset.k); }); } };
 });
 
 // ---- Calendar: every expected report as an event; a live countdown to the next one, a strip of the coming weeks
@@ -683,7 +691,7 @@ page("company", "markets", (t, tab = "overview") => {
   const tabOut = tab === "overview" ? "" : tabFn(t), tabBody = typeof tabOut === "string" ? tabOut : tabOut.html, tabAfter = typeof tabOut === "string" ? null : tabOut.after;
   const sentence = `${fs.length ? `${fs.length} finding${fs.length === 1 ? "" : "s"}${fs.some(f => f.s === "high") ? `, ${fs.filter(f => f.s === "high").length} high` : ""}` : "No findings"}; insiders made ${c.buys} open-market buy${c.buys === 1 ? "" : "s"} and ${c.sales} sale${c.sales === 1 ? "" : "s"} in 12 months of saved Form 4s${c.due ? `; next ${c.dueForm} expected around ${fmt.day(c.due)}` : ""}.`;
   const price = s?.close != null ? `<div class="price"><span class="big">$${s.close.toFixed(2)}</span> <span class="${dirc(s.return_1y)}">${pct(s.return_1y)} in a year</span> <span class="note">close of ${s.last}, ${PX} (private)</span></div>` : "";
-  const html = head(`<a href="#markets">Markets</a> / <a href="#companies">Companies</a> / ${t}`, c.name, esc(sentence), `<p class="note">${t} · ${esc(c.sector)}</p>${price}`) +
+  const html = head(`<a href="#markets">Markets</a> / <a href="#companies">Companies</a> / ${t}`, c.name, esc(sentence), `<p class="note">${t} · ${esc(c.sector)}</p>${price}<div class="acts"><a class="act" href="#company/${t}/memo">Read the memo</a><a class="act" href="#company/${t}/findings">${fs.length ? `Its ${fs.length} finding${fs.length === 1 ? "" : "s"}` : "Its findings"}</a></div>`) +
     `<nav class="tabs" role="tablist">${TABS.map(([k, n]) => `<a href="#company/${t}/${k}" role="tab" aria-selected="${k === tab}">${n}</a>`).join("")}</nav>` +
     (tab === "overview" ? "" : `<div class="tab-body">${tabBody}</div>`);
   const same = lastCo === t; lastCo = t;
@@ -700,6 +708,13 @@ page("compare", "markets", () => ({ title: "Compare", html: head(crumbOf("market
   "Two companies side by side, from what's already saved." + (PRIVATE ? ' Their prices from 100 are in <a href="#lab/compare">the Lab</a>.' : "")) }), ["compare"]);
 
 // ===================== Research =====================
+// a check's headline: its strongest new finding in words, then how many more; a quiet check says so
+const RANK = { high: 0, medium: 1, low: 2 };
+function noteHeadline(c) {
+  if (!c.new.length) return "A quiet check: nothing new stood out";
+  const top = [...c.new].sort((a, b) => RANK[a.s] - RANK[b.s])[0], more = c.new.length - 1;
+  return `${top.t}: ${(top.title || top.rule).replace(/^./, ch => ch.toLowerCase())} (${top.s})${more ? `, and ${more} more` : ""}`;
+}
 // every check as a glowing point on SPY's line (or on a plain time axis), bigger with more new findings; click one to open it
 function noteLine(cs, pick) {
   const days = [...cs].reverse(), first = days[0].day, lastD = days[days.length - 1].day;
@@ -726,7 +741,7 @@ page("notes", "research", id => {
     findList(pick.new.map(n => ({ ...n, title: n.title || n.rule, why: n.why || "" }))) +
     `<div class="section-head"><h2 class="display d2">Every check</h2></div>` +
     Object.entries(months).map(([m, list]) => `<div class="month"><h4>${new Date(m + "-15T12:00:00Z").toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}</h4><ul class="rows">${list.map(c =>
-      `<li class="click" data-go="#notes/${c.day}"><span class="d">${fmt.day(c.day)}</span><span class="t">${c.new.length} new finding${c.new.length === 1 ? "" : "s"}${c.new.length ? ": " + esc(c.new.slice(0, 3).map(n => n.t).join(", ")) : ""}</span><span class="arrow">→</span></li>`).join("")}</ul></div>`).join("");
+      `<li class="click" data-go="#notes/${c.day}"><span class="d">${fmt.day(c.day)}</span><span class="t">${esc(noteHeadline(c))}</span><span class="arrow">→</span></li>`).join("")}</ul></div>`).join("");
   return { title: "Daily note", html };
 });
 // ---- chart of the day: one chart and one sentence, a different one each day, every one from the saved data
