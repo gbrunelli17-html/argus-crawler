@@ -167,3 +167,5 @@ header.top .tools .run-btn .run-dot { width: 7px; height: 7px; }
 [data-mode=light] .noteline .np.on { filter: none; fill: var(--amber); }
 .qchart .qb.up { fill: var(--up); }
 .hbar { display: block; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--muted) 60%, transparent); }
+.rows.bigco li { grid-template-columns: 60px minmax(0, 1fr) 96px; align-items: center; }
+.rows.bigco .sp { display: block; width: 96px; } .rows.bigco .sp svg { width: 100%; height: 22px; display: block; }

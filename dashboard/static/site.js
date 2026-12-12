@@ -299,8 +299,52 @@ page("home", "home", () => {
 });
 
 // ===================== Markets =====================
-page("today", "markets", () => ({ title: "Today", html: head(crumbOf("markets", "Today"), "Today",
-  "New since you last looked, your pinned companies, where to look first, recent checks and the newest high findings.") }), ["big"]);
+// ---- Today: what the rest of the site shows, in one screen: counts, what is far from its own normal, the largest
+// companies, the newest research. Then the Big picture block (new since you looked, pins, where to look first).
+function farFromNormal() {
+  // the latest quarter's operating margin, in standard deviations from the company's own earlier quarters (8+ needed)
+  const out = [];
+  D.cos.forEach(c => { const q = QS(c.t), r = q["Revenue"], o = q["Operating income"]; if (!r || !o) return;
+    const m = r.map(([e, v]) => { const x = o.find(p => p[0] === e); return x && v > 0 ? [e, x[1] / v * 100] : null; }).filter(Boolean);
+    if (m.length < 9 || m.some(p => Math.abs(p[1]) > 100)) return;   // a margin past ±100%: revenue too small for the ratio to mean anything
+    const past = m.slice(0, -1).map(p => p[1]), last = m[m.length - 1], z = (last[1] - mean(past)) / (sd(past) || 1);
+    out.push({ t: c.t, z, what: `operating margin ${last[1].toFixed(1)}% in the quarter to ${fmt.day(last[0])}, against ${mean(past).toFixed(1)}% on average in its ${past.length} quarters before`, link: `#company/${c.t}/income` }); });
+  return out.sort((a, b) => Math.abs(b.z) - Math.abs(a.z)).slice(0, 6);
+}
+function movesFromNormal() {
+  // private: the last day's price move, in units of the company's own daily moves over the 90 days before
+  if (!ST) return [];
+  return D.cos.map(c => { const px = ST.co[c.t]?.px; if (!px || px.length < 92) return null;
+    const r = []; for (let i = px.length - 91; i < px.length; i++) if (px[i] != null && px[i - 1] != null) r.push(px[i] / px[i - 1] - 1);
+    if (r.length < 60) return null; const last = r[r.length - 1], z = last / (sd(r.slice(0, -1)) || 1);
+    return { t: c.t, z, what: `${pct(last)} on ${fmt.day(ST.days[ST.days.length - 1])}, ${Math.abs(z).toFixed(1)} times its usual daily move`, link: `#company/${c.t}/risk` }; })
+    .filter(Boolean).sort((a, b) => Math.abs(b.z) - Math.abs(a.z)).slice(0, 6);
+}
+page("today", "markets", () => {
+  const last = D.checks?.[0], wkHigh = D.findings.filter(f => f.s === "high" && f.d >= daysAgo(7)).length;
+  const due = D.cos.filter(c => c.due && c.due >= daysAgo(0) && c.due <= daysAgo(-14)).length;
+  const storiesWk = Object.values(D.stories || {}).flat().filter(s => s.first.slice(0, 10) >= daysAgo(7)).length;
+  const far = farFromNormal(), moves = movesFromNormal();
+  const biggest = D.cos.map(c => ({ c, r: ttm(QS(c.t)["Revenue"]), pts: QS(c.t)["Revenue"] })).filter(x => x.r).sort((a, b) => b.r - a.r).slice(0, 8);
+  const zRow = x => `<li class="click" data-go="${x.link}"><span class="d">${x.t}</span><span class="t">${esc(x.what)}</span><span class="num ${x.z > 0 ? "up" : "down"}">${x.z > 0 ? "+" : "−"}${Math.abs(x.z).toFixed(1)}σ</span></li>`;
+  const cod = chartCandidates(), day = Math.floor(Date.now() / 864e5), pick = cod.length ? cod[day % cod.length] : null;
+  const html = head(crumbOf("markets", "Today"), "Today", "What the rest of the site shows, on one screen. Then: new since you last looked, your pinned companies and where to look first.") +
+    `<div class="counts"><a href="#notes"><b>${last ? last.new.length : 0}</b><span>new in the last check${last ? `, ${fmt.day(last.day)}` : ""}</span></a>
+      <a href="#library"><b>${wkHigh}</b><span>high findings this week</span></a><a href="#calendar"><b>${due}</b><span>reports due in 14 days</span></a>
+      <a href="#company/${D.cos[0].t}/news"><b>${storiesWk}</b><span>news stories this week</span></a></div>
+    <div class="two-col" style="margin-top:var(--s7)"><div>
+      <div class="block"><h3>Furthest from their own normal</h3>${far.length ? `<ul class="rows">${far.map(zRow).join("")}</ul>` : missing("Not enough quarters saved yet.")}
+        <p class="note">σ: how many standard deviations the latest quarter sits from the company's own earlier quarters. Unusual, not good or bad. Companies with a margin past ±100% in any quarter are left out (their revenue is too small for the ratio to mean anything).</p></div>
+      ${PRIVATE && moves.length ? `<div class="block"><h3>The last day's moves, against each company's usual</h3><ul class="rows">${moves.map(zRow).join("")}</ul>
+        <p class="note">The last close's change ÷ the standard deviation of its daily changes over the 90 days before. ${PX} closes, private copy.</p></div>` : ""}
+    </div><aside>
+      <h3>Largest by revenue, last 4 quarters</h3><ul class="rows bigco">${biggest.map(x => `<li class="click" data-go="#company/${x.c.t}/income"><span class="d">${x.c.t}</span><span class="t">${big(x.r)}</span><span class="sp">${spark(x.pts.map(p => p[1]), "l", null, 22)}</span></li>`).join("")}</ul>
+      <h3 style="margin-top:var(--s6)">Latest research</h3><ul class="rows">${(D.checks || []).slice(0, 3).map(c => `<li class="click" data-go="#notes/${c.day}"><span class="d">${fmt.day(c.day)}</span><span class="t">Daily note: ${c.new.length} new</span></li>`).join("")}
+        ${pick ? `<li class="click" data-go="#chart"><span class="d">Today</span><span class="t">Chart of the day: ${esc(pick.title)}</span></li>` : ""}</ul>
+    </aside></div>` + legal("SEC XBRL company facts and the crawler's findings" + (PRIVATE ? `; ${PX} closes (private)` : "") + ".") +
+    `<div class="section-head"><h2 class="display d2">Where to look</h2></div>`;
+  return { title: "Today", html };
+}, ["big"]);
 
 function panel(title, fig, sub, sentence, chart, src) {
   return `<div class="pnl dash-p"><h3>${title}</h3><div class="fig">${fig}${sub ? ` <small>${sub}</small>` : ""}</div><p>${sentence}</p>${chart || ""}<p class="src">${src}</p></div>`;
