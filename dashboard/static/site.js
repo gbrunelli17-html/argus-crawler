@@ -188,7 +188,7 @@ const HUBS = {
     note: () => spyLine ? `The line: SPY's last ${Math.min(160, spyLine.length)} closes` : "The line: findings per week" },
   research: { title: "Research", line: "What each check found, and what came after.", tint: "200 190 245", corner: [.08, .95], seed: 8, vals: () => weekly,
     subs: [["Daily note", "#notes", "Each check's new findings", 20, 42], ["Findings library", "#library", `All ${D.findings.length} findings`, 50, 44], ["Event study", "#study", "What followed each kind", 80, 41],
-      ["Filing reader", "#reader", "Drop a filing, the spider reads it", 23, 66], ["Chart of the day", "#chart", "One chart, one sentence", 50, 76], ["Insider history", "#insiders", "Every saved buy and sale", 78, 66]],
+      ["Filing reader", "#reader", "Drop a filing, the spider reads it", 23, 66], ["Chart of the day", "#chart", "One chart, one sentence", 50, 76], ["Insider history", "#insiders", "Every saved buy and sale", 78, 66], ["Ask the crawler", "#ask", "A question in plain words", 50, 92]],
     note: () => "The line: findings per week" },
   data: { title: "Data", line: "Where every number comes from, and how much of it is saved.", tint: "245 215 160", corner: [.1, .1], seed: 11, vals: () => filedPerDay().length > 1 ? filedPerDay() : weekly,
     note: () => filedPerDay().length > 1 ? `The line: SEC filings saved per day, the last ${D.web.days} days` : "The line: findings per week",
@@ -389,7 +389,7 @@ page("today", "markets", () => {
   const zRow = x => `<li class="click" data-go="${x.link}"><span class="d">${x.t}</span><span class="t">${esc(x.what)}</span><span class="num ${x.z > 0 ? "up" : "down"}">${x.z > 0 ? "+" : "−"}${Math.abs(x.z).toFixed(1)}σ</span></li>`;
   const cod = chartCandidates(), day = Math.floor(Date.now() / 864e5), pick = cod.length ? cod[day % cod.length] : null;
   const html = head(crumbOf("markets", "Today"), "Today", "What the rest of the site shows, on one screen. Then: new since you last looked, your pinned companies and where to look first.") +
-    `<div class="counts"><a href="#notes"><b>${last ? last.new.length : 0}</b><span>new in the last check${last ? `, ${fmt.day(last.day)}` : ""}</span></a>
+    askBox("", "askToday") + `<div class="counts"><a href="#notes"><b>${last ? last.new.length : 0}</b><span>new in the last check${last ? `, ${fmt.day(last.day)}` : ""}</span></a>
       <a href="#library"><b>${wkHigh}</b><span>high findings this week</span></a><a href="#calendar"><b>${due}</b><span>reports due in 14 days</span></a>
       <a href="#company/${D.cos[0].t}/news"><b>${storiesWk}</b><span>news stories this week</span></a></div>
     <div class="two-col" style="margin-top:var(--s7)"><div>
@@ -917,6 +917,36 @@ page("study", "research", (w = "5") => {
   return { title: "Event study", html: head(crumbOf("research", "Event study"), "Event study", "How each kind of finding's stock did against SPY after it became public.") + body };
 });
 
+// ===================== Ask the crawler =====================
+// A question in plain words, turned into a filter by written rules (ask.js; no AI, nothing leaves the page). What
+// it understood comes back as chips, and the words it didn't use are listed, so nothing is guessed silently.
+const ASK_CTX = { today: D.made, cos: D.cos.map(c => ({ t: c.t, name: c.name, sector: c.sector })), sectors: D.sectors,
+  rules: Object.values(Object.fromEntries(D.findings.map(f => [f.rule, { rule: f.rule, title: f.title, kind: f.kind }]))) };
+const ASK_EXAMPLES = ["insider sales over $1M this month", "high findings in banks", "risk factors since November", "accounting at chip companies in the last 90 days", "first buys this quarter"];
+const askBox = (q = "", id = "askIn") => `<form class="ask" data-ask="${id}" role="search"><label for="${id}" class="cap">Ask the crawler</label>
+  <div class="ask-row"><input id="${id}" value="${esc(q)}" placeholder="e.g. ${esc(ASK_EXAMPLES[0])}" autocomplete="off"><button type="submit">Ask</button></div>
+  <p class="note">Plain words: a company or sector, high/medium/low, a kind of finding, buys or sales, a time ("this month", "since Dec 1", "last 30 days"), an amount ("over $10M").
+    Try: ${ASK_EXAMPLES.slice(1, 4).map(x => `<a href="#ask/${encodeURIComponent(x)}">${esc(x)}</a>`).join(" · ")}</p></form>`;
+document.addEventListener("submit", e => { const f = e.target.closest("form[data-ask]"); if (!f) return; e.preventDefault();
+  const v = $("#" + f.dataset.ask).value.trim(); if (v) location.hash = "#ask/" + encodeURIComponent(v); });
+page("ask", "research", (...parts) => {
+  const q = parts.join("/"), html0 = head(crumbOf("research", "Ask the crawler"), "Ask the crawler", "Ask in plain words; it shows what it understood before it shows anything else.") + askBox(q);
+  if (!q.trim()) return { title: "Ask the crawler", html: html0 };
+  const { f, chips, ignored } = Ask.parse(q, ASK_CTX), r = Ask.run(f, D);
+  const chipHtml = `<div class="chips understood"><span class="cap">Understood</span>${chips.length ? chips.map(([k, l]) => `<span class="chip"><i>${k}</i> ${esc(l)}</span>`).join("") : `<span class="note">nothing it knows: showing no filter</span>`}
+    ${ignored.length ? `<span class="note">Not used: ${ignored.map(esc).join(", ")}</span>` : ""}</div>`;
+  const anyFilter = chips.length > 0;
+  const fRows = r.findings.slice(0, 200).map(x => `<li class="click" data-go="#company/${x.t}/findings"><span class="d">${fmt.day(x.d)}</span><span class="t"><b>${x.t}</b> · ${esc(x.title)}. ${esc(x.text)}</span>${strength(x.s)}</li>`).join("");
+  const tRows = r.trades.slice(0, 200).map(x => `<tr class="click" data-go="#company/${x.t}/insiders"><td>${fmt.day(x.d)}</td><td><b>${x.t}</b></td><td>${esc(x.who)}${x.role ? `<span class="note">, ${esc(x.role)}</span>` : ""}</td>
+    <td class="${x.buy ? "up" : "down"}">${x.buy ? "Buy (+)" : "Sale (−)"}</td><td class="n">${x.sh != null ? Math.round(x.sh).toLocaleString() : "–"}</td><td class="n">${x.v != null ? compactUsd(x.v) : "–"}</td><td>${x.plan ? "10b5-1 plan" : ""}</td></tr>`).join("");
+  const html = html0 + chipHtml + (!anyFilter ? missing("Nothing in that question matched a company, sector, strength, kind, side, time or amount, so there's nothing to show. Try one of the examples.")
+    : (f.trades ? `<div class="section-head"><h2 class="display d2">Insider trades</h2><span class="note">${r.trades.length} open-market Form 4 trade${r.trades.length === 1 ? "" : "s"} saved for the last 12 months${r.trades.length > 200 ? ", the newest 200 shown" : ""}</span></div>
+        ${r.trades.length ? `<table><thead><tr><th>Day</th><th>Company</th><th>Who</th><th>Side</th><th class="n">Shares</th><th class="n">Value</th><th></th></tr></thead><tbody>${tRows}</tbody></table>` : missing("No saved trades match.")}` : "")
+      + `<div class="section-head"><h2 class="display d2">Findings</h2><span class="note">${r.findings.length} match${r.findings.length === 1 ? "es" : ""}</span></div>
+        ${r.findings.length ? `<ul class="rows find-rows">${fRows}</ul>` : missing("No findings match.")}`)
+    + legal("Saved findings and SEC Form 4 trades only; a trade's value is shares × price as filed. Matching is by written rules, word by word.");
+  return { title: "Ask the crawler", html };
+});
 // ===================== Data =====================
 const statusWord = s => ({ ok: "ok", partly: "partly", failed: "failed", "key missing": "key missing", "not fetched": "not fetched" }[s] || s || "unknown");
 function sourcesTable() {
@@ -1390,7 +1420,7 @@ page("method", "about", () => ({ title: "Methodology", html: head("About / Metho
 
 // ===================== search palette and keys =====================
 function palette() {
-  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
+  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask the crawler": "#ask", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
     Sources: "#sources", Coverage: "#coverage", Filings: "#filings", "Risk and correlation": "#lab/risk", "Drawdown and volatility": "#lab/drawdown", "Position size": "#lab/size", "Compare from 100": "#lab/compare", "Paper account": "#sim/paper", Replay: "#sim/replay", League: "#league", Crawler: "#crawler", Methodology: "#method", ...(PRIVATE ? { Prices: "#data/prices" } : {}) };
   const ITEMS = [...Object.entries(PAGES_LIST).map(([l, h]) => ({ g: "Pages", label: l, right: "", go: h })),
     ...D.cos.map(c => ({ g: "Companies", label: c.name, right: c.t, go: "#company/" + c.t })),
@@ -1398,6 +1428,7 @@ function palette() {
   let sel = 0, shown = [];
   const draw = () => { const qv = $("#palIn").value.trim().toLowerCase();
     const m = ITEMS.filter(it => !qv || (it.label + " " + it.right).toLowerCase().includes(qv)); shown = [];
+    if (qv.includes(" ")) shown.push({ g: "Ask the crawler", label: $("#palIn").value.trim(), right: "↵", go: "#ask/" + encodeURIComponent($("#palIn").value.trim()) });
     ["Pages", "Companies", "Findings"].forEach(g => shown.push(...m.filter(it => it.g === g).slice(0, qv ? 8 : 4)));
     sel = Math.max(0, Math.min(sel, shown.length - 1)); let last = "";
     $("#palList").innerHTML = shown.map((it, i) => { const h = it.g !== last ? `<li class="g">${it.g}</li>` : ""; last = it.g;

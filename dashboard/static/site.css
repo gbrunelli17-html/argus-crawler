@@ -207,3 +207,13 @@ details.formula p { font-size: 13.5px; line-height: 1.6; max-width: 72ch; }
 /* Recession watch cards, and past meetings on Central banks */
 .block.rw { margin-bottom: var(--s6, 32px); }
 .rows li.past { opacity: .55; }
+
+/* Ask the crawler: the box, and what it understood */
+form.ask { margin: var(--s5, 20px) 0 var(--s6, 32px); max-width: 760px; }
+form.ask .ask-row { display: flex; gap: 8px; margin: 6px 0; }
+form.ask input { flex: 1; font: inherit; font-size: 16px; padding: 11px 14px; border-radius: var(--r-sm); border: 1px solid var(--rule2); background: var(--card); color: var(--text); }
+form.ask button { font: inherit; padding: 0 18px; border-radius: var(--r-sm); border: 1px solid var(--rule2); background: var(--card2); color: var(--text); cursor: pointer; }
+form.ask .note a { color: var(--link); }
+.chips.understood { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: var(--s6, 32px); }
+.chips.understood .chip { border: 1px solid var(--rule2); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
+.chips.understood .chip i { font-style: normal; color: var(--muted); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
