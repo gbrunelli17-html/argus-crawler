@@ -287,3 +287,8 @@ table.pos td.rc { white-space: nowrap; }
 td .n.hi, table.pos .hi { color: var(--amber, #f0b45a); }
 .poscharts { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: var(--s5) var(--s6); margin-top: var(--s6); }
 table.fx td.sp { width: 130px; }
+.tsl .mk { fill: var(--amber); }
+.tsl .mkl { fill: var(--muted); }
+table.legs input, table.legs select { font: inherit; font-size: 16px; color: var(--text); background: none; border: 0; border-bottom: 1px solid var(--rule2); padding: 4px 0; outline: none; width: 100%; }
+table.legs input:focus, table.legs select:focus { border-bottom-color: var(--text); }
+table.legs select option { background: var(--bg); color: var(--text); }

@@ -152,8 +152,8 @@ page, with its sub-pages placed on the web.
   - **Positioning**: who holds futures in eight markets each week (CFTC), against the last three years.
 - **Tools**: the Lab (your own copy only, because it uses licensed prices). It covers risk and correlation between
   companies, drawdown and volatility, and two companies compared from 100. The maths is in `quant.py`, and
-  `docs/quant-math.md` works one example by hand. On every copy: calculators (option prices, a discounted cash flow with your own
-  assumptions, compound growth) and two games on real filed data: **Higher or lower** (was the next quarter's
+  `docs/quant-math.md` works one example by hand. On every copy: calculators (option prices, an options payoff chart, bond price and
+  duration, yield to maturity, a discounted cash flow with your own assumptions, compound growth) and two games on real filed data: **Higher or lower** (was the next quarter's
   revenue higher?) and **Name the filing** (clues from a real filing, its form hidden). Scores stay in your browser.
 - **Crawler**: the live crawl (a spider walks down a real filing and highlights each line it uses, with a report
   beside it) and the filings list.

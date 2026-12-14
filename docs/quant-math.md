@@ -87,6 +87,20 @@ They work on numbers the owner types (some start from a company's own filed numb
 - **Value at risk (historical).** Sort the last year's daily returns; at 95% the loss on the day 5% of the way up
   from the worst; expected shortfall is the average of the days worse than that. Needs 100 days.
 - **Two holdings.** σ_mix = √(wA²σA² + wB²σB² + 2 wA wB ρ σA σB); below the weighted average whenever ρ < 1.
+- **Bond price and duration.** f payments a year, n = years × f of them, each face × coupon ÷ f, the last plus the
+  face. Price = Σ cash_t ÷ (1 + y/f)^t. Macaulay duration = Σ (t/f) × pv_t ÷ price (years); modified = Macaulay ÷
+  (1 + y/f); convexity = Σ cash_t t(t+1) ÷ (1 + y/f)^(t+2) ÷ (price f²). A move Δy changes the price by about
+  price × (−modified Δy + ½ convexity Δy²). Checks: coupon = yield prices at face; a zero-coupon bond's Macaulay
+  duration is its years; the estimate for +1 point is within 2 cents of the real change on a 10-year 5% bond.
+  "Use today's Treasury yield" reads the saved par curve, straight-line between its two nearest maturities.
+- **Yield to maturity.** The y where price(y) equals the price typed, found by bisection over −50%..500% (price always
+  falls as y rises), 200 halvings. Current yield = a year's coupons ÷ price.
+- **Options payoff.** At expiry: call max(S − K, 0) − premium, put max(K − S, 0) − premium, shares S − price paid;
+  × shares, × −1 if sold; summed over the legs on a grid from 0 to twice the highest strike (400 steps). Break-evens
+  are where the sum crosses zero (between grid points, by straight line). "Unlimited" when calls and shares bought
+  outnumber those sold (or the reverse), so the line keeps going past the grid.
+- **Two-company frontier.** two_asset for each weight in 5% steps, with each company's daily returns over the shared
+  days scaled to a year (mean × 252, σ × √252). Least-swing weight wA = (σB² − ρσAσB) ÷ (σA² + σB² − 2ρσAσB), kept in 0..1.
 
 ## Recession watch (sources/macro.py `standing`)
 

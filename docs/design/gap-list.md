@@ -24,7 +24,7 @@ an MCP server for AI apps.
 | 3 | **Power agent** | "Power" | US electricity demand now vs normal | EIA grid monitor (EIA-930); built 2026-12-13 (`sources/grid.py`, `#data/power`) | done |
 | 4 | **Attention agent** | "Crowd" | daily Wikipedia views per company vs its normal, beside GDELT stories | Wikimedia pageviews; built 2026-12-13 (`sources/pageviews.py`, `#data/attention`) | done |
 | 5 | **Heat from orbit agent** | "Orbit" | satellite heat detections near refineries and plants | NASA FIRMS (free key) | M |
-| 6 | **More calculators** | 11 in their Lab | bond price and duration, yield to maturity, options payoff diagram, two-asset efficient frontier, a portfolio analyser | the user's own inputs; private prices for the portfolio one | M |
+| 6 | **More calculators** | 11 in their Lab | bond price and duration, yield to maturity, options payoff diagram, two-asset efficient frontier, a portfolio analyser | the user's own inputs; private prices for the portfolio one; 2026-12-13: bond price and duration, yield to maturity, options payoff, two-company frontier built; the portfolio analyser is left | M |
 | 7 | **More games** | 10 simulators | Guess the Fed (real FOMC decisions), Recession call (private, FRED), Lump sum or drip and Panic test (private prices), Name the crash (long index history) | Fed's published decisions; Tiingo (private); a long monthly index series if its terms allow | M |
 | 8 | **Every large company** | 3,000 companies | a browsable list of the ~780 large companies we already have from SEC frames (fundamentals only, no prices) | SEC frames (saved already) | M |
 | 9 | **FX page** | FX | the euro against the main currencies, daily | ECB reference rates (free, reusable); built 2026-12-13 (`sources/fx.py`, `#fx`) | done |

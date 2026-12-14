@@ -30,7 +30,7 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   2026 run once on 2026-12-12), `paper/` (simulated trading: `strategy.py` rules, `engine.py`, `weekly.py`;
   `python3 -m paper [--backtest]`), `findings/news_flags.py` (stories, 8-K without news, news without 8-K)
 - Lab calculators: maths in `quant.py`, the page's copy in `dashboard/static/calc.js` (`tests/test_calc.py` checks
-  they agree via node); pages `#lab`, `#lab/options|dcf|growth|real|var|pair`; `#recession` (private, FRED live),
+  they agree via node); pages `#lab`, `#lab/options|dcf|growth|real|var|pair|bond|ytm|payoff|frontier` (frontier private); `#recession` (private, FRED live),
   `#fed` (Fed and rates: Treasury yield curve and spreads, then the Fed); `#workflows` (Research: findings around each 10-Q/10-K, sector outliers,
   insider sales by the fed funds rate's direction: private, FRED live at /api/rates); Coverage cards (`site_data.coverage_cards`);
   the Income tab's split view (revenue alone | with inventory); `#backtest` (private: every kind from the event study at 5/20/60 days beside its

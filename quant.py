@@ -249,3 +249,90 @@ def two_asset(weight_a, vol_a, vol_b, rho, ret_a=None, ret_b=None):
     if ret_a is not None and ret_b is not None:
         out["ret"] = wa * ret_a + wb * ret_b
     return out
+
+
+def bond(face, coupon_rate, yield_rate, years, freq=2):
+    """A plain bond's price at a yield, and how sensitive that price is to the yield.
+    Each period pays face × coupon ÷ freq; the last one also pays the face back. Each payment is worth
+    payment ÷ (1 + yield ÷ freq)^period today; the price is their sum.
+    Macaulay duration: the payments' average time in years, weighted by their value today.
+    Modified duration = Macaulay ÷ (1 + yield ÷ freq): about how much the price falls, in %, for 1 point more yield.
+    Convexity: the bend in that line, so the guess for a bigger move is −modified × Δy + ½ × convexity × Δy²."""
+    n = int(round(years * freq))
+    y = yield_rate / freq
+    if n < 1 or freq < 1 or face <= 0 or 1 + y <= 0:
+        return None
+    pay = face * coupon_rate / freq
+    rows, price, weighted, bend = [], 0.0, 0.0, 0.0
+    for t in range(1, n + 1):
+        cash = pay + (face if t == n else 0.0)
+        pv = cash / (1 + y) ** t
+        rows.append({"period": t, "years": t / freq, "cash": cash, "pv": pv})
+        price += pv
+        weighted += t / freq * pv
+        bend += cash * t * (t + 1) / (1 + y) ** (t + 2)
+    mac = weighted / price
+    mod = mac / (1 + y)
+    conv = bend / (price * freq * freq)
+    return {"price": price, "macaulay": mac, "modified": mod, "convexity": conv, "rows": rows,
+            "up_1pt": price * (-mod * 0.01 + 0.5 * conv * 0.0001)}
+
+
+def yield_to_maturity(price, face, coupon_rate, years, freq=2):
+    """The one yield at which bond() gives this price: found by halving the gap (bisection), since a higher yield
+    always means a lower price. None if no yield between −50% and 500% a year gives it."""
+    lo, hi = -0.5, 5.0
+    f = lambda y: (bond(face, coupon_rate, y, years, freq) or {}).get("price")
+    if f(lo) is None or f(hi) is None or not (f(hi) <= price <= f(lo)):
+        return None
+    for _ in range(200):
+        mid = (lo + hi) / 2
+        if f(mid) > price:
+            lo = mid
+        else:
+            hi = mid
+    ytm = (lo + hi) / 2
+    return {"ytm": ytm, "current": face * coupon_rate / price if price > 0 else None}
+
+
+def leg_value(leg, s):
+    """One leg's profit at expiry if the share ends at s. A leg: kind "call", "put" or "stock"; side +1 (bought) or
+    −1 (sold); strike (the price paid, for stock); premium per share (0 for stock); qty in shares."""
+    k = leg["strike"]
+    if leg["kind"] == "call":
+        v = max(s - k, 0.0) - leg["premium"]
+    elif leg["kind"] == "put":
+        v = max(k - s, 0.0) - leg["premium"]
+    else:
+        v = s - k
+    return leg["side"] * leg["qty"] * v
+
+
+def payoff(legs, top=None, steps=400):
+    """Profit at expiry across share prices from 0 to top (default: twice the highest strike), the break-even
+    prices (where it crosses zero, found between grid points), and the most gained and lost on that range.
+    "unlimited" when the line still rises (or falls) past the top: a bought call or sold call has no cap."""
+    if not legs:
+        return None
+    top = top or 2 * max(l["strike"] for l in legs)
+    grid = [top * i / steps for i in range(steps + 1)]
+    vals = [sum(leg_value(l, s) for l in legs) for s in grid]
+    evens = []
+    for i in range(1, len(grid)):
+        a, b = vals[i - 1], vals[i]
+        if a == 0 and (i == 1 or vals[i - 2] != 0):
+            evens.append(grid[i - 1])
+        elif a * b < 0:
+            evens.append(grid[i - 1] + (grid[i] - grid[i - 1]) * a / (a - b))
+    slope = sum(l["side"] * l["qty"] for l in legs if l["kind"] in ("call", "stock"))   # each $1 past every strike
+    return {"grid": grid, "vals": vals, "breakevens": evens,
+            "max_gain": "unlimited" if slope > 0 else max(vals), "max_loss": "unlimited" if slope < 0 else min(vals)}
+
+
+def frontier(vol_a, vol_b, rho, ret_a, ret_b, steps=20):
+    """Every mix of two holdings from all B (weight 0) to all A (weight 1): its volatility and return (two_asset),
+    plus the mix with the lowest volatility: wa = (sb² − rho sa sb) ÷ (sa² + sb² − 2 rho sa sb), kept within 0..1."""
+    pts = [{"w": i / steps, **two_asset(i / steps, vol_a, vol_b, rho, ret_a, ret_b)} for i in range(steps + 1)]
+    den = vol_a ** 2 + vol_b ** 2 - 2 * rho * vol_a * vol_b
+    w = min(1.0, max(0.0, (vol_b ** 2 - rho * vol_a * vol_b) / den)) if den > 0 else 0.5
+    return {"points": pts, "min_w": w, "min": two_asset(w, vol_a, vol_b, rho, ret_a, ret_b)}

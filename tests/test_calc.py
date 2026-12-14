@@ -50,6 +50,40 @@ class MathTest(unittest.TestCase):
         self.assertAlmostEqual(quant.two_asset(.5, .2, .2, -1.0)["vol"], 0.0)
         self.assertLess(quant.two_asset(.5, .2, .3, .3)["vol"], quant.two_asset(.5, .2, .3, .3)["average_vol"])
 
+    def test_bond_and_yield(self):
+        b = quant.bond(100, .05, .05, 10, 2)
+        self.assertAlmostEqual(b["price"], 100, places=9)              # coupon = yield: priced at face
+        self.assertAlmostEqual(b["macaulay"], 7.9894, places=4)
+        self.assertAlmostEqual(b["modified"], b["macaulay"] / 1.025)
+        self.assertAlmostEqual(quant.bond(1000, .06, .07, 3, 1)["price"], 60 / 1.07 + 60 / 1.07 ** 2 + 1060 / 1.07 ** 3)
+        zero = quant.bond(100, 0, .04, 5, 1)
+        self.assertAlmostEqual(zero["macaulay"], 5)                    # one payment: its date is the duration
+        exact = quant.bond(100, .05, .06, 10, 2)["price"] - b["price"]
+        self.assertAlmostEqual(b["up_1pt"], exact, delta=0.02)        # duration + convexity: close to the real change,
+        self.assertLess(abs(b["up_1pt"] - exact), abs(-b["modified"] * .01 * b["price"] - exact) / 10)   # far closer than duration alone
+        self.assertAlmostEqual(quant.yield_to_maturity(quant.bond(100, .03, .045, 7, 2)["price"], 100, .03, 7, 2)["ytm"], .045, places=9)
+        self.assertIsNone(quant.bond(100, .05, .05, 0))
+        self.assertIsNone(quant.yield_to_maturity(1e9, 100, .05, 10))
+
+    def test_payoff(self):
+        call = {"kind": "call", "side": 1, "strike": 100, "premium": 5, "qty": 1}
+        p = quant.payoff([call])
+        self.assertEqual((p["breakevens"], p["max_gain"], p["max_loss"]), ([105.0], "unlimited", -5.0))
+        spread = quant.payoff([call, {"kind": "call", "side": -1, "strike": 110, "premium": 2, "qty": 1}])
+        self.assertAlmostEqual(spread["breakevens"][0], 103)
+        self.assertEqual((spread["max_gain"], spread["max_loss"]), (7.0, -3.0))
+        straddle = quant.payoff([call, {"kind": "put", "side": 1, "strike": 100, "premium": 4, "qty": 1}])
+        self.assertEqual([round(x, 6) for x in straddle["breakevens"]], [91, 109])
+        covered = quant.payoff([{"kind": "stock", "side": 1, "strike": 100, "premium": 0, "qty": 1}, {**call, "side": -1}])
+        self.assertEqual(covered["max_gain"], 5.0)                     # the sold call caps the stock's gain
+        self.assertIsNone(quant.payoff([]))
+
+    def test_frontier(self):
+        f = quant.frontier(.2, .3, .3, .08, .1)
+        self.assertAlmostEqual(f["min_w"], (.09 - .3 * .06) / (.13 - .036))
+        self.assertTrue(all(f["min"]["vol"] <= p["vol"] + 1e-12 for p in f["points"]))
+        self.assertAlmostEqual(f["points"][0]["ret"], .1)              # weight 0 = all of the second
+
 
 @unittest.skipUnless(shutil.which("node"), "node isn't installed")
 class SameInThePageTest(unittest.TestCase):
@@ -74,6 +108,17 @@ class SameInThePageTest(unittest.TestCase):
         r = [((k * 37) % 101 - 50) / 1000 for k in range(250)]
         self.close(self.js(f"Calc.historicalVar({json.dumps(r)}, .99, 10000)"), quant.historical_var(r, .99, 10000))
         self.close(self.js("Calc.twoAsset(.3, .25, .18, .4, .1, .06)"), quant.two_asset(.3, .25, .18, .4, .1, .06))
+        for args in [(100, .05, .05, 10, 2), (1000, .06, .07, 3, 1), (100, 0, .04, 5, 1), (100, .0425, .038, 30, 2)]:
+            self.close(self.js(f"Calc.bond(...{json.dumps(args)})"), quant.bond(*args))
+        self.close(self.js("Calc.yieldToMaturity(95.5, 100, .04, 8, 2)"), quant.yield_to_maturity(95.5, 100, .04, 8, 2))
+        legs = [{"kind": "call", "side": 1, "strike": 100, "premium": 5, "qty": 2}, {"kind": "put", "side": -1, "strike": 90, "premium": 3, "qty": 1},
+                {"kind": "stock", "side": -1, "strike": 98, "premium": 0, "qty": 1}]
+        js, py = self.js(f"Calc.payoff({json.dumps(legs)})"), quant.payoff(legs)
+        self.assertEqual(len(js["breakevens"]), len(py["breakevens"]))
+        for a, b in zip(js["breakevens"] + js["vals"][::40], py["breakevens"] + py["vals"][::40]):
+            self.assertAlmostEqual(a, b, places=9)
+        self.assertEqual((js["max_gain"], js["max_loss"]), (py["max_gain"], py["max_loss"]))
+        self.close(self.js("Calc.frontier(.22, .31, .15, .09, .12).min"), quant.frontier(.22, .31, .15, .09, .12)["min"])
 
 
 if __name__ == "__main__":

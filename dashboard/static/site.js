@@ -1639,6 +1639,10 @@ const CALCS = [
   ["real", "Real return", "A return after prices rose", false],
   ["var", "Value at risk", "The one-day loss only the worst days beat", true],
   ["pair", "Two companies together", "How mixing two changes the swings", true],
+  ["bond", "Bond price and duration", "What a bond is worth at a yield, and how much that moves", false],
+  ["ytm", "Yield to maturity", "The yield a bond's price works out to", false],
+  ["payoff", "Options payoff", "Profit at expiry for up to four legs", false],
+  ["frontier", "Two-company frontier", "Every mix of two companies: swings against return", true],
 ];
 const fieldN = (id, label, v, extra = "") => `<div class="field"><label for="${id}">${label}</label><input id="${id}" type="number" value="${v}" step="any" ${extra}></div>`;
 const val = id => parseFloat($("#" + id)?.value);
@@ -1767,6 +1771,110 @@ page("lab/pair", "tools", (a, b) => {
       const r = Calc.twoAsset(w, va, vb, rho), curve = [...Array(21).keys()].map(k => Calc.twoAsset(k / 20, va, vb, rho).vol);
       $("#paOut").innerHTML = kfs([["Correlation", rho.toFixed(2)], [`${A} alone`, size(va)], [`${B} alone`, size(vb)], ["The mix", size(r.vol)], ["Weighted average of the two", size(r.average_vol)]]) +
         `<div class="block"><h3>The mix's volatility, from all ${B} (left) to all ${A} (right)</h3>${spark(curve, "l", null, 110)}</div>`; }); } };
+});
+
+// an x–y line for the calculators: numeric x (not dates), optional zero line and marked points [x, label]
+function xyLine(pts, { W = 640, H = 240, xf = v => v.toFixed(0), yf = v => v.toFixed(0), zero = false, marks = [], dots = false, label = "" } = {}) {
+  const m = { t: 12, b: 26, l: 52, r: 10 }, xs = pts.map(p => p[0]), ys = pts.map(p => p[1]).concat(zero ? [0] : []);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), lo = Math.min(...ys), hi = Math.max(...ys), pad = (hi - lo) * .08 || 1;
+  const x = v => m.l + (W - m.l - m.r) * (v - x0) / ((x1 - x0) || 1), y = v => m.t + (H - m.t - m.b) * (hi + pad - v) / (hi - lo + 2 * pad);
+  const gl = [lo, (lo + hi) / 2, hi].map(v => `<line class="g" x1="${m.l}" x2="${W - m.r}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="ax" x="${m.l - 6}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end">${yf(v)}</text>`).join("");
+  const xl = [0, .25, .5, .75, 1].map(f => { const v = x0 + (x1 - x0) * f; return `<text class="ax" x="${x(v).toFixed(1)}" y="${H - 8}" text-anchor="middle">${xf(v)}</text>`; }).join("");
+  const z = zero && lo < 0 && hi > 0 ? `<line class="z" x1="${m.l}" x2="${W - m.r}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/>` : "";
+  const path = `<path class="l" d="${pts.map((p, i) => (i ? "L" : "M") + x(p[0]).toFixed(1) + " " + y(p[1]).toFixed(1)).join("")}"/>`;
+  const dot = dots ? pts.map(p => `<circle class="pt" cx="${x(p[0]).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="1.8"/>`).join("") : "";
+  const mk = marks.map(([mx, my, t]) => `<circle class="mk" cx="${x(mx).toFixed(1)}" cy="${y(my).toFixed(1)}" r="4"><title>${esc(t)}</title></circle><text class="ax mkl" x="${(x(mx) + 7).toFixed(1)}" y="${(y(my) - 7).toFixed(1)}">${esc(t)}</text>`).join("");
+  return `<svg class="tsl" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${gl}${z}${xl}${path}${dot}${mk}</svg>`;
+}
+
+// today's Treasury par yield for a length in years, read off the saved curve between its two nearest maturities
+// (a straight line between them: an interpolation, and labelled so)
+function treasuryYield(years) {
+  const c = D.rates?.curves?.now; if (!c?.length) return null;
+  const pts = c.map(p => [p[1], p[2]]).sort((a, b) => a[0] - b[0]);
+  if (years <= pts[0][0]) return { y: pts[0][1], exact: years === pts[0][0] };
+  if (years >= pts[pts.length - 1][0]) return { y: pts[pts.length - 1][1], exact: years === pts[pts.length - 1][0] };
+  const k = pts.findIndex(p => p[0] >= years), [a, b] = [pts[k - 1], pts[k]];
+  return { y: a[1] + (b[1] - a[1]) * (years - a[0]) / (b[0] - a[0]), exact: b[0] === years };
+}
+const freqSel = (id, v = 2) => `<div class="field"><label for="${id}">Payments a year</label><select id="${id}"><option value="1" ${v === 1 ? "selected" : ""}>1 (yearly)</option><option value="2" ${v === 2 ? "selected" : ""}>2 (every six months)</option><option value="4">4 (quarterly)</option><option value="12">12 (monthly)</option></select></div>`;
+page("lab/bond", "tools", () => {
+  const html = head(crumbOf("tools", "Bond price and duration"), "Bond price and duration", "What a plain bond is worth at a given yield, and how much that price moves when yields move. Your numbers; no default, no early repayment.") +
+    `<div class="grid3">${fieldN("bdF", "Face value ($)", 1000)}${fieldN("bdC", "Coupon (% a year)", 4)}${fieldN("bdY", "Yield (% a year)", 4.5)}
+      ${fieldN("bdN", "Years to maturity", 10, 'min="0.1" max="100"')}${freqSel("bdQ")}<div class="field"><label>&nbsp;</label><button class="btn" id="bdT" type="button"${D.rates ? "" : " disabled"}>Use today's Treasury yield</button></div></div>
+    <p class="note" id="bdTn"></p><div id="bdOut"></div>` +
+    formula("Each payment = face × coupon ÷ payments a year; the last one adds the face. Each is worth payment ÷ (1 + yield ÷ payments a year)^period today; the price is their sum. Macaulay duration: the payments' average date in years, weighted by what each is worth today. Modified duration = Macaulay ÷ (1 + yield ÷ payments a year): the % the price falls for 1 point more yield, roughly. Convexity adds the bend: change ≈ −modified × Δy + ½ × convexity × Δy².") +
+    legal("Your inputs." + (D.rates ? ` "Use today's Treasury yield" reads the saved U.S. Treasury par yield curve of ${fmt.day(D.rates.newest)}.` : ""));
+  return { title: "Bond price and duration", html, after: () => {
+    $("#bdT")?.addEventListener("click", () => { const t = treasuryYield(val("bdN")); if (!t) return; $("#bdY").value = t.y.toFixed(3);
+      $("#bdTn").textContent = `Treasury par yield for ${val("bdN")} years on ${fmt.day(D.rates.newest)}: ${t.y.toFixed(2)}%${t.exact ? "" : " (read between the two nearest maturities on the curve)"}.`; calc(); });
+    const calc = () => { const F = val("bdF"), C = val("bdC") / 100, Y = val("bdY") / 100, N = val("bdN"), Q = +$("#bdQ").value, b = Calc.bond(F, C, Y, N, Q);
+      if (!b) { $("#bdOut").innerHTML = missing("Face value and years must be above zero, with at least one payment."); return; }
+      const curve = []; for (let k = 0; k <= 40; k++) { const yy = Math.max(0, Y - .03) + k * .0015, p = Calc.bond(F, C, yy, N, Q); if (p) curve.push([yy * 100, p.price]); }
+      $("#bdOut").innerHTML = kfs([["Price", money(b.price)], ["Of face value", (b.price / F * 100).toFixed(2) + "%"], ["Macaulay duration", b.macaulay.toFixed(2) + " years"],
+          ["Modified duration", b.modified.toFixed(2)], ["Convexity", b.convexity.toFixed(1)], ["If the yield rises 1 point", money(b.up_1pt) + ` (${pct(b.up_1pt / b.price, 1)})`]]) +
+        `<div class="two"><div class="block"><h3>Price at each yield <span class="note">the dot: your yield</span></h3>${xyLine(curve, { xf: v => v.toFixed(1) + "%", yf: v => "$" + Math.round(v).toLocaleString("en-US"), marks: [[Y * 100, b.price, money(b.price, 0)]], label: "Bond price against yield" })}</div>
+          <div class="block"><h3>The payments <span class="note">${b.rows.length} of them</span></h3><table><thead><tr><th>In (years)</th><th class="n">Payment</th><th class="n">Worth today</th></tr></thead><tbody>
+          ${(b.rows.length > 24 ? [...b.rows.slice(0, 12), null, ...b.rows.slice(-6)] : b.rows).map(r => r ? `<tr><td>${r.years.toFixed(2)}</td><td class="n">${money(r.cash)}</td><td class="n">${money(r.pv)}</td></tr>` : `<tr><td colspan="3" class="note">…</td></tr>`).join("")}</tbody></table></div></div>`; };
+    wire(["bdF", "bdC", "bdY", "bdN", "bdQ"], calc); } };
+});
+page("lab/ytm", "tools", () => {
+  const html = head(crumbOf("tools", "Yield to maturity"), "Yield to maturity", "The one yield that makes a bond's payments add up to the price you type: what it returns a year if held to the end and every payment is reinvested at that same yield.") +
+    `<div class="grid3">${fieldN("ymP", "Price ($)", 950)}${fieldN("ymF", "Face value ($)", 1000)}${fieldN("ymC", "Coupon (% a year)", 4)}${fieldN("ymN", "Years to maturity", 10, 'min="0.1" max="100"')}${freqSel("ymQ")}</div><div id="ymOut"></div>` +
+    formula("Price = Σ payment ÷ (1 + y ÷ payments a year)^period. There's no formula for y, so it's found by trying: a higher yield always gives a lower price, so the calculator halves the gap between a yield that's too low and one that's too high, 200 times. Current yield is simpler: a year's coupons ÷ price.") +
+    legal("Your inputs.");
+  return { title: "Yield to maturity", html, after: () => wire(["ymP", "ymF", "ymC", "ymN", "ymQ"], () => {
+    const P = val("ymP"), F = val("ymF"), C = val("ymC") / 100, N = val("ymN"), Q = +$("#ymQ").value, r = Calc.yieldToMaturity(P, F, C, N, Q);
+    if (!r) { $("#ymOut").innerHTML = missing("No yield between −50% and 500% a year gives that price. Check the price, face value and years."); return; }
+    const t = treasuryYield(N), b = Calc.bond(F, C, r.ytm, N, Q);
+    $("#ymOut").innerHTML = kfs([["Yield to maturity", (r.ytm * 100).toFixed(3) + "%"], ["Current yield (coupons ÷ price)", r.current != null ? (r.current * 100).toFixed(3) + "%" : "–"],
+      ["Priced at", (P / F * 100).toFixed(2) + "% of face"], ["Modified duration at that yield", b ? b.modified.toFixed(2) : "–"],
+      ...(t ? [[`Treasury par yield, ${N} years (${fmt.day(D.rates.newest)})`, t.y.toFixed(2) + "%" + (t.exact ? "" : " (read between maturities)")]] : [])]); }) };
+});
+const LEG_DEFAULTS = [["call", 1, 100, 5, 100], ["call", -1, 110, 2, 100], ["none", 1, 90, 3, 100], ["none", 1, 100, 0, 100]];
+page("lab/payoff", "tools", () => {
+  const legRow = (k, [kind, side, strike, prem, qty]) => `<tr><td><select id="pk${k}">${["none", "call", "put", "stock"].map(o => `<option value="${o}" ${o === kind ? "selected" : ""}>${o === "none" ? "—" : o === "stock" ? "shares" : o}</option>`).join("")}</select></td>
+      <td><select id="ps${k}"><option value="1" ${side === 1 ? "selected" : ""}>bought</option><option value="-1" ${side === -1 ? "selected" : ""}>sold</option></select></td>
+      <td><input id="px${k}" type="number" step="any" value="${strike}"></td><td><input id="pp${k}" type="number" step="any" value="${prem}"></td><td><input id="pq${k}" type="number" step="1" value="${qty}"></td></tr>`;
+  const html = head(crumbOf("tools", "Options payoff"), "Options payoff", "Profit or loss at expiry for up to four legs (calls, puts, shares), across every price the share could end at. Premiums are what you type; the chart ignores fees and early exercise.") +
+    `<table class="legs"><thead><tr><th>Leg</th><th>Side</th><th>Strike (shares: price paid)</th><th>Premium a share</th><th>Shares</th></tr></thead><tbody>${LEG_DEFAULTS.map((d, k) => legRow(k, d)).join("")}</tbody></table>
+    <div id="pyOut"></div>` +
+    formula("At expiry a call is worth max(share − strike, 0), a put max(strike − share, 0); a leg's profit is that minus the premium, times the shares, and turned round if sold. Shares: price at expiry minus the price paid. The line adds the legs. Break-even: where it crosses zero. 'Unlimited': the line still climbs (or falls) past the chart's right edge, as a bought (or sold) call does.") +
+    legal("Your inputs. One contract is usually 100 shares.");
+  const ids = [0, 1, 2, 3].flatMap(k => ["pk", "ps", "px", "pp", "pq"].map(p => p + k));
+  return { title: "Options payoff", html, after: () => wire(ids, () => {
+    const legs = [0, 1, 2, 3].map(k => ({ kind: $("#pk" + k).value, side: +$("#ps" + k).value, strike: val("px" + k), premium: val("pp" + k) || 0, qty: val("pq" + k) || 0 }))
+      .filter(l => l.kind !== "none" && l.strike > 0 && l.qty > 0).map(l => l.kind === "stock" ? { ...l, premium: 0 } : l);
+    const r = Calc.payoff(legs);
+    if (!r) { $("#pyOut").innerHTML = missing("Choose at least one leg with a strike and a number of shares."); return; }
+    const pts = r.grid.map((g, i) => [g, r.vals[i]]), lim = v => v === "unlimited" ? "Unlimited" : money(v, 0);
+    $("#pyOut").innerHTML = kfs([["Break-even" + (r.breakevens.length === 1 ? "" : "s"), r.breakevens.length ? r.breakevens.map(v => money(v)).join(", ") : "none"],
+        ["Most gained (up to " + money(r.grid[r.grid.length - 1], 0) + ")", lim(r.max_gain)], ["Most lost", lim(r.max_loss)],
+        ["Paid (−) or received (+) up front", money(-legs.reduce((a, l) => a + l.side * l.qty * (l.kind === "stock" ? l.strike : l.premium), 0), 0)]]) +
+      `<div class="block"><h3>Profit at expiry, by the share's price then</h3>${xyLine(pts, { W: 1240, H: 280, xf: v => "$" + Math.round(v), yf: v => money(v, 0), zero: true,
+        marks: r.breakevens.map(v => [v, 0, "break-even " + money(v)]), label: "Profit at expiry against the share price" })}</div>`; }) };
+});
+let frontSel = null;
+page("lab/frontier", "tools", (a, b) => {
+  const gate = labGate(); if (gate) return { title: "Two-company frontier", html: head(crumbOf("tools", "Two-company frontier"), "Two-company frontier", "") + gate };
+  const cos = statCos(); frontSel = [(a || frontSel?.[0] || cos[0].t).toUpperCase(), (b || frontSel?.[1] || cos[1].t).toUpperCase()];
+  const [A, B] = frontSel, x = [], y = []; ST.co[A].ret.forEach((v, i) => { const w = ST.co[B].ret[i]; if (v != null && w != null) { x.push(v); y.push(w); } });
+  const opt = sel => cos.map(c => `<option ${c.t === sel ? "selected" : ""}>${c.t}</option>`).join("");
+  const html = head(crumbOf("tools", "Two-company frontier"), "Two-company frontier", "Every mix of two companies, from all of one to all of the other, placed by how much it swung against what it returned over the last year. Historical only: a year's returns say little about the next one.") +
+    `<div class="grid3"><div class="field"><label for="frA">First</label><select id="frA">${opt(A)}</select></div><div class="field"><label for="frB">Second</label><select id="frB">${opt(B)}</select></div></div><div id="frOut"></div>` +
+    formula("Volatility of a mix = √(wa²·sa² + wb²·sb² + 2·wa·wb·ρ·sa·sb); its return = wa·ra + wb·rb. Swings and returns are each company's daily moves over the shared days, scaled to a year (×√252 and ×252). The mix with the least swing: wa = (sb² − ρ·sa·sb) ÷ (sa² + sb² − 2ρ·sa·sb).") +
+    legal(`${PX} closes, the last year (private copy only). Not a recommended mix.`);
+  return { title: "Two-company frontier", html, after: () => {
+    const go = () => location.hash = `#lab/frontier/${$("#frA").value}/${$("#frB").value}`; $("#frA").onchange = go; $("#frB").onchange = go;
+    if (x.length < 120 || A === B) { $("#frOut").innerHTML = missing(A === B ? "Pick two different companies." : "Fewer than 120 shared trading days for these two."); return; }
+    const m = arr => arr.reduce((s, v) => s + v, 0) / arr.length, sd = arr => { const mu = m(arr); return Math.sqrt(arr.reduce((s, v) => s + (v - mu) ** 2, 0) / (arr.length - 1)); };
+    const va = sd(x) * Math.sqrt(252), vb = sd(y) * Math.sqrt(252), ra = m(x) * 252, rb = m(y) * 252, rho = corr(x, y), f = Calc.frontier(va, vb, rho, ra, rb);
+    const P = v => (v * 100).toFixed(1) + "%";
+    $("#frOut").innerHTML = kfs([[`${A}: swing / return`, `${P(va)} / ${P(ra)}`], [`${B}: swing / return`, `${P(vb)} / ${P(rb)}`], ["Correlation", rho.toFixed(2)], ["Days", x.length],
+        [`Least swing: ${Math.round(f.min_w * 100)}% ${A}, ${Math.round((1 - f.min_w) * 100)}% ${B}`, `${P(f.min.vol)} / ${P(f.min.ret)}`]]) +
+      `<div class="block"><h3>Each mix, 5% steps <span class="note">across: volatility a year; up: average return a year</span></h3>${xyLine(f.points.map(p => [p.vol * 100, p.ret * 100]), { W: 900, H: 300, xf: v => v.toFixed(0) + "%", yf: v => v.toFixed(0) + "%", dots: true, zero: true,
+        marks: [[vb * 100, rb * 100, "all " + B], [va * 100, ra * 100, "all " + A], [f.min.vol * 100, f.min.ret * 100, "least swing"]], label: "Volatility against return for each mix" })}</div>
+      <p class="src">Average daily return × 252 is a simple yearly figure, not a compounded one.</p>`; } };
 });
 
 // ===================== Markets: Recession watch and Central banks =====================
@@ -1969,7 +2077,7 @@ page("method", "about", () => ({ title: "Methodology", html: head("About / Metho
 
 // ===================== search palette and keys =====================
 function palette() {
-  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask the crawler": "#ask", Workflows: "#workflows", Power: "#data/power", FX: "#fx", "Exchange rates": "#fx", Currencies: "#fx", Positioning: "#data/positioning", "Commitments of Traders": "#data/positioning", "Futures positions": "#data/positioning", "Fed and rates": "#fed", "Yield curve": "#fed", "Treasury yields": "#fed", "Central banks": "#fed", "Electricity demand": "#data/power", Attention: "#data/attention", "Wikipedia views": "#data/attention", Backtest: "#backtest", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
+  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask the crawler": "#ask", Workflows: "#workflows", Power: "#data/power", "Bond price": "#lab/bond", Duration: "#lab/bond", "Yield to maturity": "#lab/ytm", "Options payoff": "#lab/payoff", "Efficient frontier": "#lab/frontier", FX: "#fx", "Exchange rates": "#fx", Currencies: "#fx", Positioning: "#data/positioning", "Commitments of Traders": "#data/positioning", "Futures positions": "#data/positioning", "Fed and rates": "#fed", "Yield curve": "#fed", "Treasury yields": "#fed", "Central banks": "#fed", "Electricity demand": "#data/power", Attention: "#data/attention", "Wikipedia views": "#data/attention", Backtest: "#backtest", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
     Sources: "#sources", Coverage: "#coverage", Filings: "#filings", "Risk and correlation": "#lab/risk", "Drawdown and volatility": "#lab/drawdown", "Position size": "#lab/size", "Compare from 100": "#lab/compare", "Paper account": "#sim/paper", Replay: "#sim/replay", League: "#league", Crawler: "#crawler", Methodology: "#method", ...(PRIVATE ? { Prices: "#data/prices" } : {}) };
   const ITEMS = [...Object.entries(PAGES_LIST).map(([l, h]) => ({ g: "Pages", label: l, right: "", go: h })),
     ...D.cos.map(c => ({ g: "Companies", label: c.name, right: c.t, go: "#company/" + c.t })),

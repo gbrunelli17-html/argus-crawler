@@ -70,6 +70,54 @@ const Calc = (() => {
     return out;
   }
 
-  return { cdf, blackScholes, dcf, compound, realReturn, historicalVar, twoAsset };
+  // a plain bond: price at a yield, Macaulay and modified duration, convexity (quant.bond)
+  function bond(face, couponRate, yieldRate, years, freq = 2) {
+    const n = Math.round(years * freq), y = yieldRate / freq;
+    if (n < 1 || freq < 1 || face <= 0 || 1 + y <= 0) return null;
+    const pay = face * couponRate / freq, rows = []; let price = 0, weighted = 0, bend = 0;
+    for (let t = 1; t <= n; t++) {
+      const cash = pay + (t === n ? face : 0), pv = cash / (1 + y) ** t;
+      rows.push({ period: t, years: t / freq, cash, pv }); price += pv; weighted += t / freq * pv; bend += cash * t * (t + 1) / (1 + y) ** (t + 2);
+    }
+    const macaulay = weighted / price, modified = macaulay / (1 + y), convexity = bend / (price * freq * freq);
+    return { price, macaulay, modified, convexity, rows, up_1pt: price * (-modified * .01 + .5 * convexity * .0001) };
+  }
+
+  // the yield that gives this price, by bisection (quant.yield_to_maturity)
+  function yieldToMaturity(price, face, couponRate, years, freq = 2) {
+    let lo = -.5, hi = 5; const f = y => bond(face, couponRate, y, years, freq)?.price;
+    if (f(lo) == null || f(hi) == null || !(f(hi) <= price && price <= f(lo))) return null;
+    for (let i = 0; i < 200; i++) { const mid = (lo + hi) / 2; if (f(mid) > price) lo = mid; else hi = mid; }
+    return { ytm: (lo + hi) / 2, current: price > 0 ? face * couponRate / price : null };
+  }
+
+  // profit at expiry, leg by leg and together (quant.leg_value, quant.payoff)
+  function legValue(leg, s) {
+    const k = leg.strike, v = leg.kind === "call" ? Math.max(s - k, 0) - leg.premium : leg.kind === "put" ? Math.max(k - s, 0) - leg.premium : s - k;
+    return leg.side * leg.qty * v;
+  }
+  function payoff(legs, top = null, steps = 400) {
+    if (!legs.length) return null;
+    top = top || 2 * Math.max(...legs.map(l => l.strike));
+    const grid = [], vals = [];
+    for (let i = 0; i <= steps; i++) { const s = top * i / steps; grid.push(s); vals.push(legs.reduce((a, l) => a + legValue(l, s), 0)); }
+    const breakevens = [];
+    for (let i = 1; i < grid.length; i++) {
+      const a = vals[i - 1], b = vals[i];
+      if (a === 0 && (i === 1 || vals[i - 2] !== 0)) breakevens.push(grid[i - 1]);
+      else if (a * b < 0) breakevens.push(grid[i - 1] + (grid[i] - grid[i - 1]) * a / (a - b));
+    }
+    const slope = legs.filter(l => l.kind !== "put").reduce((a, l) => a + l.side * l.qty, 0);
+    return { grid, vals, breakevens, max_gain: slope > 0 ? "unlimited" : Math.max(...vals), max_loss: slope < 0 ? "unlimited" : Math.min(...vals) };
+  }
+
+  // every mix of two holdings, and the one with the lowest volatility (quant.frontier)
+  function frontier(va, vb, rho, ra, rb, steps = 20) {
+    const points = []; for (let i = 0; i <= steps; i++) points.push({ w: i / steps, ...twoAsset(i / steps, va, vb, rho, ra, rb) });
+    const den = va * va + vb * vb - 2 * rho * va * vb, w = den > 0 ? Math.min(1, Math.max(0, (vb * vb - rho * va * vb) / den)) : .5;
+    return { points, min_w: w, min: twoAsset(w, va, vb, rho, ra, rb) };
+  }
+
+  return { cdf, blackScholes, dcf, compound, realReturn, historicalVar, twoAsset, bond, yieldToMaturity, legValue, payoff, frontier };
 })();
 if (typeof module !== "undefined") module.exports = Calc;   // lets the tests load it in node
