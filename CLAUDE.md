@@ -74,8 +74,7 @@ The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 ## How the owner works
 - Learning Python: simple code, comment the *why*, and explain what you built in plain words after each stage.
 - One stage at a time: run it for real, show the actual output, commit, then stop until told to continue.
-- Data-heavy UI: real charts, colorblind-checked colors (buys/up `#2bb3a3`, sales/down `#f0703c`, highlight amber, the rest gray).
-  Light mode uses darker shades of the same hues (`tokens.css`, `themes.DATA`); `tests/test_themes_contrast.py` checks them.
+- Data-heavy UI: real charts (TradingView Lightweight Charts + uPlot), dark-only Argus obsidian palette (`#080B10`), colorblind-checked data hues (buys/up `#2bb3a3`, sales/down `#f0703c`, highlight amber `#fbbf24`, the rest slate). Visual & terminal references: **QuantPad**, **DeepCharts**, and **Andra Markets**.
 
 ## Hard rules
 - Never make up data. If something is missing, leave it out or say it's missing.
