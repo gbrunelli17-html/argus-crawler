@@ -42,6 +42,14 @@ class SiteRoutesTests(unittest.TestCase):
         fn = _block(self.js, r"function filingsTab\(", r"\n\}")
         self.assertIn("No filings saved", fn)
 
+    def test_arena_page_and_hub_copy(self):
+        hub = _block(self.js, r"research:\s*\{", r"\n  data:")
+        self.assertIn("Paper account, predictions and the Bot Arena", hub)
+        self.assertIn('page("sim/arena"', self.js)
+        arena_code = _block(self.js, r"function arenaMountWeb\(", r"\nfunction arenaBotSection\(")
+        self.assertTrue(arena_code)
+        self.assertNotIn("Web.spider", arena_code)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -35,7 +35,7 @@ const Routes = (() => {
     live: {
       title: "Live simulated",
       private: true,
-      subs: [["paper", "Paper account"], ["predictions", "Predictions"]],
+      subs: [["paper", "Paper account"], ["predictions", "Predictions"], ["arena", "Arena"]],
     },
   };
 
@@ -46,6 +46,7 @@ const Routes = (() => {
     replay: "sim/replay",
     paper: "sim/paper",
     predictions: "league",
+    arena: "sim/arena",
   };
 
   // Old bookmarks kept alive by redirecting to the new grouped paths (keeping any trailing /arg).

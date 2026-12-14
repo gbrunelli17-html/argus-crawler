@@ -99,19 +99,25 @@ function lineChart(host, opts) {
     const yRight = opts.yRight ?? !opts.labelEnds;
     const m = { t: 10, r: yRight ? 52 : (opts.labelEnds ? 70 : 12), b: 22 + lane, l: yRight ? 8 : 56 };
     opts = { ...opts, yRight };
-    const n = opts.dates.length, all = opts.series.flatMap(s => s.values);
-    let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+    const n = opts.dates.length;
+    if (n < 2) return;
+    const all = opts.series.flatMap(s => s.values).filter(v => v != null && isFinite(v));
+    if (!all.length) return;
+    let lo = Math.min(...all), hi = Math.max(...all);
+    const pad = hi === lo ? (Math.abs(lo) * 0.05 || 1) : (hi - lo) * 0.08;
+    lo -= pad; hi += pad;
     const x = i => m.l + (W - m.l - m.r) * i / (n - 1), y = v => m.t + (H - m.t - m.b) * (1 - (v - lo) / (hi - lo));
     const NS = "http://www.w3.org/2000/svg", el = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
     const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img",
       "aria-label": opts.label || "Line chart" });
     // recessive grid and y labels
+    const smallMoney = opts.money && (hi - lo) < 4000;
     for (let k = 0; k <= 3; k++) {
       const v = lo + (hi - lo) * (k + 0.5) / 4, yy = y(v);
       svg.append(el("line", { x1: m.l, x2: W - m.r, y1: yy, y2: yy, class: "grid" }));
       const t = el("text", { x: opts.yRight === false ? m.l - 6 : W - m.r + 6, y: yy + 4, class: "axis",
         "text-anchor": opts.yRight === false ? "end" : "start" });
-      t.textContent = opts.money ? "$" + Math.round(v / 1000) + "k" : v.toFixed(0); svg.append(t);
+      t.textContent = opts.money ? "$" + (smallMoney ? (v / 1000).toFixed(1) : Math.round(v / 1000)) + "k" : v.toFixed(0); svg.append(t);
     }
     // ticks along the bottom: years on a chart over four years long (spaced so labels never touch), else months
     let last = "";
@@ -125,13 +131,27 @@ function lineChart(host, opts) {
         const t = el("text", { x: x(i), y: H - m.b + 15, class: "axis", "text-anchor": "middle" });
         t.textContent = new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", year: n > 400 ? "2-digit" : undefined, timeZone: "UTC" });
         svg.append(t); } } last = mo; });
-    // lines
+    // lines (skip null gaps cleanly so series with later start dates never drop to zero)
     const ends = [];
     opts.series.forEach(s => {
-      const dPath = s.values.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join("");
-      svg.append(el("path", { d: dPath, class: "series " + s.cls, ...(s.dash ? { "stroke-dasharray": s.dash } : {}) }));
-      if (opts.labelEnds) { const t = el("text", { x: W - m.r + 8, y: y(s.values[n - 1]) + 4, class: "endlab" });
-        t.textContent = s.name; svg.append(t); ends.push(t); }
+      let dPath = "", pen = false, lastV = null;
+      s.values.forEach((v, i) => {
+        if (v == null || !isFinite(v)) { pen = false; return; }
+        dPath += (pen ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1);
+        pen = true; lastV = v;
+      });
+      if (dPath) {
+        const attrs = { d: dPath, class: "series" + (s.cls ? " " + s.cls : "") };
+        if (s.dash) attrs["stroke-dasharray"] = s.dash === true ? "4 3" : s.dash;
+        if (s.color) attrs.stroke = s.color;
+        if (s.width) attrs["stroke-width"] = String(s.width);
+        if (s.opacity != null) attrs["stroke-opacity"] = String(s.opacity);
+        svg.append(el("path", attrs));
+      }
+      if (opts.labelEnds && lastV != null) {
+        const t = el("text", { x: W - m.r + 8, y: y(lastV) + 4, class: "endlab", ...(s.color ? { fill: s.color } : {}) });
+        t.textContent = s.name; svg.append(t); ends.push(t);
+      }
     });
     // end names closer than 14px are pushed apart, so both stay readable
     ends.sort((a, b) => a.getAttribute("y") - b.getAttribute("y"));
@@ -162,14 +182,16 @@ function lineChart(host, opts) {
       const r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round((ev.clientX - r.left - m.l) / (W - m.l - m.r) * (n - 1))));
       hair.setAttribute("x1", x(i)); hair.setAttribute("x2", x(i)); hair.setAttribute("visibility", "visible");
       const evs = (opts.events || []).filter(e => Math.abs(e.i - i) <= 1);
-      tip.innerHTML = `<b>${fmt.day(opts.dates[i])}</b>` + opts.series.map(s =>
-        `<div><span class="key ${s.cls}"></span>${s.name} <span class="num">${opts.money ? fmt.usd(s.values[i], 0) : s.values[i].toFixed(2)}</span></div>`).join("") +
-        evs.map(e => `<div class="tip-ev">${e.label}</div>`).join("");
-      tip.hidden = false; const tx = x(i) + 14; tip.style.left = (tx + 220 > W ? x(i) - 234 : tx) + "px"; tip.style.top = "8px";
+      tip.innerHTML = `<b>${fmt.day(opts.dates[i])} ${opts.dates[i].slice(0, 4)}</b>` + opts.series.map(s => {
+        const v = s.values[i], txt = v == null || !isFinite(v) ? "–" : (opts.money ? fmt.usd(v, 0) : v.toFixed(2));
+        return `<div><span class="key ${s.cls || ""}"${s.color ? ` style="background:${s.color}"` : ""}></span>${esc(s.name)} <span class="num">${txt}</span></div>`;
+      }).join("") + evs.map(e => `<div class="tip-ev">${e.label}</div>`).join("");
+      tip.hidden = false; const tx = x(i) + 14; tip.style.left = Math.max(4, tx + 235 > W ? x(i) - 244 : tx) + "px"; tip.style.top = "8px";
     });
     hit.addEventListener("mouseleave", () => { hair.setAttribute("visibility", "hidden"); tip.hidden = true; });
   };
   const chartCleanups = lineChart._cleanups || (lineChart._cleanups = []);
+  if (host._lcStop) host._lcStop();
   draw();
   const ro = new ResizeObserver(() => {
     if (!host.isConnected) { ro.disconnect(); return; }
@@ -181,7 +203,9 @@ function lineChart(host, opts) {
     if (host.clientWidth && host.clientWidth !== +host.dataset.w) { host.dataset.w = host.clientWidth; draw(); }
   };
   addEventListener("resize", onResize);
-  chartCleanups.push(() => { clearTimeout(host._t); ro.disconnect(); removeEventListener("resize", onResize); });
+  const stop = () => { clearTimeout(host._t); ro.disconnect(); removeEventListener("resize", onResize); host._lcStop = null; };
+  host._lcStop = stop;
+  chartCleanups.push(stop);
 }
 
 const rets = v => v.slice(1).map((x, i) => x / v[i] - 1);
@@ -270,7 +294,7 @@ const HUBS = {
     subs: [["Daily note", "#notes", "Each check's new findings", 20, 42], ["Findings library", "#library", `All ${D.findings.length} findings`, 50, 44], ["Past-data research", "#research/past", "Event study, backtest, replay", 80, 41],
       ["Filing reader", "#reader", "Drop a filing, the spider reads it", 23, 66], ["Chart of the day", "#chart", "One chart, one sentence", 50, 76], ["Insider history", "#insiders", "Every saved buy and sale", 78, 66],
       ["Ask Argus", "#ask", "A question in plain words", PRIVATE ? 22 : 35, 92], ["Workflows", "#workflows", "Three ready-made questions", PRIVATE ? 50 : 65, 92],
-      ...(PRIVATE ? [["Live simulated", "#research/live", "Paper account and predictions", 78, 92]] : [])],
+      ...(PRIVATE ? [["Live simulated", "#research/live", "Paper account, predictions and the Bot Arena", 78, 92]] : [])],
     note: () => "The line: findings per week" },
   data: { title: "Data", line: "Where every number comes from, and how much of it is saved.", tint: "245 215 160", corner: [.1, .1], seed: 11, vals: () => filedPerDay().length > 1 ? filedPerDay() : weekly,
     note: () => filedPerDay().length > 1 ? `The line: SEC filings saved per day, the last ${D.web.days} days` : "The line: findings per week",
@@ -1089,7 +1113,7 @@ function researchGroup(groupKey, lede) {
   const group = Routes.GROUPS[groupKey];
   return (sub, ...rest) => {
     if (group.private && !PRIVATE) {
-      return { title: group.title, html: head(crumbOf("research", group.title), group.title, "") + privateOnly("Simulated paper trading and predictions stay on the private copy."), blocks: [] };
+      return { title: group.title, html: head(crumbOf("research", group.title), group.title, "") + privateOnly("Simulated paper trading, predictions and the Bot Arena stay on the private copy."), blocks: [] };
     }
     const activeSub = group.subs.some(([k]) => k === sub) ? sub : group.subs[0][0];
     const innerName = Routes.INNER[activeSub];
@@ -2256,6 +2280,412 @@ page("sim/replay", "tools", () => {
 page("league", "tools", () => ({ title: "League", html: head(crumbOf("tools", "League"), "League", "Simple written up/down rules against two plain guesses: \"always up\" and \"repeat the last move\".") +
   (PRIVATE ? "" : privateOnly("The League stays on the private copy.")) }), PRIVATE ? ["league"] : []);
 
+// ===================== Research -> Live simulated: Bot Arena (private, simulated only) =====================
+// Each bot runs on the same paper engine with fake $100,000. Distinct teal/amber/slate colours plus dash
+// patterns so every curve still reads for colour-blind users; SPY stays a neutral dashed line.
+const ARENA_STYLE = {
+  original:         { color: "#fbbf24", dash: "",        w: 2.2 },
+  first_buyer:      { color: "#7dd3c8", dash: "8 3",     w: 1.8 },
+  shrinking_shares: { color: "#38bdf8", dash: "",        w: 1.8 },
+  dip_buyer:        { color: "#d99b43", dash: "6 3 2 3", w: 1.7 },
+  momentum:         { color: "#2bb3a3", dash: "",        w: 2.2 },
+  spy_hold:         { color: "#cbd5e1", dash: "2 3",     w: 1.7 },
+  random:           { color: "#94a3b8", dash: "3 3",     w: 1.6 },
+};
+const ARENA_FALLBACK = { color: "#94a3b8", dash: "", w: 1.6 };
+const arenaStyle = id => ARENA_STYLE[id] || ARENA_FALLBACK;
+const arenaSwatch = (color, dash) => `<svg width="20" height="10" aria-hidden="true"><line x1="0" y1="5" x2="20" y2="5" stroke="${color}" stroke-width="2"${dash ? ` stroke-dasharray="${dash}"` : ""}/></svg>`;
+const arenaHasPos = sec => Boolean(sec?.summary && sec.summary.opened > 0);
+const arenaNum = (v, fn) => v != null && isFinite(v) ? fn(v) : "–";
+const arenaBanner = () => `<div class="arena-banner"><span class="sim">Simulated</span><strong>Simulated: fake money, no real orders, ever.</strong><span>Past results don't say what comes next.</span></div>`;
+const ARENA_SURV = `<p class="arena-surv">The watchlist was chosen in 2026, so it includes companies that already did well. Backtests on it look better than they would have in real time.</p>`;
+
+// Slice arena.days and SPY down to the days where at least one shown bot has a saved mark, and scale SPY from $100k.
+function arenaSlice(arena, mode, bots) {
+  const days = arena.days || [], spy = arena.spy || [], idx = [];
+  for (let i = 0; i < days.length; i++) {
+    if (bots.some(b => { const v = b[mode]?.eq?.[i]; return v != null && isFinite(v); })) idx.push(i);
+  }
+  const slicedDays = idx.map(i => days[i]);
+  let spy0 = null;
+  for (const i of idx) { if (spy[i] != null && isFinite(spy[i]) && spy[i] > 0) { spy0 = spy[i]; break; } }
+  const spyEq = spy0 ? idx.map(i => spy[i] != null && isFinite(spy[i]) ? Math.round(spy[i] / spy0 * 100000) : null) : null;
+  const botSeries = bots.map(b => {
+    const st = arenaStyle(b.id);
+    return { id: b.id, name: b.name, values: idx.map(i => { const v = b[mode]?.eq?.[i]; return v != null && isFinite(v) ? v : null; }),
+      color: st.color, dash: st.dash, width: st.w };
+  });
+  return { days: slicedDays, spyEq, botSeries };
+}
+
+// Newest simulated position for a bot in one mode (prefers an opened position; ignores skipped orders).
+function arenaLatestPos(bot, mode) {
+  const trades = bot[mode]?.trades || [];
+  return trades.find(t => t.kind === "open") || trades.find(t => t.kind === "close") || null;
+}
+
+// One leaderboard table for either "live" or "backtest" (never mixed).
+function arenaLeaderboard(arena, mode) {
+  const bots = arena.bots || [];
+  const randSec = bots.find(b => b.id === "random")?.[mode];
+  const randRet = arenaHasPos(randSec) && isFinite(randSec.summary.return) ? randSec.summary.return : null;
+  // Rank active bots by simulated return descending; keep bots with no positions at the bottom in display order.
+  const order = bots.map((b, i) => ({ b, i, active: arenaHasPos(b[mode]) }));
+  order.sort((a, b) => {
+    if (a.active !== b.active) return a.active ? -1 : 1;
+    if (a.active && b.active) {
+      const ra = a.b[mode].summary.return ?? -Infinity, rb = b.b[mode].summary.return ?? -Infinity;
+      if (ra !== rb) return rb - ra;
+    }
+    return a.i - b.i;
+  });
+  const rows = order.map(({ b, active }) => {
+    const s = b[mode]?.summary || {}, st = arenaStyle(b.id);
+    const ret = active && isFinite(s.return) ? s.return : null;
+    const vsSpy = ret != null && isFinite(s.spy_return) ? ret - s.spy_return : null;
+    const vsRand = ret != null && randRet != null ? ret - randRet : null;
+    const dd = active && isFinite(s.drawdown?.drawdown) ? s.drawdown.drawdown : null;
+    const sharpe = active && isFinite(s.sharpe) ? s.sharpe : null;
+    return `<tr class="click${active ? "" : " arena-empty"}" data-go="#research/live/arena/${esc(b.id)}">
+      <td class="bot-cell"><a class="bot-link" href="#research/live/arena/${esc(b.id)}"><span class="arena-dot" style="background:${st.color}"></span>${esc(b.name)}</a><span class="arena-kind">${esc(b.kind)}</span>
+        <span class="bot-sub">${active ? esc(b.blurb) : "no simulated positions yet"}</span></td>
+      <td class="n ${ret != null ? dirc(ret) : ""}">${ret != null ? pct(ret) : "–"}</td>
+      <td class="n ${vsSpy != null ? dirc(vsSpy) : ""}">${vsSpy != null ? pct(vsSpy) : "–"}</td>
+      <td class="n ${vsRand != null ? dirc(vsRand) : ""}">${vsRand != null ? pct(vsRand) : "–"}</td>
+      <td class="n">${sharpe != null ? sharpe.toFixed(2) : "–"}</td>
+      <td class="n">${dd != null ? pct(dd) : "–"}</td>
+      <td class="n">${active ? s.opened.toLocaleString("en-US") : "–"}</td>
+    </tr>`;
+  }).join("");
+  return `<div class="arena-table-wrap"><table class="arena-lb"><thead><tr>
+    <th>Bot</th><th class="n">Simulated return</th><th class="n">Against SPY</th><th class="n">Against Random</th>
+    <th class="n">Sharpe</th><th class="n">Deepest fall</th><th class="n">Positions opened</th>
+  </tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+// Multi-bot equity curve race from $100k with SPY as a neutral dashed reference line and click-to-spotlight legend.
+function arenaMountRace(hostId, legendId, arena, mode) {
+  const host = $("#" + hostId), leg = $("#" + legendId);
+  if (!host) return;
+  const slice = arenaSlice(arena, mode, arena.bots || []);
+  if (slice.days.length < 2) {
+    host.innerHTML = missing(mode === "live"
+      ? "Not enough live trading days yet to draw the equity curves. Live runs record marks after each completed session."
+      : "Not enough backtest days saved yet to draw the equity curves.");
+    if (leg) leg.innerHTML = "";
+    return;
+  }
+  const spyColor = getComputedStyle(root).getPropertyValue("--spy").trim() || "#8d9396";
+  let focus = null;   // null = show every bot at full strength; bot id = highlight that bot against SPY
+  const draw = () => {
+    const series = slice.botSeries.map(s => ({
+      name: s.name, values: s.values, color: s.color, dash: s.dash,
+      width: focus === s.id ? s.width + 0.9 : s.width,
+      opacity: focus && focus !== s.id ? 0.2 : 1,
+    }));
+    if (slice.spyEq) series.push({ name: "SPY (index)", values: slice.spyEq, cls: "spy", color: spyColor, dash: "5 4", width: 1.6, opacity: 1 });
+    lineChart(host, { dates: slice.days, series, money: true, yRight: false, height: 300,
+      label: `Simulated Bot Arena ${mode} equity curves from $100k against SPY` });
+  };
+  if (leg) {
+    const lastVal = vals => { for (let k = vals.length - 1; k >= 0; k--) if (vals[k] != null) return vals[k]; return null; };
+    const spyLast = slice.spyEq ? lastVal(slice.spyEq) : null;
+    leg.innerHTML = slice.botSeries.map(s => {
+      const lv = lastVal(s.values);
+      return `<button type="button" class="arena-leg-btn" data-bot="${esc(s.id)}" aria-pressed="false">${arenaSwatch(s.color, s.dash)}<span>${esc(s.name)}</span><span class="num">${lv != null ? fmt.usd(lv, 0) : "–"}</span></button>`;
+    }).join("") + (slice.spyEq ? `<span class="arena-leg-ref">${arenaSwatch(spyColor, "5 4")}<span>SPY</span><span class="num">${spyLast != null ? fmt.usd(spyLast, 0) : "–"}</span></span>` : "");
+    leg.addEventListener("click", e => {
+      const btn = e.target.closest("button[data-bot]"); if (!btn) return;
+      focus = focus === btn.dataset.bot ? null : btn.dataset.bot;
+      $$("button[data-bot]", leg).forEach(b => {
+        b.setAttribute("aria-pressed", String(focus === b.dataset.bot));
+        b.classList.toggle("dim", Boolean(focus && focus !== b.dataset.bot));
+      });
+      draw();
+    });
+  }
+  draw();
+}
+
+// Small Arena web scene: reuses Web.draw on its own canvas with one marker per bot lighting its newest simulated
+// position's ticker. Never touches Web.spider (Live crawl owns that token) and respects reduced motion.
+function arenaMountWeb(cv, tip, stripEl, arena, initialMode) {
+  if (!cv) return { stop: () => {}, setMode: () => {} };
+  let mode = initialMode, alive = true, raf = 0, spun = Web.reduce() ? 1 : 0, t0 = null, lastPulse = 0, hits = [];
+  const bots = arena.bots || [];
+  const renderStrip = () => {
+    if (!stripEl) return;
+    stripEl.innerHTML = bots.map(b => {
+      const pos = arenaLatestPos(b, mode), st = arenaStyle(b.id);
+      return `<a class="arena-pill" href="#research/live/arena/${esc(b.id)}"><span class="arena-dot" style="background:${st.color}"></span><span>${esc(b.name)}</span>${pos ? `<span class="tk">${esc(pos.ticker)}</span>` : `<span class="none">no positions</span>`}</a>`;
+    }).join("");
+  };
+  const paint = (now, force = false) => {
+    raf = 0; if (!alive || !cv.isConnected) return;
+    const still = Web.reduce();
+    if (still) spun = 1;
+    else if (spun < 1 && now) { t0 ??= now; spun = Math.min(1, (now - t0) / 1100); }
+    // Throttle gentle breathing frames to ~24fps once the web finishes spinning in.
+    if (!force && !still && spun >= 1 && (now || 0) - lastPulse < 42) {
+      if (!document.hidden) raf = requestAnimationFrame(paint);
+      return;
+    }
+    lastPulse = now || 0;
+    const { c, W, H } = Web.fit(cv);
+    if (!W || !H) return;
+    const small = W < 540, spokes = Math.max(bots.length * 2, 14);
+    const R = small ? Math.min(W * 0.28, H * 0.34) : Math.min(W * 0.34, H * 0.38);
+    const cx = W / 2, cy = H / 2;
+    const { at } = Web.draw(c, { cx, cy, R, spokes, rings: 8, seed: 29, t: spun, tint: "56 189 248", rot: 0.15 });
+    const font = getComputedStyle(root).getPropertyValue("--font");
+    const mono = getComputedStyle(root).getPropertyValue("--mono");
+    const bg = getComputedStyle(root).getPropertyValue("--bg").trim() || "#080b10";
+    const pulse = still ? 0.5 : 0.5 + 0.5 * Math.sin((now || 0) * 0.0028);
+    hits = [];
+    if (spun >= 0.99) {
+      bots.forEach((b, k) => {
+        const sp = Math.round(k * spokes / bots.length) % spokes;
+        const pos = arenaLatestPos(b, mode), st = arenaStyle(b.id);
+        const [x, y] = at(sp, pos ? 0.68 : 0.30);
+        const [lx, ly] = at(sp, 1.12);
+        // Marker on the bot's spoke: lit glow + ticker when it has a simulated position, quiet ring otherwise.
+        c.save();
+        if (pos) {
+          c.beginPath(); c.arc(x, y, 8 + pulse * 4, 0, Math.PI * 2);
+          c.strokeStyle = st.color; c.globalAlpha = 0.28 + pulse * 0.22; c.lineWidth = 1.2; c.stroke();
+          c.globalAlpha = 1; c.shadowColor = st.color; c.shadowBlur = 10;
+          c.fillStyle = st.color; c.beginPath(); c.arc(x, y, 5, 0, Math.PI * 2); c.fill();
+          c.shadowBlur = 0; c.strokeStyle = bg; c.lineWidth = 1.5; c.stroke();
+          // Ticker label beside the lit marker.
+          const side = x >= cx ? 1 : -1;
+          c.font = `600 11.5px ${mono}`; c.fillStyle = "#f1f5f9";
+          c.textAlign = side > 0 ? "left" : "right";
+          c.fillText(pos.ticker, x + side * 10, y + 4);
+        } else {
+          c.fillStyle = bg; c.strokeStyle = st.color; c.globalAlpha = 0.65; c.lineWidth = 1.5;
+          c.beginPath(); c.arc(x, y, 4.2, 0, Math.PI * 2); c.fill(); c.stroke();
+        }
+        // Bot name near the outer rim, measured and clamped so 390px screens never clip text.
+        const cs = lx - cx;
+        c.globalAlpha = pos ? 0.92 : 0.6;
+        c.font = `500 ${small ? 11 : 12}px ${font}`; c.fillStyle = "#cbd5e1";
+        const align = Math.abs(cs) < 18 ? "center" : cs > 0 ? "left" : "right";
+        const tw = c.measureText(b.name).width;
+        let clampedX = lx;
+        if (align === "left") clampedX = Math.min(lx, W - tw - 8);
+        else if (align === "right") clampedX = Math.max(lx, tw + 8);
+        else clampedX = Math.max(tw / 2 + 8, Math.min(W - tw / 2 - 8, lx));
+        c.textAlign = align;
+        const clampedY = Math.max(14, Math.min(H - 8, ly + 4));
+        c.fillText(b.name, clampedX, clampedY);
+        c.restore();
+        hits.push({ x, y, b, pos, st });
+      });
+    }
+    if (!still && alive && !document.hidden) raf = requestAnimationFrame(paint);
+  };
+  const near = ev => {
+    const r = cv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+    return hits.map(h => ({ h, d: Math.hypot(h.x - x, h.y - y) })).filter(o => o.d < 22).sort((a, b) => a.d - b.d)[0]?.h || null;
+  };
+  const onMove = ev => {
+    const h = near(ev); cv.style.cursor = h ? "pointer" : "";
+    if (!tip) return;
+    if (!h) { tip.hidden = true; return; }
+    tip.hidden = false;
+    const W = cv.clientWidth;
+    tip.style.left = Math.max(6, h.x + 240 > W ? h.x - 242 : h.x + 12) + "px";
+    tip.style.top = Math.max(6, h.y - 12) + "px";
+    tip.innerHTML = `<b>${esc(h.b.name)}</b><br>` + (h.pos
+      ? `Newest simulated position: <b>${esc(h.pos.ticker)}</b> (${esc(h.pos.day)})<br><span class="note">${esc(h.pos.why || h.b.blurb)}</span>`
+      : `<span class="note">No simulated positions yet.</span>`);
+  };
+  const onLeave = () => { if (tip) tip.hidden = true; };
+  const onClick = ev => { const h = near(ev); if (h) location.hash = "#research/live/arena/" + encodeURIComponent(h.b.id); };
+  const onVis = () => { if (!document.hidden && alive && !Web.reduce() && !raf) raf = requestAnimationFrame(paint); };
+  const ro = new ResizeObserver(() => { if (alive && cv.isConnected) paint(performance.now(), true); });
+  cv.addEventListener("mousemove", onMove);
+  cv.addEventListener("mouseleave", onLeave);
+  cv.addEventListener("click", onClick);
+  document.addEventListener("visibilitychange", onVis);
+  ro.observe(cv);
+  renderStrip();
+  raf = requestAnimationFrame(paint);
+  return {
+    setMode: m => { mode = m; renderStrip(); paint(performance.now(), true); },
+    stop: () => {
+      alive = false; cancelAnimationFrame(raf); ro.disconnect();
+      cv.removeEventListener("mousemove", onMove); cv.removeEventListener("mouseleave", onLeave);
+      cv.removeEventListener("click", onClick); document.removeEventListener("visibilitychange", onVis);
+    },
+  };
+}
+
+// Single-bot detail section for one mode ("live" or "backtest"), kept strictly separate.
+function arenaBotSection(arena, bot, mode) {
+  const sec = bot[mode], s = sec?.summary || {}, active = arenaHasPos(sec);
+  const isBt = mode === "backtest";
+  const randSec = (arena.bots || []).find(b => b.id === "random")?.[mode];
+  const randRet = arenaHasPos(randSec) && isFinite(randSec.summary.return) ? randSec.summary.return : null;
+  const ret = active && isFinite(s.return) ? s.return : null;
+  const vsSpy = ret != null && isFinite(s.spy_return) ? ret - s.spy_return : null;
+  const vsRand = ret != null && randRet != null ? ret - randRet : null;
+  const dd = active && isFinite(s.drawdown?.drawdown) ? s.drawdown.drawdown : null;
+  const chartId = "arenaBotChart_" + mode;
+  // Map trade id -> open row so closed rows can still link back to their source finding if present.
+  const trades = sec?.trades || [];
+  const openById = Object.fromEntries(trades.filter(t => t.kind === "open" && t.id).map(t => [t.id, t]));
+  const posRows = trades.map(t => {
+    const ref = t.kind === "close" ? openById[t.id] : null;
+    const findingText = t.text || "";
+    const reason = t.kind === "skipped" ? (t.skip || t.why || "") : (t.why || "");
+    const link = t.link || ref?.link || "";
+    const action = t.kind === "open" ? "simulated position opened" : t.kind === "close" ? "simulated position closed" : "skipped";
+    const tkHtml = coBy[t.ticker] ? `<a href="#company/${esc(t.ticker)}">${esc(t.ticker)}</a>` : esc(t.ticker || "–");
+    const pnlHtml = t.pnl != null && isFinite(t.pnl) ? (t.pnl >= 0 ? "+" : "−") + "$" + Math.abs(t.pnl).toFixed(0) : "–";
+    return `<tr>
+      <td>${esc(t.day || "–")}</td>
+      <td>${action}</td>
+      <td class="tk">${tkHtml}</td>
+      <td class="n">${t.shares != null && isFinite(t.shares) ? t.shares : "–"}</td>
+      <td class="n">${t.price != null && isFinite(t.price) ? "$" + t.price.toFixed(2) : "–"}</td>
+      <td class="n ${t.pnl != null && isFinite(t.pnl) ? dirc(t.pnl) : ""}">${pnlHtml}</td>
+      <td class="why-col">${findingText ? `<span class="find-txt">${esc(findingText)}</span>` : ""}${reason ? `<span class="find-why">${esc(reason)}</span>` : ""}${link ? ` <a href="${esc(link)}" target="_blank" rel="noopener">source ↗</a>` : ""}</td>
+    </tr>`;
+  }).join("");
+  const kfHtml = active
+    ? `<div class="kf">
+        <div><span>Simulated equity</span>${arenaNum(s.equity, v => "$" + Math.round(v).toLocaleString("en-US"))}</div>
+        <div><span>Simulated return</span><b class="${ret != null ? dirc(ret) : ""}">${ret != null ? pct(ret) : "–"}</b></div>
+        <div><span>Against SPY</span><strong class="${vsSpy != null ? dirc(vsSpy) : ""}">${vsSpy != null ? pct(vsSpy) : "–"}</strong></div>
+        <div><span>Against Random</span><strong class="${vsRand != null ? dirc(vsRand) : ""}">${vsRand != null ? pct(vsRand) : "–"}</strong></div>
+        <div><span>Sharpe (0% rate)</span>${arenaNum(s.sharpe, v => v.toFixed(2))}</div>
+        <div><span>Deepest fall</span>${dd != null ? pct(dd) + (s.drawdown?.peak && s.drawdown?.trough ? ` <em class="note">(${esc(s.drawdown.peak)} to ${esc(s.drawdown.trough)})</em>` : "") : "–"}</div>
+        <div><span>Positions opened / closed</span>${s.opened} / ${s.closed ?? 0}${s.closed ? ` (${s.won ?? 0} gained)` : ""}</div>
+        <div><span>Window</span>${s.first && s.last ? `${esc(s.first)} to ${esc(s.last)}` : "–"}</div>
+      </div>`
+    : `<div class="kf">
+        <div><span>Simulated equity</span>–</div><div><span>Simulated return</span>–</div>
+        <div><span>Against SPY</span>–</div><div><span>Against Random</span>–</div>
+        <div><span>Sharpe (0% rate)</span>–</div><div><span>Deepest fall</span>–</div>
+        <div><span>Positions opened</span>–</div><div><span>Status</span>no simulated positions yet</div>
+      </div>`;
+  const hasCurve = arenaSlice(arena, mode, [bot]).days.length >= 2;
+  const st = arenaStyle(bot.id);
+  const botLeg = `<div class="arena-legend"><span class="arena-leg-ref">${arenaSwatch(st.color, st.dash)}<span>${esc(bot.name)}</span></span><span class="arena-leg-ref">${arenaSwatch("var(--spy)", "5 4")}<span>SPY (index)</span></span></div>`;
+  return `<div class="block">
+    <div class="section-head"><h3 class="display d2">${isBt ? "Backtest (past data)" : "Live simulated"}</h3><span class="${isBt ? "sim bt" : "sim"}">${isBt ? "Backtest (simulated, past data)" : "Live (simulated)"}</span></div>
+    ${isBt ? ARENA_SURV : ""}
+    ${kfHtml}
+    ${hasCurve ? `<div class="block"><h3>The bot's simulated equity against SPY (from $100k)</h3>${botLeg}<div class="chart-host" id="${chartId}"></div></div>`
+      : missing(isBt ? "Not enough backtest days saved yet to draw the equity curve." : "Not enough live trading days yet to draw the equity curve.")}
+    <div class="block"><h3>The bot's simulated positions <span class="note">${trades.length ? `newest ${trades.length} logged events` : ""}</span></h3>
+      ${trades.length
+        ? `<div class="arena-table-wrap"><table class="arena-trades"><thead><tr><th>Day</th><th>What</th><th>Company</th><th class="n">Shares</th><th class="n">Price</th><th class="n">Result</th><th>Finding and reason</th></tr></thead><tbody>${posRows}</tbody></table></div>`
+        : missing("No simulated positions yet.")}
+    </div>
+  </div>`;
+}
+
+function arenaBotPage(arena, botId) {
+  const bot = (arena.bots || []).find(b => b.id === botId);
+  if (!bot) {
+    return { title: "Arena", html: arenaBanner() + `<a class="arena-back" href="#research/live/arena">← All bots in the Arena</a>` + missing("No simulated bot by that name.") };
+  }
+  const st = arenaStyle(bot.id);
+  const writtenLine = bot.written
+    ? (bot.results_seen ? `Written ${bot.written} (updated after earlier results were seen).` : `Written ${bot.written}, before any results were seen.`)
+    : (bot.results_seen ? "Updated after earlier results were seen." : "Written before any results were seen.");
+  const rulesHtml = (bot.rules || []).length
+    ? `<ul class="arena-rules">${bot.rules.map(r => `<li>${esc(r)}</li>`).join("")}</ul>`
+    : missing("No written rules saved.");
+  const html = arenaBanner()
+    + `<a class="arena-back" href="#research/live/arena">← All bots in the Arena</a>`
+    + `<div class="arena-bot-head"><h2><span class="arena-dot" style="background:${st.color};margin-right:10px;vertical-align:3px"></span>${esc(bot.name)}</h2><span class="arena-kind">${esc(bot.kind)}</span></div>`
+    + `<p class="lede" style="margin-top:0">${esc(bot.blurb)}</p>`
+    + `<div class="arena-rules-box"><h3>Written rules</h3>${rulesHtml}<p class="arena-written">${esc(writtenLine)}</p></div>`
+    + arenaBotSection(arena, bot, "live")
+    + arenaBotSection(arena, bot, "backtest")
+    + `<p class="legal">Simulated: fake money, no real orders, ever. Past results don't say what comes next. Says what happened. Not investment advice.</p>`;
+  return {
+    title: `Arena · ${bot.name}`,
+    html,
+    after: () => {
+      const spyColor = getComputedStyle(root).getPropertyValue("--spy").trim() || "#8d9396";
+      ["live", "backtest"].forEach(mode => {
+        const host = $("#arenaBotChart_" + mode);
+        if (!host) return;
+        const slice = arenaSlice(arena, mode, [bot]);
+        if (slice.days.length < 2) return;
+        const series = [...slice.botSeries];
+        if (slice.spyEq) series.push({ name: "SPY (index)", values: slice.spyEq, cls: "spy", color: spyColor, dash: "5 4", width: 1.6 });
+        lineChart(host, { dates: slice.days, series, money: true, yRight: false, height: 260,
+          label: `${bot.name} ${mode} simulated equity against SPY from $100k` });
+      });
+    },
+  };
+}
+
+page("sim/arena", "research", botId => {
+  if (!PRIVATE) {
+    return { title: "Arena", html: head(crumbOf("research", "Arena"), "Bot Arena", "") + privateOnly("The simulated Bot Arena uses licensed prices and stays on the private copy.") };
+  }
+  const A = D.arena;
+  if (!A || !(A.bots || []).length) {
+    return { title: "Arena", html: head(crumbOf("research", "Arena"), "Bot Arena", "") + arenaBanner() + missing("No Bot Arena results saved yet. Run <code>python3 -m paper --arena</code> to run the simulated backtests.") };
+  }
+  if (botId) return arenaBotPage(A, botId);
+
+  const anyLivePos = A.bots.some(b => arenaHasPos(b.live));
+  const initWebMode = anyLivePos ? "live" : "backtest";
+  const html = head(crumbOf("research", "Arena"), "Bot Arena", "Seven simulated bots on the same paper engine and fake $100,000, measured against SPY and a random bot. Click any bot to read its written rules and simulated positions.")
+    + arenaBanner()
+    + `<section class="arena-web-stage" aria-label="Bot Arena web">
+        <div class="arena-web-bar">
+          <div class="arena-web-bar-l"><strong>Bots on the web</strong><span id="arenaWebTag" class="${initWebMode === "live" ? "sim" : "sim bt"}">${initWebMode === "live" ? "Live (simulated)" : "Backtest (simulated, past data)"}</span><span>Each marker lights the ticker of that bot's newest simulated position</span></div>
+          <div class="seg" id="arenaWebMode" role="group" aria-label="Web scene mode">
+            <button type="button" data-m="backtest" aria-pressed="${initWebMode === "backtest"}">Backtest</button>
+            <button type="button" data-m="live" aria-pressed="${initWebMode === "live"}">Live</button>
+          </div>
+        </div>
+        <div class="arena-web-wrap"><canvas id="arenaWebCv" aria-label="Each simulated bot on its spoke, lighting its newest simulated position"></canvas><div class="tip web-tip" id="arenaWebTip" hidden></div></div>
+        <div class="arena-web-strip" id="arenaWebStrip"></div>
+      </section>`
+    + `<div class="section-head"><h2 class="display d2">Live simulated</h2><span class="sim">Live (simulated)</span></div>`
+    + `<p class="note">Each bot starts from its launch day and acts only on findings and closes public after that day. Kept apart from backtests.</p>`
+    + arenaLeaderboard(A, "live")
+    + `<div class="block"><h3>Live equity curves (from $100k, SPY dashed)</h3><div class="arena-legend" id="arenaLiveLeg"></div><div class="chart-host" id="arenaLiveChart"></div></div>`
+    + `<div class="section-head"><h2 class="display d2">Backtest (past data)</h2><span class="sim bt">Backtest (simulated, past data)</span></div>`
+    + ARENA_SURV
+    + arenaLeaderboard(A, "backtest")
+    + `<div class="block"><h3>Backtest equity curves (from $100k, SPY dashed)</h3><p class="note">Click any bot in the legend to highlight its curve against SPY; click again to show all.</p><div class="arena-legend" id="arenaBtLeg"></div><div class="chart-host" id="arenaBtChart"></div></div>`
+    + `<p class="src">All bots share one simulated engine (paper/engine.py), $100,000 fake starting cash, next-open fills after public_at, and 0.1% fill costs each way. SPY is total return (dividends included).${A.made ? ` Updated ${fmt.day(A.made.slice(0, 10))} ${A.made.slice(0, 4)}.` : ""}</p>`
+    + `<p class="legal">Simulated: fake money, no real orders, ever. Past results don't say what comes next. Says what happened. Not investment advice.</p>`;
+
+  let webCtrl = null;
+  return {
+    title: "Arena",
+    html,
+    stop: () => webCtrl?.stop(),
+    after: () => {
+      arenaMountRace("arenaLiveChart", "arenaLiveLeg", A, "live");
+      arenaMountRace("arenaBtChart", "arenaBtLeg", A, "backtest");
+      webCtrl = arenaMountWeb($("#arenaWebCv"), $("#arenaWebTip"), $("#arenaWebStrip"), A, initWebMode);
+      $("#arenaWebMode")?.addEventListener("click", e => {
+        const btn = e.target.closest("button[data-m]"); if (!btn) return;
+        const m = btn.dataset.m;
+        $$("#arenaWebMode button").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+        const tag = $("#arenaWebTag");
+        if (tag) {
+          tag.className = m === "live" ? "sim" : "sim bt";
+          tag.textContent = m === "live" ? "Live (simulated)" : "Backtest (simulated, past data)";
+        }
+        webCtrl?.setMode(m);
+      });
+    },
+  };
+});
+
 // ===================== Crawler =====================
 function mountCortex() {
   const cv = $("#cortexCv"), ro = $("#cortexReadout"), sel = $("#cortexTicker"), insp = $("#cortexInsp");
@@ -2486,7 +2916,7 @@ page("method", "about", () => ({ title: "Methodology", html: head("About / Metho
 // ===================== search palette and keys =====================
 function palette() {
   const PAGES_LIST = { Home: "#home", Workspace: "#ws", Cortex: "#crawler", "Argus Cortex": "#crawler", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask Argus": "#ask", Workflows: "#workflows", Power: "#data/power", "Bond price": "#lab/bond", Duration: "#lab/bond", "Yield to maturity": "#lab/ytm", "Options payoff": "#lab/payoff", "Efficient frontier": "#lab/frontier", FX: "#fx", "Exchange rates": "#fx", Currencies: "#fx", Positioning: "#data/positioning", "Commitments of Traders": "#data/positioning", "Futures positions": "#data/positioning", "Fed and rates": "#fed", "Yield curve": "#fed", "Treasury yields": "#fed", "Central banks": "#fed", "Electricity demand": "#data/power", Attention: "#data/attention", "Wikipedia views": "#data/attention", "Past-data research": "#research/past", Backtest: "#research/past/backtest", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#research/past/study", Replay: "#research/past/replay", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
-    Sources: "#sources", Coverage: "#coverage", Filings: "#filings", "Risk and correlation": "#lab/risk", "Drawdown and volatility": "#lab/drawdown", "Position size": "#lab/size", "Compare from 100": "#lab/compare", Crawler: "#crawler", Methodology: "#method", ...(PRIVATE ? { Prices: "#data/prices", "Live simulated": "#research/live", "Paper account": "#research/live/paper", Predictions: "#research/live/predictions" } : {}) };
+    Sources: "#sources", Coverage: "#coverage", Filings: "#filings", "Risk and correlation": "#lab/risk", "Drawdown and volatility": "#lab/drawdown", "Position size": "#lab/size", "Compare from 100": "#lab/compare", Crawler: "#crawler", Methodology: "#method", ...(PRIVATE ? { Prices: "#data/prices", "Live simulated": "#research/live", "Paper account": "#research/live/paper", Predictions: "#research/live/predictions", "Bot Arena": "#research/live/arena" } : {}) };
   const ITEMS = [...Object.entries(PAGES_LIST).map(([l, h]) => ({ g: "Pages", label: l, right: "", go: h })),
     ...D.cos.map(c => ({ g: "Companies", label: c.name, right: c.t, go: "#company/" + c.t })),
     ...D.findings.map(f => ({ g: "Findings", label: f.text.slice(0, 110), right: f.t, go: "#company/" + f.t + "/findings" }))];

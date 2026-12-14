@@ -71,6 +71,8 @@ class RoutesTest(unittest.TestCase):
         groups, inner = data["groups"], data["inner"]
         self.assertFalse(groups["past"]["private"])
         self.assertTrue(groups["live"]["private"])
+        self.assertIn(["arena", "Arena"], groups["live"]["subs"])
+        self.assertEqual(inner["arena"], "sim/arena")
         for g in groups.values():
             for key, _label in g["subs"]:
                 self.assertIn(key, inner)
