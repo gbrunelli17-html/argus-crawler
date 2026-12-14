@@ -1222,10 +1222,10 @@ def insider_events(filings, ticker, n=10):
     return sorted(rows, key=lambda r: r["date"], reverse=True)[:n]
 
 
-# which Workspace tab each deep-dive block belongs to, by the start of its heading (dashboard/workspace.py shows one
-# tab at a time; the pop-out deep dive ignores this and shows them all). A block not listed goes on Overview.
-WS_TABS = (("Signal timeline", "overview"), ("Free cash flow", "numbers"), ("Quarterly trends", "numbers"),
-           ("Among all large companies", "numbers"), ("5%+ owners", "owners"), ("Big funds", "owners"),
+# which outer company tab each deep-dive block belongs to, by the start of its heading (site.js folds these into
+# the matching outer tab; the pop-out deep dive ignores this and shows them all). A block not listed goes on Overview.
+WS_TABS = (("Signal timeline", "overview"), ("Free cash flow", "balance"), ("Quarterly trends", "income"),
+           ("Among all large companies", "peers"), ("5%+ owners", "owners"), ("Big funds", "owners"),
            ("Insider", "insiders"), ("News", "news"), ("Off-exchange", "shorts"), ("Short interest", "shorts"),
            ("Recent filings", "filings"), ("Its findings", "findings"))
 
@@ -1235,7 +1235,7 @@ def ws_tag(block):
     head = block.split("<h4>", 1)[1] if "<h4>" in block else ""
     tab = next((k for start, k in WS_TABS if head.startswith(start)), None)
     if tab is None:
-        tab = "numbers" if "by quarter" in head.split("</h4>")[0] else "overview"
+        tab = "income" if "by quarter" in head.split("</h4>")[0] else "overview"
     return block.replace("<div class=\"dd-b", f'<div data-ws="{tab}" class="dd-b', 1)
 
 

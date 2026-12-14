@@ -104,6 +104,7 @@ html[data-ws-full="1"] header.top .wrap { max-width: none; padding: 0 18px; }
 /* a company page */
 .tabs { margin: var(--s4) 0 var(--s5); }
 .tab-body { margin-bottom: var(--s6); }
+.tab-body > .dd-grid { margin-top: var(--s5); }
 .find-rows .t b { display: block; font-weight: 600; }
 .find-rows .why { display: block; margin-top: 2px; }
 .near a { color: var(--muted); }

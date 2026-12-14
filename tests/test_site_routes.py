@@ -33,6 +33,15 @@ class SiteRoutesTests(unittest.TestCase):
         for old in ("#backtest", "#sim/paper", "#sim/replay", "#league"):
             self.assertNotIn(old, hub)
 
+    def test_site_tabs_use_routes(self):
+        self.assertIn("Routes.companyTabs(PRIVATE)", self.js)
+        self.assertIn("function filingsTab", self.js)
+        self.assertIn("function paperTab", self.js)
+
+    def test_missing_block_says_so(self):
+        fn = _block(self.js, r"function filingsTab\(", r"\n\}")
+        self.assertIn("No filings saved", fn)
+
 
 if __name__ == "__main__":
     unittest.main()

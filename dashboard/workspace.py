@@ -254,8 +254,7 @@ def render(data):
         <div class="ws-rsi" id="wsRsi" hidden></div>
         <p class="ws-sr" id="wsSum" aria-live="polite"></p>
         <p class="ws-note" id="wsNote"></p>
-        <div class="ws-tabs" id="wsTabs" role="tablist" aria-label="About this company"></div>
-        <div class="ws-panels" id="wsPanels" role="tabpanel"></div>
+        <div class="ws-overview" id="wsOverview"></div>
       </section>
       <aside class="ws-rail" aria-label="Findings">
         <div class="ws-rail-top"><h3 class="ws-rail-h" id="wsRailH">Signals</h3><div class="ws-rail-filt" id="wsRailFilt" role="group" aria-label="Filter signals"><button type="button" data-s="all" aria-pressed="true">All</button><button type="button" data-s="high" aria-pressed="false">High</button></div></div>
@@ -346,16 +345,9 @@ CSS = r"""
   .ws-tip { position:absolute; z-index:6; max-width:290px; background:var(--surface); border:1px solid var(--rule2); border-radius:8px; padding:8px 10px;
             font-size:12.5px; color:var(--text); pointer-events:none; box-shadow:0 10px 28px rgb(0 0 0 / .6); }
   .ws-tip small { color:var(--faint); display:block; font-family:var(--mono); font-size:11px; }
-  .ws-tabs { display:flex; flex-wrap:wrap; gap:2px; margin-top:14px; border-bottom:1px solid var(--rule); }
-  .ws-tabs button { background:none; border:0; border-bottom:2px solid transparent; color:var(--muted); padding:7px 12px; font:600 12.5px var(--sans);
-                    cursor:pointer; white-space:nowrap; margin-bottom:-1px; transition:color .12s; }
-  .ws-tabs button:hover { color:var(--text); }
-  .ws-tabs button[aria-selected="true"] { color:var(--brand); border-bottom-color:var(--brand); }
-  .ws-tabs button small { color:var(--faint); font-weight:500; margin-left:4px; font-family:var(--mono); font-size:11px; }
-  .ws-panels { padding-top:12px; }
-  .ws-panels .dd-close, .ws-panels .dd-own, .ws-panels .dd-head { display:none; }
-  .ws-panels .dd-grid { grid-template-columns:1fr; }
-  .ws-panels [data-ws][hidden] { display:none; }
+  .ws-overview { padding-top:12px; }
+  .ws-overview .dd-close, .ws-overview .dd-own, .ws-overview .dd-head { display:none; }
+  .ws-overview .dd-grid { grid-template-columns:1fr; }
   .ws-hl { list-style:none; margin:0; padding:0; }
   .ws-hl li { display:grid; grid-template-columns:92px 1fr; gap:10px; padding:7px 2px; border-bottom:1px solid color-mix(in srgb, var(--rule) 65%, transparent); font-size:13px; }
   .ws-hl time, .ws-hl small { color:var(--faint); font:11.5px var(--mono); }
@@ -422,7 +414,7 @@ JS = r"""
 
     // what you chose last time (this browser only)
     const SAVE = "crawler.workspace";
-    const st = Object.assign({ t: null, range: "6M", mode: "candles", tab: "overview", ma20: true, ma50: true, ema9: false, bb: false, rsi: false, spy: false, log: false }, (() => { try { return JSON.parse(localStorage.getItem(SAVE) || "{}"); } catch (e) { return {}; } })());
+    const st = Object.assign({ t: null, range: "6M", mode: "candles", ma20: true, ma50: true, ema9: false, bb: false, rsi: false, spy: false, log: false }, (() => { try { return JSON.parse(localStorage.getItem(SAVE) || "{}"); } catch (e) { return {}; } })());
     const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(st)); } catch (e) {} };
     const byT = Object.fromEntries(D.cos.map(c => [c.t, c]));
     const fromHash = () => { const m = location.hash.match(/^#(?:ws|company)\/([^/]+)/); return m && byT[decodeURIComponent(m[1])] ? decodeURIComponent(m[1]) : null; };
@@ -511,7 +503,7 @@ JS = r"""
       $("wsPx").innerHTML = ch ? `<b>${money(ch.last)}</b>${ch.diff != null ? `<span class="${ch.diff >= 0 ? "ws-up" : "ws-down"}">${ch.diff >= 0 ? "▲ +" : "▼ −"}${money(Math.abs(ch.diff))} (${Math.abs(ch.pct).toFixed(1)}%)</span>` : ""}<small>close ${nice(ch.day)}</small>`
                                : `<small>${D.px ? "No prices saved yet" : ""}</small>`;
       renderKpi(t, c, ch);
-      rail(t); panels(t); chart(t);
+      rail(t); overviewBlocks(t); chart(t);
       dispatchEvent(new CustomEvent("ws:select", { detail: t }));   // the Pixel terminal's chart follows
       // keep the chosen row in view inside the watchlist (without scrolling the page itself)
       const r = list.querySelector(`.ws-row[data-t="${CSS.escape(t)}"]`);
@@ -583,39 +575,26 @@ JS = r"""
       }
     }
 
-    // ---- the tabs under the chart: the company's deep-dive blocks, one tab at a time, plus its headlines and, on
-    // the private page, one more tab (PAPER_JS). Its findings aren't repeated here: they're in the rail.
-    const TABS = [["overview", "Overview"], ["numbers", "Numbers"], ["insiders", "Insiders"], ["owners", "Owners"], ["news", "News"],
-                  ["headlines", "Headlines"], ["shorts", "Short data"], ["filings", "Filings"], ["paper", "Paper"]];
-    function panels(t) {
-      const html = window.deepDiveHtml ? window.deepDiveHtml(t) : "", box = $("wsPanels");
-      box.innerHTML = html;
-      box.querySelectorAll('[data-ws="findings"]').forEach(b => b.remove());
+    // ---- Overview blocks under the chart: only the deep-dive blocks tagged "overview" (e.g. Signal timeline).
+    // Every other block folds into the matching outer company tab in site.js; "Own window" still shows them all.
+    function overviewBlocks(t) {
+      const box = $("wsOverview"); if (!box) return;
+      const html = window.deepDiveHtml ? window.deepDiveHtml(t) : "";
+      if (!html) { box.innerHTML = ""; return; }
+      const tpl = document.createElement("template");
+      tpl.innerHTML = html;
+      const keep = [...tpl.content.querySelectorAll('[data-ws="overview"]')].map(b => b.outerHTML).join("");
+      box.innerHTML = keep ? `<div class="dd-grid">${keep}</div>` : "";
+    }
+    // Headlines box for a company, exposed for the News outer tab in site.js (titles and links only, never article text).
+    window.wsHeadlinesHtml = t => {
       const hl = (D.hl || {})[t] || [];
-      const hlBox = document.createElement("div"); hlBox.dataset.ws = "headlines"; hlBox.className = "dd-b";
-      hlBox.innerHTML = hl.length ? `<h4>Headlines <small>titles and links only, newest first</small></h4><ul class="ws-hl">${hl.map(h =>
-          `<li><time>${h.d ? nice(h.d) : ""}</time><span><a href="${esc(h.link)}" target="_blank" rel="noopener">${esc(h.title)}</a> <small>${esc(h.source)}</small></span></li>`).join("")}</ul>`
+      const body = hl.length
+        ? `<h4>Headlines <small>titles and links only, newest first</small></h4><ul class="ws-hl">${hl.map(h =>
+            `<li><time>${h.d ? nice(h.d) : ""}</time><span><a href="${esc(h.link)}" target="_blank" rel="noopener">${esc(h.title)}</a> <small>${esc(h.source)}</small></span></li>`).join("")}</ul>`
         : `<h4>Headlines</h4><p class="ws-muted">No headlines naming ${esc(t)} saved${D.px ? "" : " on this copy of the page"}.</p>`;
-      (box.querySelector(".dd-grid") || box).appendChild(hlBox);
-      if (D.pp && window.wsPaperBox) (box.querySelector(".dd-grid") || box).appendChild(wsPaperBox(t, D, { esc, nice, money }));   // private page only
-      const have = new Set([...box.querySelectorAll("[data-ws]")].map(b => b.dataset.ws));
-      const tabs = TABS.filter(([k]) => have.has(k));
-      if (!tabs.some(([k]) => k === st.tab)) st.tab = tabs.length ? tabs[0][0] : null;
-      const count = k => k === "headlines" ? hl.length : k === "paper" ? ((D.pp || {})[t] || []).length : 0;   // D.pp: private only
-      $("wsTabs").innerHTML = tabs.map(([k, name]) => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === st.tab}" tabindex="${k === st.tab ? 0 : -1}">${name}${count(k) ? `<small>${count(k)}</small>` : ""}</button>`).join("");
-      showPanel();
-    }
-    function showPanel() {
-      $("wsPanels").querySelectorAll("[data-ws]").forEach(b => b.hidden = b.dataset.ws !== st.tab);
-      $("wsTabs").querySelectorAll("button").forEach(b => { const on = b.dataset.k === st.tab; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
-    }
-    $("wsTabs").addEventListener("click", ev => { const b = ev.target.closest("button"); if (b) { st.tab = b.dataset.k; save(); showPanel(); } });
-    $("wsTabs").addEventListener("keydown", ev => {   // ← and → move between the tabs
-      if (ev.key !== "ArrowRight" && ev.key !== "ArrowLeft") return;
-      const bs = [...$("wsTabs").querySelectorAll("button")], i = bs.findIndex(b => b.dataset.k === st.tab);
-      const n = bs[(i + (ev.key === "ArrowRight" ? 1 : -1) + bs.length) % bs.length];
-      if (n) { ev.preventDefault(); st.tab = n.dataset.k; save(); showPanel(); n.focus(); }
-    });
+      return `<div class="dd-b">${body}</div>`;
+    };
 
     // ---- the price chart (TradingView Lightweight Charts, with uPlot fallback) ----
     let plot = null, tvChart = null, tvRsi = null, px = null, xs = [], flagEls = [], tip = null, sumTimer = null;

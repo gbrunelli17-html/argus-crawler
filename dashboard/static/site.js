@@ -656,9 +656,23 @@ page("companies", "markets", () => {
   } };
 }, ["companies"]);
 
-// ---- one company: header, then tabs. Overview holds the Workspace (chart, findings rail, panels) ----
-const TABS = [["overview", "Overview"], ["income", "Income"], ["balance", "Balance and cash"], ["peers", "Against its peers"], ["risk", "Price and risk"],
-  ["insiders", "Insiders"], ["owners", "Funds"], ...(PRIVATE ? [["shorts", "Short selling"]] : []), ["findings", "Findings"], ["news", "News"], ["ahead", "Ahead"], ["memo", "Memo"]];
+// ---- one company: header, then one row of tabs. Overview holds the Workspace (chart, findings rail, signal timeline) ----
+const TABS = Routes.companyTabs(PRIVATE);
+// Deep-dive blocks tagged with data-ws="<tab>" in view.py, parsed once per company into a <template> so switching
+// tabs never re-parses the whole company HTML.
+const _wsTpl = new Map();
+function wsBlocks(t, key) {
+  if (!window.deepDiveHtml) return "";
+  let tpl = _wsTpl.get(t);
+  if (!tpl) {
+    tpl = document.createElement("template");
+    tpl.innerHTML = window.deepDiveHtml(t) || "";
+    _wsTpl.set(t, tpl);
+  }
+  const nodes = tpl.content.querySelectorAll(`[data-ws="${CSS.escape(key)}"]`);
+  if (!nodes.length) return "";
+  return `<div class="dd-grid">${[...nodes].map(b => b.outerHTML).join("")}</div>`;
+}
 // money of any size: $1.2B, $34M, $560K, $900
 const usd = v => v == null ? "–" : Math.abs(v) >= 1e6 ? big(v) : (v < 0 ? "−" : "") + "$" + (Math.abs(v) >= 1e3 ? (Math.abs(v) / 1e3).toFixed(0) + "K" : Math.abs(v).toFixed(0));
 const shares = v => v == null ? "–" : v >= 1e9 ? (v / 1e9).toFixed(2) + "B" : v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e3 ? (v / 1e3).toFixed(1) + "K" : String(Math.round(v));
@@ -906,11 +920,39 @@ function attnBlock(t) {
 }
 function newsTab(t) {
   const ss = D.stories[t] || [];
-  return attnBlock(t) + (ss.length ? `<ul class="rows">${ss.map(s => `<li><span class="d">${fmt.day(s.first.slice(0, 10))}</span><span class="t"><a href="${esc(s.links[0])}" target="_blank" rel="noopener">${esc(s.title)}</a>
+  const stories = ss.length ? `<ul class="rows">${ss.map(s => `<li><span class="d">${fmt.day(s.first.slice(0, 10))}</span><span class="t"><a href="${esc(s.links[0])}" target="_blank" rel="noopener">${esc(s.title)}</a>
       <span class="note">${s.outlets.length ? esc(s.outlets.join(", ")) : ""}${s.links.length > 1 ? ` · ${s.links.length} copies` : ""}</span>
       ${s.near.length ? `<span class="note near">Near: ${s.near.map(n => `<a href="${esc(n.link)}" target="_blank" rel="noopener">${n.form} ${fmt.day(n.date)}</a>`).join(", ")}</span>` : ""}</span></li>`).join("")}</ul>
       <p class="src">Titles and links only, never article text. Copies of one story (same words, within 24 hours) count once. "Near" lists the company's filings and insider trades within 2 days.</p>`
-    : missing("No stories saved for this company. GDELT often refuses requests, so this can mean \"not fetched yet\" rather than \"no news\"."));
+    : missing("No stories saved for this company. GDELT often refuses requests, so this can mean \"not fetched yet\" rather than \"no news\".");
+  const headlines = window.wsHeadlinesHtml ? `<div class="dd-grid">${window.wsHeadlinesHtml(t)}</div>` : "";
+  return attnBlock(t) + stories + headlines;
+}
+function filingsTab(t) {
+  const blocks = wsBlocks(t, "filings");
+  return (blocks || missing("No filings saved for this company yet."))
+    + `<p class="note"><a href="#filings/${encodeURIComponent(t)}">All saved filings for ${esc(t)} →</a></p>`;
+}
+function paperTab(t) {
+  if (!PRIVATE) return privateOnly("Simulated paper trading stays on the private copy.");
+  const live = D.paper?.live, pos = live?.state?.positions?.[t];
+  const trades = (live?.trades || []).filter(x => x.ticker === t && x.kind !== "decided").slice().reverse();
+  const posHtml = pos
+    ? `<div class="block"><h3>The strategy's simulated position</h3><table><thead><tr><th>Opened</th><th class="n">Shares</th><th class="n">Entry</th></tr></thead><tbody><tr><td>${esc(pos.opened)}</td><td class="n">${pos.shares}</td><td class="n">$${pos.entry.toFixed(2)}</td></tr></tbody></table></div>`
+    : missing("The strategy has no simulated positions in this company.");
+  const trHtml = trades.length
+    ? `<div class="block"><h3>Simulated trade log</h3><table><thead><tr><th>Day</th><th>What</th><th class="n">Shares</th><th class="n">Price</th><th class="n">Result</th></tr></thead><tbody>${trades.slice(0, 40).map(x =>
+        `<tr><td>${esc(x.day)}</td><td>${x.kind === "open" ? "simulated position opened" : x.kind === "close" ? "simulated position closed" : "skipped"}</td><td class="n">${x.shares ?? ""}</td><td class="n">${x.price != null ? "$" + x.price.toFixed(2) : "–"}</td><td class="n ${dirc(x.pnl)}">${x.pnl != null ? (x.pnl >= 0 ? "+" : "−") + "$" + Math.abs(x.pnl).toFixed(0) : "–"}</td></tr>`).join("")}</tbody></table></div>`
+    : "";
+  const wsd = window.wsD;
+  const nice = d => d ? fmt.day(d) : "–";
+  const money = v => v == null ? "–" : v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const callsBox = wsd?.pp && window.wsPaperBox
+    ? `<div class="dd-grid">${window.wsPaperBox(t, wsd, { esc, nice, money }).outerHTML}</div>`
+    : "";
+  return `<div class="section-head"><h2 class="display d2">Paper (simulated)</h2><span class="sim">Simulated</span></div>`
+    + posHtml + trHtml + callsBox
+    + `<p class="legal">Simulated research with fake money. No brokerage, no real orders, ever. Not investment advice.</p>`;
 }
 function aheadTab(t) {
   const c = coBy[t];
@@ -921,8 +963,10 @@ page("company", "workspace", (t, tab = "overview") => {
   t = (t || "").toUpperCase(); if (!coBy[t]) t = topCos[0]?.t || D.cos[0].t;
   const c = coBy[t], fs = fdOf(t), s = ST?.co[t];
   const fsAll = fdOf(t), tabFn = { risk: riskTab, income: incomeTab, balance: balanceTab, peers: peersTab, memo: memoTab, news: newsTab, ahead: aheadTab,
-    insiders: insidersTab, owners: ownersTab, shorts: shortsTab }[tab] || (() => findList(fsAll) + `<p class="legal">Says what happened. Not investment advice.</p>`);
-  const tabOut = tab === "overview" ? "" : tabFn(t), tabBody = typeof tabOut === "string" ? tabOut : tabOut.html, tabAfter = typeof tabOut === "string" ? null : tabOut.after;
+    insiders: insidersTab, owners: ownersTab, shorts: shortsTab, filings: filingsTab, paper: paperTab }[tab] || (() => findList(fsAll) + `<p class="legal">Says what happened. Not investment advice.</p>`);
+  const tabOut = tab === "overview" ? "" : tabFn(t);
+  const fold = tab === "overview" || tab === "filings" || (!PRIVATE && (tab === "shorts" || tab === "paper")) ? "" : wsBlocks(t, tab);
+  const tabBody = (typeof tabOut === "string" ? tabOut : tabOut.html) + fold, tabAfter = typeof tabOut === "string" ? null : tabOut.after;
   const hi = fs.filter(f => f.s === "high").length;
   const navTabs = `<nav class="tabs qp-tabs" role="tablist">${TABS.map(([k, n]) => `<a href="#company/${t}/${k}" role="tab" aria-selected="${k === tab}">${n}</a>`).join("")}</nav>`;
   const html = tab === "overview"
@@ -1408,7 +1452,8 @@ page("coverage", "data", () => ({ title: "Coverage", html: head(crumbOf("data", 
   ((D.coverage || []).length ? `<div class="grid3 covg">${D.coverage.map(coverageCard).join("")}</div>` : missing("No datasets saved yet: run a check first.")) +
   `<p class="src">${PRIVATE ? "FRED isn't here: its numbers are never saved, only asked live." : "FINRA data and prices are left out of the public copy; FRED numbers are never saved."}</p>
   <div class="section-head"><h2 class="display d2">On one time axis</h2></div>` }), ["coverage"]);
-page("filings", "data", () => ({ title: "Filings", html: head(crumbOf("data", "Filings"), "Filings", "Everything the crawler saved, newest first. Open one to see what it said. Press / to search.") }), ["filings"]);
+page("filings", "data", t => ({ title: "Filings", html: head(crumbOf("data", "Filings"), "Filings", "Everything the crawler saved, newest first. Open one to see what it said. Press / to search."),
+  after: () => { const fq = $("#fq"); if (t && fq) { fq.value = t.toUpperCase(); fq.dispatchEvent(new Event("input")); } } }), ["filings"]);
 page("data/prices", "data", () => {
   const rows = D.priceCoverage || [];
   const body = !PRIVATE ? privateOnly("Prices are licensed for personal use, so their coverage shows on the private copy only.")

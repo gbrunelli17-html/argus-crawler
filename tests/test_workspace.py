@@ -57,10 +57,17 @@ class RenderTest(unittest.TestCase):
     def test_render_has_data_and_columns(self):
         out = ws.render(ws.payload(FOUND, {}, COMPANIES, SECTOR_OF, PRICES, public=False))
         self.assertIn('id="workspace"', out)
-        for part in ('class="ws-list"', 'id="wsChart"', 'class="ws-rail"', 'id="wsPanels"'):
+        for part in ('class="ws-list"', 'id="wsChart"', 'class="ws-rail"', 'id="wsOverview"'):
             self.assertIn(part, out)
         data = out.split('id="wsData">')[1].split("</script>")[0]
         self.assertEqual(json.loads(data)["cos"][0]["t"], "CCC")
+
+    def test_workspace_has_no_inner_tabs(self):
+        out = ws.render(ws.payload(FOUND, {}, COMPANIES, SECTOR_OF, PRICES, public=False))
+        self.assertNotIn('id="wsTabs"', out)
+        self.assertNotIn('id="wsPanels"', out)
+        self.assertNotIn("wsTabs", ws.JS)
+        self.assertNotIn("wsPanels", ws.JS)
 
     def test_data_cannot_close_the_script_tag(self):
         found = [finding("CCC", "margins", "2026-11-20", "low", text="a </script><b>x")]
@@ -107,15 +114,30 @@ class TabsDataTest(unittest.TestCase):
 
 
 class DeepDiveTabsTest(unittest.TestCase):
-    def test_every_block_names_its_tab(self):
+    def test_ws_tag_outer_keys(self):
         from dashboard import view
-        for h4, tab in [("Signal timeline", "overview"), ("Revenue <small>by quarter</small>", "numbers"),
-                        ("Free cash flow", "numbers"), ("Among all large companies", "numbers"), ("5%+ owners", "owners"),
-                        ("Big funds (13F)", "owners"), ("Insider buys and sales", "insiders"), ("News", "news"),
-                        ("Off-exchange short volume", "shorts"), ("Short interest", "shorts"), ("Recent filings", "filings"),
-                        ("Its findings", "findings"), ("Something new", "overview")]:
-            out = view.ws_tag(f'<div class="dd-b"><h4>{h4}</h4><p>x</p></div>')
-            self.assertIn(f'data-ws="{tab}"', out, h4)
+        cases = [
+            ("Signal timeline", "overview"),
+            ("Quarterly trends", "income"),
+            ("Revenue <small>by quarter</small>", "income"),
+            ("Operating margin <small>by quarter</small>", "income"),
+            ("Free cash flow", "balance"),
+            ("Free cash flow <small>by quarter: operating cash flow minus capital spending</small>", "balance"),
+            ("Among all large companies", "peers"),
+            ("5%+ owners", "owners"),
+            ("Big funds (13F)", "owners"),
+            ("Insider buys and sales", "insiders"),
+            ("News", "news"),
+            ("Off-exchange short volume", "shorts"),
+            ("Short interest", "shorts"),
+            ("Recent filings", "filings"),
+            ("Its findings", "findings"),
+            ("Something new", "overview"),
+        ]
+        for h4, tab in cases:
+            with self.subTest(h4=h4):
+                out = view.ws_tag(f'<div class="dd-b"><h4>{h4}</h4><p>x</p></div>')
+                self.assertIn(f'data-ws="{tab}"', out, h4)
 
 
 class VendorTest(unittest.TestCase):
