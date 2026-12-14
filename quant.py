@@ -259,6 +259,8 @@ def bond(face, coupon_rate, yield_rate, years, freq=2):
     Modified duration = Macaulay ÷ (1 + yield ÷ freq): about how much the price falls, in %, for 1 point more yield.
     Convexity: the bend in that line, so the guess for a bigger move is −modified × Δy + ½ × convexity × Δy²."""
     n = int(round(years * freq))
+    if years <= 0 or freq < 1 or abs(years * freq - n) > 1e-9:
+        return None  # coupon bonds mature on a payment date in this model
     y = yield_rate / freq
     if n < 1 or freq < 1 or face <= 0 or 1 + y <= 0:
         return None
@@ -317,16 +319,23 @@ def payoff(legs, top=None, steps=400):
     top = top or 2 * max(l["strike"] for l in legs)
     grid = [top * i / steps for i in range(steps + 1)]
     vals = [sum(leg_value(l, s) for l in legs) for s in grid]
+    # Piecewise-linear payoffs can change slope only at zero or a leg's strike.
+    # Solve each segment directly so narrow spreads don't disappear between grid points.
+    knots = sorted({0.0, top, *(l["strike"] for l in legs if 0 < l["strike"] < top)})
+    knot_values = [sum(leg_value(l, s) for l in legs) for s in knots]
     evens = []
-    for i in range(1, len(grid)):
-        a, b = vals[i - 1], vals[i]
-        if a == 0 and (i == 1 or vals[i - 2] != 0):
-            evens.append(grid[i - 1])
-        elif a * b < 0:
-            evens.append(grid[i - 1] + (grid[i] - grid[i - 1]) * a / (a - b))
+    for i, (a, b) in enumerate(zip(knot_values, knot_values[1:])):
+        if a == 0:
+            evens.append(knots[i])
+        if a * b < 0:
+            evens.append(knots[i] + (knots[i + 1] - knots[i]) * a / (a - b))
+    if knot_values[-1] == 0:
+        evens.append(knots[-1])
+    evens = sorted(set(round(v, 12) for v in evens))
+    extrema = [*knot_values, *vals]
     slope = sum(l["side"] * l["qty"] for l in legs if l["kind"] in ("call", "stock"))   # each $1 past every strike
     return {"grid": grid, "vals": vals, "breakevens": evens,
-            "max_gain": "unlimited" if slope > 0 else max(vals), "max_loss": "unlimited" if slope < 0 else min(vals)}
+            "max_gain": "unlimited" if slope > 0 else max(extrema), "max_loss": "unlimited" if slope < 0 else min(extrema)}
 
 
 def frontier(vol_a, vol_b, rho, ret_a, ret_b, steps=20):

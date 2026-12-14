@@ -61,6 +61,13 @@ def simulate(orders, store, trading_days, start=None, cash=S.START_CASH):
         return cash + sum(p["shares"] * last_close.get(t, p["entry"]) for t, p in positions.items())
 
     for i, d in enumerate(days):
+        # Prices and opens are reported on the post-split share basis. Adjust holdings
+        # before any stop or scheduled exit uses today's open.
+        for t, p in positions.items():
+            split = (closes.get(t) or {}).get(d, {}).get("split") or 1.0
+            if split != 1:
+                p["shares"] *= split
+                p["entry"] /= split
         # 1. closes at the open
         for t in list(positions):
             p = positions[t]
@@ -100,9 +107,6 @@ def simulate(orders, store, trading_days, start=None, cash=S.START_CASH):
         # 3. at the close: dividends, splits, marks
         for t, p in positions.items():
             day = (closes.get(t) or {}).get(d) or {}
-            if day.get("split") and day["split"] != 1:
-                p["shares"] *= day["split"]
-                p["entry"] /= day["split"]
             if day.get("div"):
                 cash += p["shares"] * day["div"]
             if day.get("c"):

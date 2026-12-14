@@ -73,7 +73,7 @@ const Calc = (() => {
   // a plain bond: price at a yield, Macaulay and modified duration, convexity (quant.bond)
   function bond(face, couponRate, yieldRate, years, freq = 2) {
     const n = Math.round(years * freq), y = yieldRate / freq;
-    if (n < 1 || freq < 1 || face <= 0 || 1 + y <= 0) return null;
+    if (n < 1 || freq < 1 || years <= 0 || Math.abs(years * freq - n) > 1e-9 || face <= 0 || 1 + y <= 0) return null;
     const pay = face * couponRate / freq, rows = []; let price = 0, weighted = 0, bend = 0;
     for (let t = 1; t <= n; t++) {
       const cash = pay + (t === n ? face : 0), pv = cash / (1 + y) ** t;
@@ -101,14 +101,16 @@ const Calc = (() => {
     top = top || 2 * Math.max(...legs.map(l => l.strike));
     const grid = [], vals = [];
     for (let i = 0; i <= steps; i++) { const s = top * i / steps; grid.push(s); vals.push(legs.reduce((a, l) => a + legValue(l, s), 0)); }
-    const breakevens = [];
-    for (let i = 1; i < grid.length; i++) {
-      const a = vals[i - 1], b = vals[i];
-      if (a === 0 && (i === 1 || vals[i - 2] !== 0)) breakevens.push(grid[i - 1]);
-      else if (a * b < 0) breakevens.push(grid[i - 1] + (grid[i] - grid[i - 1]) * a / (a - b));
+    const knots = [...new Set([0, top, ...legs.map(l => l.strike).filter(k => k > 0 && k < top)])].sort((a, b) => a - b);
+    const kv = knots.map(s => legs.reduce((a, l) => a + legValue(l, s), 0)), breakevens = [];
+    for (let i = 0; i < kv.length - 1; i++) {
+      if (kv[i] === 0) breakevens.push(knots[i]);
+      if (kv[i] * kv[i + 1] < 0) breakevens.push(knots[i] + (knots[i + 1] - knots[i]) * kv[i] / (kv[i] - kv[i + 1]));
     }
+    if (kv.at(-1) === 0) breakevens.push(knots.at(-1));
+    const uniqueBreaks = [...new Set(breakevens.map(x => +x.toFixed(12)))], extrema = [...kv, ...vals];
     const slope = legs.filter(l => l.kind !== "put").reduce((a, l) => a + l.side * l.qty, 0);
-    return { grid, vals, breakevens, max_gain: slope > 0 ? "unlimited" : Math.max(...vals), max_loss: slope < 0 ? "unlimited" : Math.min(...vals) };
+    return { grid, vals, breakevens: uniqueBreaks, max_gain: slope > 0 ? "unlimited" : Math.max(...extrema), max_loss: slope < 0 ? "unlimited" : Math.min(...extrema) };
   }
 
   // every mix of two holdings, and the one with the lowest volatility (quant.frontier)

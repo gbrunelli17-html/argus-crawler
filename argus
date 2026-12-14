@@ -1,0 +1,6 @@
+#!/usr/bin/env python3
+"""CLI wrapper for Argus (`./argus` or installed `argus` command)."""
+import argus_crawler
+
+if __name__ == "__main__":
+    argus_crawler.main()

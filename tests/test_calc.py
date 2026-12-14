@@ -65,6 +65,9 @@ class MathTest(unittest.TestCase):
         self.assertIsNone(quant.bond(100, .05, .05, 0))
         self.assertIsNone(quant.yield_to_maturity(1e9, 100, .05, 10))
 
+    def test_fractional_coupon_period_maturity_is_rejected(self):
+        self.assertIsNone(quant.bond(100, .05, .04, 1.25, 2))
+
     def test_payoff(self):
         call = {"kind": "call", "side": 1, "strike": 100, "premium": 5, "qty": 1}
         p = quant.payoff([call])
@@ -77,6 +80,16 @@ class MathTest(unittest.TestCase):
         covered = quant.payoff([{"kind": "stock", "side": 1, "strike": 100, "premium": 0, "qty": 1}, {**call, "side": -1}])
         self.assertEqual(covered["max_gain"], 5.0)                     # the sold call caps the stock's gain
         self.assertIsNone(quant.payoff([]))
+
+    def test_narrow_spread_extrema_and_break_even(self):
+        legs = [{"kind":"call", "side":1, "strike":100.1, "premium":.1, "qty":1},
+                {"kind":"call", "side":-1, "strike":100.2, "premium":.04, "qty":2},
+                {"kind":"call", "side":1, "strike":100.3, "premium":0, "qty":1}]
+        p = quant.payoff(legs)
+        self.assertAlmostEqual(p["max_gain"], .08)
+        self.assertAlmostEqual(p["max_loss"], -.02)
+        self.assertAlmostEqual(p["breakevens"][0], 100.12)
+        self.assertAlmostEqual(p["breakevens"][1], 100.28)
 
     def test_frontier(self):
         f = quant.frontier(.2, .3, .3, .08, .1)
