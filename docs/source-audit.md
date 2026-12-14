@@ -1,0 +1,71 @@
+# Argus source audit, 2026-12-14
+
+## Problems
+
+1. **Tracked FINRA example.** `docs/plan-next-stages.md:110–112` gives a decimal volume example in notes on a real CNMS download. Treat it as source data unless independently shown to be synthetic. Lines 110 and 190–194 also give file row counts and coverage. The example is absent from this report. Review before making the repository public.
+2. **Standalone distribution lacks licence texts.** Only `index.html` is in `public/`. Both builds include library headers, but neither contains the MIT permission grant or Apache 2.0 text. Inter points to a repo file outside the distribution. I could not establish whether the font binary itself provides an easily viewable OFL copy. See vendor rows below.
+3. **GDELT credit is incomplete.** Both pages name GDELT but neither contains `gdeltproject.org`. The footer link claimed in `docs/public-site.md:47` is missing.
+
+## Evidence
+
+Offline rebuild from a separate cache copy, 2,762 filings. `python3 check_public.py` printed `[ARGUS] Checked: nothing private in it (8.3 MB). It stays at public/index.html, on this Mac only.` This tests privacy, not distribution terms.
+
+Private means `dashboard.html`, public means `public/index.html`. Keys below refer to parsed `script#siteData` unless another block is named. Both means the string or key was in each file. I checked page templates and embedded data, without running a browser or live APIs. Credit means what the templates provide when that view is used. OK covers the observed separation and recorded requirements only. Module names default to `sources/*.py`, with quotes from their headers unless otherwise cited. P means `docs/public-site.md:41–49`. A means `AGENTS.md`. No separate credit condition was found where only the displayed source is listed.
+
+| Source and module / use | Repo terms | Private evidence | Public evidence | Credit in the two builds | Verdict |
+|---|---|---|---|---|---|
+| SEC EDGAR, argus_crawler.py via sec_crawler.py shim, tickers, submissions, addresses, company facts and Form 4 | P “US government data, public” | cos 61, filingsData.rows, trades 54 ticker groups | Same | Both “SEC EDGAR filings” and SEC links | OK |
+| SEC sec_documents, filing and exhibit reads | P “quoted lines from filings” under EDGAR | ddData, sec.gov/Archives | Same | Both filing links | OK |
+| SEC sec_text, release and risk changes | P “US government data, public” | ddData.AAPL “risk factors” | Same | Both SEC filing links | OK |
+| SEC xbrl_series, quarterly facts | P “numbers” under EDGAR | q 61 | q 61 | Both SEC EDGAR | OK |
+| SEC frames, company comparisons | P SEC frames “same” | place.co, place.pools | Same | Both “SEC XBRL frames” | OK |
+| SEC insider_history, historical insider rules | siteData.sources “Public data” | insiderMonths, first_buy | Same | Both “SEC insider data sets” | OK |
+| SEC holdings_13f, fund ownership and issuer CUSIPs | siteData.sources “Public data” | owners 61, fund_count | Same | Both “SEC Form 13F data sets” | OK |
+| GDELT news, company coverage | P “with a citation and a link to gdeltproject.org” | stories, “GDELT company news” | Same | Both name it, neither links | PROBLEM |
+| GDELT gdelt_topics, topic headlines | “free to use with credit to the GDELT Project”, P link | “GDELT topics”, headline store | Same | Both lack link | PROBLEM |
+| Federal Reserve fed_rss, releases and speeches | “public domain” “unless otherwise indicated”, “credited to the Board” | fed.news, federalreserve.gov | Same | Both “Federal Reserve Board: FOMC calendar” and RSS credit | OK |
+| Finnhub finnhub_news, company headlines | “strictly for personal use” | finnhub.io links | Zero links or provider names | Private Finnhub, public absent | OK |
+| headlines, merged titles and links | A “titles and links only”, upstream conditions | wsData.hl, Finnhub links | wsData.hl, no Finnhub links | Both outlet links, GDELT link missing | PROBLEM |
+| findings/news_flags.py, stories near filings | “Finnhub company news on the private page only”, upstream conditions | stories 61 ticker groups, 8k_no_coverage | stories 40, 8k_no_coverage | Both outlet links, same GDELT gap | PROBLEM |
+| FINRA shorts, daily off-exchange volume | README “personal, non-commercial use”, P “nothing” | shorts 61, short_volume | Neither key nor “short volume” | Private FINRA, public exclusion text only outside SEC quotes and code | PROBLEM in tracked doc above, pages OK |
+| FINRA short_interest, settlement positions | “forbid redistributing the data” | “FINRA short interest”, short_interest | Neither string | Private FINRA only for data | OK |
+| Tiingo tiingo_prices, historical bars | A “Internal Use Only” | “Tiingo prices”, wsData.px, priceCoverage 62 | None | Private Tiingo only | OK |
+| Finnhub prices, closes | “personal use only” | “Finnhub quotes”, shared wsData.px | Neither | Private Finnhub only | OK |
+| FRED macro and server.py, economy, rates, recession, releases | docs/plan-next-stages.md:169–176 “kept in memory only”, notice and terms for others | Live templates only, no saved series | No payload, live calls gated | Private FRED_NOTICE and “FRED API terms of use” link in live views, public unused code | OK |
+| EIA eia, oil and gas prices and stocks | “public domain”, credit agency | “Spot prices are daily, stocks weekly” | Same | Both “Source: U.S. Energy Information Administration (EIA)” | OK |
+| EIA grid, electricity demand | “public domain”, credit agency | grid.days, grid.hours | Same | Both “U.S. Energy Information Administration” and “EIA grid monitor” | OK |
+| Treasury treasury, daily yield curves | “the site names no licence”, module cites 17 U.S.C. 105 | rates.curves | Same | Both “U.S. Department of the Treasury, Daily Par Yield Curve Rates” | OK |
+| Treasury fiscal_data, debt and cash | P “US public domain” | fiscal.debt, fiscal.tga | Same | Both “Treasury Fiscal Data” | OK |
+| BLS bls, inflation and employment | P “US public domain” | bls.meta.CUSR0000SA0 | Same | Both “BLS Public Data” | OK |
+| FDA openfda, drug recalls | P “US public domain” | fda.recalls | Same | Both “OpenFDA Enforcement” | OK |
+| USAspending usaspending, federal obligations | P “US public domain” | contracts.by_ticker.LMT | Same | Both “USAspending Contracts” | OK |
+| CFTC cot, futures positions | “public domain”, requests “appropriate acknowledgement” | pos.markets, pos.weeks | Same | Both “Source: U.S. Commodity Futures Trading Commission” | OK |
+| ECB fx, exchange rates | “must be cited as the source”, changes “must be stated explicitly” | fx.rows, fx.eurusd | Same | Both “Source: European Central Bank” and “Calculated” for USD | OK |
+| ECB ecb_rates, policy rates | “free reuse, the ECB cited” | cb.ecb | Same | Both “European Central Bank: key interest rates” | OK |
+| Wikimedia pageviews, article views | “CC0 1.0 license” | attn.cos.AAPL.v | Same | Both “Wikimedia pageviews”, no mandatory credit recorded | OK |
+| Wikidata pageviews, P5531 article matching | Separate licence not recorded in repo | attn.cos.AAPL.article | Same | Both “Wikidata” | OK |
+| schedules, Fed meeting dates | Calendar-specific terms not recorded in repo | sched fed 1, fed.fomc | Same | Both “Federal Reserve Board: FOMC calendar” | OK |
+| schedules, ECB decisions | Calendar-specific terms not recorded in repo | sched ecb 2, cb.ecbNext | Same | Both “Governing Council's calendar” with ECB | OK |
+| schedules, EIA petroleum and gas releases | A and grid “public domain” for EIA data, calendar-specific terms not recorded in repo | sched eia 16 | Same | Both EIA labels | OK |
+| schedules, Bank of England MPC and BOE_RATE | “personal, non-commercial use” | sched boe 2, cb.boe, cb.boeNext | All absent | Private Bank Rate credit, public explanatory text only | OK |
+| schedules, FINRA release dates | “private copy only” | sched finra 3 | Zero | Private FINRA label only for events | OK |
+| predictions.py, logged directions and scoring | A “paper research only” | pred, wsData.pp | Both absent | Private predictions labels, no external credit specified | OK |
+| paper/ engine, strategies and summaries | A “simulated research only” | paper, “simulated” | No paper payload | Private simulated labels, public shared templates | OK |
+| paper/arena.py and bots, simulated comparisons | A “backtest and live paper kept apart” | arena, “Bot Arena” | No arena payload | Private simulated labels, public shared templates | OK |
+| research replay and event study, price-derived results | A “private-only parts” | study, stats, ev, daily | All absent | Private price sources only | OK |
+| Inter via dashboard/design.py | vendor/Inter-OFL.txt §2 “copyright notice and this license” | “Inter 4.1”, inline WOFF2 | Same | Both CSS comments point to Inter-OFL.txt, no separate public file | PROBLEM, binary metadata unverified |
+| TradingView Lightweight Charts, bundled JS | dashboard/vendor/lightweight-charts-LICENSE §4 “give any other recipients ... a copy of this License” | “TradingView Lightweight Charts™ v4.2.3” | Same | Both copyright headers and default chart logo link (attributionLogo:!0, www.tradingview.com/?utm_medium=lwc-link), no full Apache text | PROBLEM |
+| uPlot, bundled JS and CSS | dashboard/vendor/uPlot-LICENSE “this permission notice shall be included” | uPlot, Leon Sorokin | Same | Both copyright headers, neither “Permission is hereby granted” | PROBLEM |
+| Natural Earth via tools/us_dots.py and dashboard/static/us-dots.json | A “public-domain state outlines” | map.source | Same | Both “Map: Natural Earth (public domain)”, no mandatory credit recorded | OK |
+
+## Cross-checks
+
+- Parsed wsData, bp-data, findingsData, ddData, cmp-data, filingsData and siteData. The public page has 18 source cards versus 24 private. Its 14 case-insensitive FINRA mentions are filing text, comments, labels or exclusion messages. No FINRA URLs, short metrics or schedule rows surfaced. Public “Bank of England”, “Bot Arena”, “simulated” and “predictions” strings include shared UI code. They do not establish that the underlying records shipped.
+- Checked 7,858 Finnhub entries including merged copies identified by headlines.is_finnhub. No saved Finnhub link matched public HTML. Three matching titles (Ford and two Broadcom stories) also occur in GDELT's data/news.json. No Finnhub-only title match. The combined price cache has both providers. The chart arrays do not establish provenance for each point.
+- Neither saved page had a FRED observations payload or DGS10 or FEDFUNDS series identifiers. The shared rates.curves is Treasury, bls is BLS and fed.news is RSS. The private notice starts “This product uses the FRED® API”. No live response or visual prominence was tested.
+- No public email-shaped address, /Users/ or /home/ path, NOTES_FOLDER, bearer credential or exposed API key found. Three API_KEY occurrences were a FRED placeholder and two EIA setting names. No private settings file was inspected or compared. Pattern checks cannot exclude every possible unlabelled secret.
+- README and docs Markdown review found no published account performance or bot results and no ticker-specific FINRA positions. README:273 and docs/plan-next-stages.md:200–202 give a threshold and approximate percentile derived from real observations. Those are aggregate calibration details. The starting balances and sample move in docs/bot-arena-plan.md:5–51 are examples. This check excludes image pixels, historical commits and ignored local reports.
+
+## Gaps in the record
+
+Treasury yield curves have no named site licence in treasury.py. Separate terms for Wikidata matching and the Fed, ECB and EIA calendar pages are **not recorded in repo**. No separate licence is recorded for local transformations or simulations. SEC coverage relies on the broad EDGAR description, without a separate grant for issuer-authored excerpts. P explicitly says GDELT's terms do not name the news API and publishers own headlines and links. A separate TradingView attribution-link requirement is **not recorded in repo**. The bundled default link is implementation evidence only. No external terms were consulted.
