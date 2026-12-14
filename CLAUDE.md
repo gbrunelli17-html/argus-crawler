@@ -33,7 +33,9 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   they agree via node); pages `#lab`, `#lab/options|dcf|growth|real|var|pair`; `#recession` (private, FRED live),
   `#fed` (Central banks: Fed only); `#workflows` (Research: findings around each 10-Q/10-K, sector outliers,
   insider sales by the fed funds rate's direction: private, FRED live at /api/rates); Coverage cards (`site_data.coverage_cards`);
-  the Income tab's split view (revenue alone | with inventory)
+  the Income tab's split view (revenue alone | with inventory); `#backtest` (private: every kind from the event study at 5/20/60 days beside its
+  paper-prediction rule, `predictions.by_rule`); `#games` (Higher or lower from `D.q`, Name the filing from
+  `site_data.filing_snippets`; scores in localStorage)
 - `tools/us_dots.py`: run by hand; turns Natural Earth's public-domain state outlines into `dashboard/static/us-dots.json`
   (the Data page's agents map; the one committed JSON). Companies' states: `state`/`city` from the SEC submissions
   business address (`company_info`). One spider moves at a time: `Web.spider` token in `web.js` (Live crawl wins)

@@ -198,7 +198,7 @@ const HUBS = {
     vals: () => spyLine ? spyLine.slice(-200) : bigRevenue()?.vals || weekly,
     note: () => spyLine ? `The line: SPY's last ${Math.min(200, spyLine.length)} closes` : bigRevenue() ? `The line: ${bigRevenue().t}'s quarterly revenue (SEC XBRL)` : "The line: findings per week",
     subs: [["Risk and correlation", "#lab/risk", "Which companies move together", 21, 40], ["Drawdown and volatility", "#lab/drawdown", "How far and how often it fell", 52, 46], ["Position size", "#lab/size", "How the paper strategy sizes", 81, 40],
-      ["Calculators", "#lab", "Options, DCF, growth, real return", 50, 92], ["Paper account", "#sim/paper", "The rules-run simulated account", 19, 66], ["Replay", "#sim/replay", "The backtest, day by day", 48, 77], ["League", "#league", "Each rule against plain guesses", 78, 66]] },
+      ["Calculators", "#lab", "Options, DCF, growth, real return", PRIVATE ? 22 : 35, 92], ["Games", "#games", "Higher or lower, name the filing", PRIVATE ? 50 : 65, 92], ...(PRIVATE ? [["Backtest", "#backtest", "Every kind against SPY", 78, 92]] : []), ["Paper account", "#sim/paper", "The rules-run simulated account", 19, 66], ["Replay", "#sim/replay", "The backtest, day by day", 48, 77], ["League", "#league", "Each rule against plain guesses", 78, 66]] },
 };
 // FRED, asked from this Mac's own server (python3 sec_crawler.py --serve): the private copy only, kept in memory.
 // Any failure (a file:// page, no server, no key) comes back as a status, never an error on the page
@@ -923,7 +923,7 @@ page("insiders", "research", () => ({ title: "Insider history", html: head(crumb
 page("reader", "research", () => ({ title: "Filing reader", html: head(crumbOf("research", "Filing reader"), "Filing reader",
   "Drop in any filing. The spider reads it in your browser; nothing is uploaded.") }), ["read", "crawl"]);
 
-const W_LABEL = { 1: "1 day", 5: "5 days", 20: "20 days" };
+const W_LABEL = { 1: "1 day", 5: "5 days", 20: "20 days", 60: "60 days" };
 function studyTable(sum, w) {
   const rows = Object.entries(sum).map(([rule, by]) => [rule, by[w]]).filter(r => r[1]).sort((a, b) => b[1].n - a[1].n);
   return `<table class="study"><thead><tr><th>Kind of finding</th><th class="n">Events</th><th class="n">Companies</th><th class="n">Average</th><th class="n">Median</th><th class="n">Beat SPY</th><th>95% range of the average</th></tr></thead><tbody>${rows.map(([rule, s]) => {
@@ -938,10 +938,10 @@ page("study", "research", (w = "5") => {
   let body;
   if (!PRIVATE) body = privateOnly("The event study measures returns from licensed prices (internal use only), so it shows on the private copy only.");
   else if (!S || !S.development) body = missing("Not run yet. Run <code>python3 research/replay.py --accounting</code>, then <code>python3 research/event_study.py</code>.");
-  else body = `<div class="filters" role="group" aria-label="Window">${[1, 5, 20].map(k => `<button aria-pressed="${String(k) === String(w)}" data-go="#study/${k}">${W_LABEL[k]}</button>`).join("")}</div>
+  else body = `<div class="filters" role="group" aria-label="Window">${[1, 5, 20, 60].map(k => `<button aria-pressed="${String(k) === String(w)}" data-go="#study/${k}">${W_LABEL[k]}</button>`).join("")}</div>
     <div class="section-head"><h2 class="display d2">Development years</h2><span class="note">Entries before 2026. Excess return = the stock minus SPY over the same days, from the first open after the finding was public.</span></div>
     ${studyTable(S.development, w)}
-    ${S.held_out ? `<div class="section-head"><h2 class="display d2">Held-out year</h2><span class="note">Entries in 2026, run once (${S.held_out_made}).</span></div>${studyTable(S.held_out, w)}` : `<p class="note">The held-out year (2026) hasn't been run yet; it's run once, after the development numbers are written down.</p>`}
+    ${String(w) === "60" ? `<p class="note">The 60-day window was registered on 2026-12-13, after the held-out 2026 run of the others, so it has no 2026 held-out: its held-out year is 2027, run once from 2028-04-01. <a href="#backtest/60">All kinds at once ↗</a></p>` : S.held_out ? `<div class="section-head"><h2 class="display d2">Held-out year</h2><span class="note">Entries in 2026, run once (${S.held_out_made}).</span></div>${studyTable(S.held_out, w)}` : `<p class="note">The held-out year (2026) hasn't been run yet; it's run once, after the development numbers are written down.</p>`}
     <p class="src">${S.events} findings measured (${S.sources.live} live, ${S.sources.replayed} replayed on past data, point in time). Prices ${S.prices_from} to ${S.prices_to}. Under ${S.min_events} events: "sample too small", and the average is not a conclusion. If the 95% range includes 0, the average could easily be chance.
       The universe is today's watched companies (survivorship bias). Rules frozen before any result: docs/event-study-rules.md.</p>
     <p class="legal">Says what happened after each kind of finding. A difference doesn't show the finding caused it. Not investment advice.</p>`;
@@ -980,6 +980,133 @@ page("ask", "research", (...parts) => {
 });
 // the split-view divider: the range input's value becomes the cut, a CSS variable the overlay is clipped by
 document.addEventListener("input", e => { const r = e.target.closest?.(".sv-range"); if (r) r.parentElement.style.setProperty("--cut", r.value + "%"); });
+// ===================== Backtest: every kind of finding at once, from the frozen event study (private) =====================
+// Nothing is picked: every kind the study measured is listed, the small ones too, greyed. The numbers are the
+// pre-registered ones only (docs/event-study-rules.md), and each kind sits beside its written paper-prediction rule
+const BT_WINDOWS = [5, 20, 60];
+function rangeRow(s, held, lim) {
+  // one row of the range plot: the 95% range as a bar, the average as a dot (hollow when the sample is too small),
+  // zero as a line, and the held-out year's average as an open diamond when there is one
+  const W = 300, H = 26, x = v => W / 2 + (W / 2 - 8) * Math.max(-1, Math.min(1, v / lim));
+  const r = s.range95, m = s.mean, cls = s.too_small ? "small" : dirc(m);
+  return `<svg class="rrow" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line class="z" x1="${W / 2}" x2="${W / 2}" y1="0" y2="${H}"/>
+    ${r ? `<line class="rg ${s.too_small ? "small" : ""}" x1="${x(r[0]).toFixed(1)}" x2="${x(r[1]).toFixed(1)}" y1="13" y2="13"/>` : ""}
+    ${m != null ? `<circle class="mn ${cls}" cx="${x(m).toFixed(1)}" cy="13" r="4.5"/>` : ""}
+    ${held?.mean != null ? `<path class="ho" d="M${x(held.mean).toFixed(1)} 6 l5 7 l-5 7 l-5 -7 z"/>` : ""}</svg>`;
+}
+page("backtest", "tools", (w = "20") => {
+  const top = head(crumbOf("tools", "Backtest"), "Backtest", "Every kind of finding at once: how its stock did against SPY over the next 5, 20 and 60 trading days, on past data, by rules written down before any result.",
+    `<p class="lede-tags"><span class="sim">Historical, hypothetical</span></p>`);
+  const S = D.study;
+  if (!PRIVATE) return { title: "Backtest", html: top + privateOnly("It measures returns from licensed prices (internal use only), so it shows on the private copy only.") };
+  if (!S?.development) return { title: "Backtest", html: top + missing("Not run yet. Run <code>python3 research/replay.py --accounting</code>, then <code>python3 research/event_study.py</code>.") };
+  w = BT_WINDOWS.includes(+w) ? +w : 20;
+  const dev = S.development, held = w === 60 ? null : S.held_out, rules = D.pred?.rules || {};
+  const rows = Object.entries(dev).map(([rule, by]) => [rule, by[w]]).filter(([, s]) => s && s.n > 0).sort((a, b) => (a[1].too_small - b[1].too_small) || b[1].n - a[1].n);
+  const none = Object.entries(dev).filter(([, by]) => !by[w] || !by[w].n).map(([rule]) => TITLE[rule] || rule);
+  // one shared scale for every row: the widest range, rounded up to a whole 5%, at most 30%
+  const lim = Math.min(.3, Math.max(.05, Math.ceil(Math.max(...rows.flatMap(([, s]) => (s.range95 || [s.mean || 0]).map(Math.abs))) * 20) / 20));
+  const pr = rule => { const p = rules[rule]; if (!p) return `<span class="note">no paper rule</span>`;
+    const scored = p.right + p.wrong;
+    return `${esc(p.guess)}<span class="sub">${p.calls ? `${p.calls} call${p.calls === 1 ? "" : "s"} logged; ${scored ? `${p.right} of ${scored} right at 5 days` : "none scored yet"}` : "no calls logged yet"} · <a href="#league">League</a></span>`; };
+  const table = `<table class="bt"><thead><tr><th>Kind of finding</th><th class="n">Events</th><th class="n">Average</th><th class="n">Beat SPY</th>
+    <th class="rcol"><span class="ax3"><i>−${Math.round(lim * 100)}%</i><i>0</i><i>+${Math.round(lim * 100)}%</i></span></th><th>Its paper-prediction rule</th></tr></thead><tbody>${rows.map(([rule, s]) => {
+      const h = held?.[rule]?.[w];
+      return `<tr class="${s.too_small ? "too-small" : ""}"><td><a href="#library">${esc(TITLE[rule] || rule)}</a>${s.too_small ? '<span class="sub">sample too small</span>' : s.range95 && s.range95[0] <= 0 && 0 <= s.range95[1] ? '<span class="sub">range includes 0</span>' : ""}</td>
+        <td class="n">${s.n}<span class="sub">${s.companies} co.</span></td><td class="n ${s.too_small ? "" : dirc(s.mean)}">${pct(s.mean, 2)}</td><td class="n">${s.hit == null ? "–" : Math.round(s.hit * 100) + "%"}</td>
+        <td class="rcol">${rangeRow(s, h && h.n ? h : null, lim)}</td><td class="prule">${pr(rule)}</td></tr>`; }).join("")}</tbody></table>`;
+  const html = top + `<div class="filters" role="group" aria-label="Window">${BT_WINDOWS.map(k => `<button aria-pressed="${k === w}" data-go="#backtest/${k}">${k} trading days</button>`).join("")}</div>
+    <div class="section-head"><h2 class="display d2">${w} trading days</h2><span class="note">Development years: entries before 2026.${w === 60 ? " The 60-day window was registered on 2026-12-13; its held-out year is 2027, run once from 2028-04-01." : held ? ` ◇ marks the held-out year (2026), run once on ${esc(S.held_out_made)}.` : ""}</span></div>
+    ${rows.length ? table : missing("No kind has events in this window.")}
+    <p class="note">Dot: the average excess return (the stock minus SPY over the same days, from the first open after the finding was public). Bar: the 95% range of that average, drawing whole companies at random 2,000 times. Hollow dot: under ${S.min_events} events, never a conclusion. A bar that crosses 0 means the average could easily be chance.</p>
+    ${none.length ? `<p class="src">No events in this window yet: ${none.map(esc).join(", ")}. Most rest on sources saved only recently.</p>` : ""}
+    <p class="src">${S.events} findings measured (${S.sources.live} live, ${S.sources.replayed} replayed on past data, point in time). Prices ${S.prices_from} to ${S.prices_to}. The universe is today's watched companies, so companies that shrank or vanished are missing (survivorship bias). Rules: docs/event-study-rules.md, frozen 2026-12-11. Paper-prediction rules: version ${D.pred?.version ?? "–"}, ${D.pred?.logged ?? 0} calls logged in all.</p>
+    <p class="legal">Historical and hypothetical: what happened after each kind of finding, on past data. A difference doesn't show the finding caused it. Not a forecast and not investment advice.</p>`;
+  return { title: "Backtest", html };
+});
+// ===================== Games: two quizzes on what's already filed. Never a forecast; scores stay in this browser =====================
+const GAME_KEY = { hl: "secCrawler.game.hl", name: "secCrawler.game.name" };
+const gScore = k => { try { return JSON.parse(localStorage.getItem(GAME_KEY[k])) || { played: 0, right: 0, streak: 0, best: 0 }; } catch { return { played: 0, right: 0, streak: 0, best: 0 }; } };
+const gSave = (k, ok) => { const s = gScore(k); s.played++; if (ok) { s.right++; s.streak++; s.best = Math.max(s.best, s.streak); } else s.streak = 0;
+  try { localStorage.setItem(GAME_KEY[k], JSON.stringify(s)); } catch { /* private browsing: the score just isn't kept */ } return s; };
+const gLine = s => s.played ? `${s.right} right of ${s.played} · streak ${s.streak} · best ${s.best}` : "Not played yet";
+const pick = xs => xs[Math.floor(Math.random() * xs.length)];
+// higher or lower: four real quarters of one company's revenue; was the next one higher or lower? (equal quarters skipped)
+const hlPool = () => Object.entries(D.q || {}).map(([t, q]) => [t, q.s.Revenue]).filter(([, r]) => r?.length >= 6);
+let hlRound = null, nameRound = null;
+function hlNew() {
+  const pool = hlPool(); if (!pool.length) return null;
+  for (let tries = 0; tries < 50; tries++) {
+    const [t, r] = pick(pool), i = 3 + Math.floor(Math.random() * (r.length - 4));
+    if (r[i + 1] && r[i + 1][1] !== r[i][1]) return { t, shown: r.slice(i - 3, i + 1), next: r[i + 1], done: null };
+  }
+  return null;
+}
+function hlBars(pts, reveal) {
+  const all = reveal ? [...pts, reveal] : pts, W = 560, H = 190, hi = Math.max(...all.map(p => p[1]), 0), n = pts.length + 1, bw = (W - 20) / n;
+  const y = v => 22 + (H - 52) * (1 - v / (hi || 1));
+  return `<svg class="qchart hl" viewBox="0 0 ${W} ${H}" role="img" aria-label="Revenue for four quarters, then the hidden one">
+    ${all.map((p, i) => { const x = 10 + i * bw + bw * .18, w = bw * .64, last = i === pts.length, cls = last ? (p[1] > pts[pts.length - 1][1] ? "up" : "neg") : i === pts.length - 1 ? "last" : "";
+      return `<rect class="qb ${cls}" x="${x.toFixed(1)}" y="${y(p[1]).toFixed(1)}" width="${w.toFixed(1)}" height="${(H - 30 - y(p[1])).toFixed(1)}"/>
+        <text class="vlab" x="${(x + w / 2).toFixed(1)}" y="${(y(p[1]) - 6).toFixed(1)}" text-anchor="middle">${big(p[1])}</text>
+        <text class="axis" x="${(x + w / 2).toFixed(1)}" y="${H - 10}" text-anchor="middle">${qLabel(p[0])}</text>`; }).join("")}
+    ${reveal ? "" : `<rect class="hl-q" x="${(10 + pts.length * bw + bw * .18).toFixed(1)}" y="40" width="${(bw * .64).toFixed(1)}" height="${H - 70}"/><text class="hl-qm" x="${(10 + pts.length * bw + bw / 2).toFixed(1)}" y="${H / 2 + 6}" text-anchor="middle">?</text>
+      <text class="axis" x="${(10 + pts.length * bw + bw / 2).toFixed(1)}" y="${H - 10}" text-anchor="middle">next</text>`}</svg>`;
+}
+function hlHtml() {
+  if (!hlRound) return missing("No company has six quarters of revenue saved yet.");
+  const R = hlRound, last = R.shown[R.shown.length - 1], up = R.next[1] > last[1], c = coBy[R.t];
+  const head2 = `<h3>${esc(R.t)}${c ? ` <span class="note">${esc(c.name)}</span>` : ""}</h3><p class="note">Revenue each quarter, as filed with the SEC. Was the next quarter's revenue higher or lower than ${big(last[1])}?</p>`;
+  if (!R.done) return head2 + hlBars(R.shown) + `<div class="g-btns"><button class="g-btn" data-g="hl:up">Higher</button><button class="g-btn" data-g="hl:down">Lower</button></div>`;
+  return head2 + hlBars(R.shown, R.next) + `<p class="g-res"><b>${R.done === (up ? "up" : "down") ? "Right." : "Not this time."}</b> ${qLabel(R.next[0])}: ${big(R.next[1])}, ${up ? "up" : "down"} ${pct(Math.abs(R.next[1] / last[1] - 1)).replace(/^[+−]/, "")} from ${big(last[1])}.${R.next[2] ? " (That quarter is worked out as the full year minus the first nine months.)" : ""}</p>
+    <div class="g-btns"><button class="g-btn" data-g="hl:next">Next round</button><a class="act" href="#company/${R.t}/income">${esc(R.t)}'s income</a></div>`;
+}
+// name the filing: clues from one real saved filing, its form's name left out; four choices
+const TELL = { "4": "Insiders (officers, directors, 10% owners) report each trade on Form 4, within two business days.",
+  "144": "Form 144 is a notice of a planned sale of restricted or control shares, filed when the order is placed.",
+  "8-K": "An 8-K reports a major event, item by item, within four business days.",
+  "13D/G": "Anyone holding more than 5% of a company's shares files a Schedule 13D (if it may seek influence) or 13G (if passive).",
+  "10-Q": "A 10-Q covers one quarter: the revenue period is about three months.",
+  "10-K": "A 10-K covers the whole fiscal year: the revenue period is about twelve months." };
+function nameNew() {
+  const all = D.game?.filings || []; if (!all.length) return null;
+  // the look-alike is always among the choices (a 10-Q with the 10-K, a Form 4 with the Form 144), so the clue decides
+  const TWIN = { "10-Q": "10-K", "10-K": "10-Q", "4": "144", "144": "4", "8-K": "10-Q", "13D/G": "4" };
+  const f = pick(all), rest = Object.keys(D.game.forms).filter(k => k !== f.a && k !== TWIN[f.a]).sort(() => Math.random() - .5);
+  const others = [TWIN[f.a], ...rest].filter(Boolean).slice(0, 3);
+  return { f, opts: [f.a, ...others].sort(() => Math.random() - .5), done: null };
+}
+function nameHtml() {
+  if (!nameRound) return missing("No saved filings with enough detail yet.");
+  const { f, opts, done } = nameRound, F = D.game.forms;
+  const clues = `<h3>${esc(f.t)} <span class="note">filed ${fmt.day(f.d)} ${f.d.slice(0, 4)}</span></h3><ul class="g-clues">${f.clues.map(c => `<li>${esc(c)}</li>`).join("")}</ul>`;
+  if (!done) return clues + `<p class="note">Which kind of filing is this?</p><div class="g-btns">${opts.map(o => `<button class="g-btn" data-g="name:${o}">${esc(F[o])}</button>`).join("")}</div>`;
+  return clues + `<p class="g-res"><b>${done === f.a ? "Right." : "Not this time."}</b> It's a ${esc(F[f.a])}. ${TELL[f.a]}</p>
+    <div class="g-btns"><button class="g-btn" data-g="name:next">Next round</button><a class="act" href="${esc(f.link)}" target="_blank" rel="noopener">The filing</a></div>`;
+}
+const GAMES = {
+  hl: { title: "Higher or lower", what: "Four real quarters of a company's revenue. Was the next one higher or lower?", html: hlHtml, start: () => { hlRound = hlNew(); } },
+  name: { title: "Name the filing", what: "Clues from a real filing, its name hidden. Which kind is it?", html: nameHtml, start: () => { nameRound = nameNew(); } },
+};
+page("games", "tools", (k) => {
+  if (GAMES[k]) {
+    const G = GAMES[k]; if (!(k === "hl" ? hlRound : nameRound)) G.start();
+    return { title: G.title, html: head(crumbOf("tools", `<a href="#games">Games</a> / ${G.title}`), G.title, G.what) +
+      `<p class="cap g-score" id="gScore">${gLine(gScore(k))}</p><div class="g-box" id="gBox">${G.html()}</div>` +
+      legal(k === "hl" ? "Quarterly revenue from the SEC's XBRL company facts, as filed. Every quarter shown has already been reported." : "Clues from filings the crawler saved from SEC EDGAR, newest 30 of each kind.",
+        "A quiz on what's already filed, not a forecast. The score is kept in this browser only.") };
+  }
+  return { title: "Games", html: head(crumbOf("tools", "Games"), "Games", "Two quizzes built from real filings. Nothing is made up and nothing is a forecast.") +
+    `<div class="grid3 wf">${Object.entries(GAMES).map(([key, G]) => `<a class="pnl wf-card" href="#games/${key}"><h3>${G.title}</h3><div class="fig">${esc(gLine(gScore(key)).split(" · ")[0])}</div><p>${esc(G.what)}</p><span class="act">Play</span></a>`).join("")}</div>` };
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest?.("[data-g]"); if (!b) return;
+  const [k, v] = b.dataset.g.split(":");
+  if (v === "next") GAMES[k].start();
+  else if (k === "hl" && hlRound && !hlRound.done) { hlRound.done = v; gSave("hl", v === (hlRound.next[1] > hlRound.shown[hlRound.shown.length - 1][1] ? "up" : "down")); }
+  else if (k === "name" && nameRound && !nameRound.done) { nameRound.done = v; gSave("name", v === nameRound.f.a); }
+  const box = $("#gBox"); if (box) { box.innerHTML = GAMES[k].html(); $("#gScore").textContent = gLine(gScore(k)); box.querySelector(".g-btn")?.focus(); }
+});
 // ===================== Workflows: three ready-made questions, each answered from saved data =====================
 // Each one says how it was worked out and what it can't say. Timing lining up is never read as one thing causing another.
 const dayDiff = (a, b) => Math.round((Date.parse(a + "T12:00:00Z") - Date.parse(b + "T12:00:00Z")) / 864e5);
@@ -1609,7 +1736,7 @@ page("method", "about", () => ({ title: "Methodology", html: head("About / Metho
 
 // ===================== search palette and keys =====================
 function palette() {
-  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask the crawler": "#ask", Workflows: "#workflows", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
+  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask the crawler": "#ask", Workflows: "#workflows", Backtest: "#backtest", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
     Sources: "#sources", Coverage: "#coverage", Filings: "#filings", "Risk and correlation": "#lab/risk", "Drawdown and volatility": "#lab/drawdown", "Position size": "#lab/size", "Compare from 100": "#lab/compare", "Paper account": "#sim/paper", Replay: "#sim/replay", League: "#league", Crawler: "#crawler", Methodology: "#method", ...(PRIVATE ? { Prices: "#data/prices" } : {}) };
   const ITEMS = [...Object.entries(PAGES_LIST).map(([l, h]) => ({ g: "Pages", label: l, right: "", go: h })),
     ...D.cos.map(c => ({ g: "Companies", label: c.name, right: c.t, go: "#company/" + c.t })),

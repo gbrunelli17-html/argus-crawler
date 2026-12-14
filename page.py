@@ -653,7 +653,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
         "LEAGUE_BLOCK": "" if public else f'<div class="blk" data-blk="league"><div class="sec-h" id="leagueSec"><h2>Paper predictions</h2>'
                                           f'<p>Logged before the result was known, scored against two plain guesses.</p></div>{paper_html}</div>',
         "PRICES_LINK": "" if public else '<a href="#data/prices">Prices</a>',
-        "SIM_LINKS": "" if public else '<a href="#sim/paper">Paper account</a><a href="#sim/replay">Replay</a>',
+        "SIM_LINKS": "" if public else '<a href="#sim/paper">Paper account</a><a href="#sim/replay">Replay</a><a href="#backtest">Backtest</a>',
         "FOOT_SOURCES": "Data from SEC EDGAR and GDELT" if public else "Data from SEC EDGAR, FINRA, GDELT, EIA, Tiingo and Finnhub (personal use)",
         "SETTINGS_PANEL": dashboard_settings.PANEL_HTML.replace("__PAPER_TOGGLE__", ""),
         "RUN_PANEL": "" if public else controls.PANEL_HTML,
@@ -672,7 +672,8 @@ def write_dashboard(filings, companies, updating=False, public=False):
             study_file = sc.DATA / "event_study.json"
             extra.update({"prices": prices, "price_coverage": sc.price_source.coverage(prices, tickers),
                           "study": json.loads(study_file.read_text()) if study_file.exists() else None,
-                          "paper_folder": sc.DATA / "paper"})
+                          "paper_folder": sc.DATA / "paper",
+                          "pred_log": sc.predictions.read_log(sc.PREDICTIONS_LOG_FILE)})   # paper predictions: private only
         outside = {**sc.outside_data(public)}
         site_json = site_data.to_script(site_data.build(found, fstats, filings, companies, sector_of, list(SECTORS), outside, public, extra))
     except Exception as ex:   # the old sections still show; the new pages say what's missing

@@ -249,3 +249,20 @@ form.ask .note a { color: var(--link); }
 .split-view .sv-tag.a { right: calc(100% - var(--cut) + 10px); } .split-view .sv-tag.b { left: calc(var(--cut) + 10px); }
 .split-view .sv-range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
 .split-view:has(.sv-range:focus-visible) .sv-line::after { border-color: var(--text); }
+/* Backtest: one row per kind; the range plot column shares one scale; small samples greyed */
+table.bt td { vertical-align: middle; } table.bt .sub { display: block; font-size: 12px; color: var(--faint); }
+table.bt .rcol { width: 30%; min-width: 220px; } table.bt th.rcol { font-weight: 400; color: var(--faint); font-size: 12px; display: table-cell; }
+table.bt .ax3 { display: flex; justify-content: space-between; padding: 0 2px; } table.bt .ax3 i { font-style: normal; }
+table.bt .prule { font-size: 13.5px; color: var(--muted); max-width: 26ch; }
+.rrow { width: 100%; height: 26px; display: block; }
+.rrow .z { stroke: var(--rule2); } .rrow .rg { stroke: var(--muted); stroke-width: 2; } .rrow .rg.small { stroke: var(--rule2); }
+.rrow .mn { fill: var(--text); } .rrow .mn.up { fill: var(--up); } .rrow .mn.down { fill: var(--down); }
+.rrow .mn.small { fill: var(--bg); stroke: var(--faint); stroke-width: 1.4; } .rrow .ho { fill: none; stroke: var(--silver); stroke-width: 1.4; }
+.lede-tags { margin-top: var(--s4); }
+/* Games: the question, the choices as plain outlined buttons, the answer in words (never only a colour) */
+.g-box { max-width: 720px; margin-top: var(--s5); } .g-score { margin-top: var(--s5); }
+.g-btns { display: flex; gap: var(--s3); flex-wrap: wrap; align-items: center; margin-top: var(--s4); }
+.g-btn { font: inherit; font-size: 15px; padding: 10px 18px; min-height: 44px; border-radius: var(--r-sm, 8px); border: 1px solid var(--rule2); background: none; color: var(--text); cursor: pointer; transition: border-color .15s, transform .1s; }
+.g-btn:hover, .g-btn:focus-visible { border-color: var(--text); } .g-btn:active { transform: scale(.97); }
+.g-res { font-size: 17px; margin-top: var(--s4); } .g-clues { padding-left: 1.1em; font-size: 17px; } .g-clues li { margin: var(--s2) 0; }
+.qchart.hl .hl-q { fill: none; stroke: var(--rule2); stroke-dasharray: 4 3; } .qchart.hl .hl-qm { fill: var(--faint); font-size: 28px; }

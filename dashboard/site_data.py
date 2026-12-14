@@ -466,6 +466,56 @@ def coverage_cards(filings, companies_saved, outside, public, prices=None):
     return cards
 
 
+GAME_FORMS = {"4": "Form 4", "144": "Form 144", "8-K": "8-K", "13D/G": "Schedule 13D or 13G", "10-Q": "10-Q", "10-K": "10-K"}
+
+
+def filing_snippets(filings, items=None, per_form=30):
+    """For the "Name the filing" game: [{"a": answer, "t", "d", "clues": [...], "link"}], up to `per_form` of each
+    kind, newest first, every clue taken from a real saved record with the form's name left out. A kind of filing
+    without saved detail (an 8-K with no items, a report without dated revenue) is skipped, never filled in."""
+    if items is None:
+        from sec_crawler import ITEMS_8K as items
+    out, count = [], {}
+    for f in sorted(filings, key=lambda f: str(f.get("date", "")), reverse=True):
+        form = f.get("form")
+        a = "13D/G" if form in ("13D", "13G") else form
+        if a not in GAME_FORMS or count.get(a, 0) >= per_form:
+            continue
+        clues = []
+        if a == "4":
+            ins = f.get("insider") or {}
+            x = next((x for x in ins.get("txs", []) if x.get("shares")), None)
+            if x:
+                clues = [f"Who: {ins.get('owner') or 'an insider'}{', ' + ins['role'] if ins.get('role') else ''}",
+                         f"{x.get('label') or 'Transaction'} of {x['shares']:,.0f} shares on {x.get('date')}"
+                         + (f" at ${x['price']:,.2f}" if x.get("price") else ""),
+                         *( [f"Shares owned after: {x['owned_after']:,.0f}"] if x.get("owned_after") else [])]
+        elif a == "144":
+            pl = f.get("planned") or {}
+            if pl.get("shares"):
+                clues = [f"Who: {str(pl.get('seller') or 'a holder').title()} ({pl.get('relationship') or 'relationship not given'})",
+                         f"Plans to sell about {pl['shares']:,.0f} shares, about {_usd(pl.get('value'))}",
+                         f"Expected sale date: {pl.get('approx_date') or 'not given'}"]
+        elif a == "8-K":
+            codes = [c.strip() for c in str(f.get("items") or "").split(",") if c.strip()]
+            names = [items[c][0] for c in codes if c in items]
+            if names:
+                clues = ["Reports: " + "; ".join(names)]
+        elif a == "13D/G":
+            own = ((f.get("stake") or {}).get("owners") or []) if isinstance(f.get("stake"), dict) else []
+            if own and own[0].get("pct") is not None:
+                clues = [f"Who: {own[0].get('name', 'a holder')}", f"Says it holds {own[0]['pct']}% of the company's shares"]
+        else:   # 10-Q / 10-K: the revenue line, whose period length is the tell
+            rev = next((n for n in f.get("numbers") or [] if n.get("label") == "Revenue" and n.get("now_start") and n.get("now")), None)
+            if rev:
+                clues = [f"Revenue from {rev['now_start']} to {rev['now_end']}: {_usd(rev['now'])}",
+                         *( [f"The same period a year before: {_usd(rev['before'])}"] if rev.get("before") else [])]
+        if clues:
+            count[a] = count.get(a, 0) + 1
+            out.append({"a": a, "t": f.get("ticker"), "d": str(f.get("date", ""))[:10], "clues": clues, "link": f.get("link", "")})
+    return out
+
+
 def build(found, fstats, filings, companies_saved, sector_of, sector_order, outside, public, extra):
     """The whole object. extra: {"prices", "study", "paper_folder", "price_coverage", "sources", "checks"}."""
     data = {
@@ -492,6 +542,7 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
                    "fomc": [e for e in schedules.events(date.today() - timedelta(days=365), date.today() + timedelta(days=800), private=False)
                             if e.get("kind") == "fed"]}
     data["insiderMonths"] = insider_months(outside.get("insider_history"), filings, date.today())   # SEC Form 4: public
+    data["game"] = {"filings": filing_snippets(filings), "forms": GAME_FORMS}   # SEC: public
     data["coverage"] = coverage_cards(filings, companies_saved, outside, public, None if public else extra.get("prices"))
     data["kpis"] = kpis(filings, found, data["q"], data["stories"], date.today())
     if not public:
@@ -511,6 +562,10 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
         if (prices.get("closes") or {}).get(quant.BENCHMARK):
             data["stats"] = stats(prices, list(companies_saved))
         data["study"] = extra.get("study")
+        if extra.get("pred_log") is not None:   # each written paper-prediction rule and its logged calls: private only
+            import predictions
+            data["pred"] = {"rules": predictions.by_rule(extra["pred_log"], prices), "version": predictions.RULES_VERSION,
+                            "logged": len(extra["pred_log"])}
         data["paper"] = paper(extra["paper_folder"]) if extra.get("paper_folder") else None
         data["priceCoverage"] = extra.get("price_coverage")
         # dated filings and insider trades for the marks under each private price chart (the last year and a bit)
