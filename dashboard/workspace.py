@@ -234,8 +234,12 @@ def render(data):
       <button type="button" class="ws-own" id="wsOwn" title="Open this company in its own window">Own window</button>
     </header>
     <div class="ws-kpi" id="wsKpi" aria-label="Key metrics"></div>
-    <div class="ws-grid">
+    <div class="ws-grid" id="wsGrid" data-list="open">
       <div class="ws-left">
+        <div class="ws-left-head">
+          <span class="ws-left-title">Watchlist</span>
+          <button type="button" class="ws-list-toggle" id="wsListToggle" aria-expanded="true" aria-controls="wsList" title="Collapse watchlist" aria-label="Collapse watchlist">‹</button>
+        </div>
         <div class="ws-search-wrap">
           <input type="search" id="wsFilter" class="ws-filter" placeholder="Filter 61 tickers…" aria-label="Filter watchlist" autocomplete="off">
           <div class="ws-sort" id="wsSort" role="group" aria-label="Sort watchlist"><button type="button" data-k="rank" aria-pressed="true">Rank</button><button type="button" data-k="az" aria-pressed="false">A–Z</button><button type="button" data-k="chg" aria-pressed="false">1D %</button></div>
@@ -294,9 +298,17 @@ CSS = r"""
   .ws-kpi-cell span { font:500 10px var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--faint); }
   .ws-kpi-cell b { font:600 13.5px var(--mono); color:var(--text); font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .ws-kpi-cell b.up { color:var(--up-text); } .ws-kpi-cell b.down { color:var(--down-text); } .ws-kpi-cell b.hi { color:var(--amber); }
-  .ws-grid { display:grid; grid-template-columns:252px minmax(0, 1fr) 340px; height:calc(100vh - 200px); min-height:580px; }
+  .ws-grid { display:grid; grid-template-columns:168px minmax(0, 1fr) 340px; height:calc(100vh - 200px); min-height:580px; }
+  .ws-grid[data-list="closed"] { grid-template-columns:28px minmax(0, 1fr) 340px; }
   .ws-left { display:flex; flex-direction:column; border-right:1px solid var(--rule); background:var(--surface); min-height:0; }
-  .ws-search-wrap { padding:8px 10px; border-bottom:1px solid var(--rule); background:var(--surface); display:grid; gap:6px; }
+  .ws-left-head { display:flex; align-items:center; justify-content:space-between; padding:6px 8px; border-bottom:1px solid var(--rule); background:var(--surface); }
+  .ws-left-title { font:600 11px var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--silver); }
+  .ws-list-toggle { background:var(--surface2); border:1px solid var(--rule); color:var(--muted); border-radius:4px; width:20px; height:20px; padding:0;
+                    font:600 13px/1 var(--mono); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
+  .ws-list-toggle:hover { color:var(--brand); border-color:var(--brand); }
+  .ws-grid[data-list="closed"] .ws-left-title, .ws-grid[data-list="closed"] .ws-search-wrap, .ws-grid[data-list="closed"] .ws-list { display:none; }
+  .ws-grid[data-list="closed"] .ws-left-head { justify-content:center; padding:6px 0; border-bottom:0; }
+  .ws-search-wrap { padding:8px 8px; border-bottom:1px solid var(--rule); background:var(--surface); display:grid; gap:6px; }
   .ws-sort { display:grid; grid-template-columns:repeat(3, 1fr); border:1px solid var(--rule); border-radius:5px; overflow:hidden; background:var(--bg); }
   .ws-sort button { background:none; border:0; border-right:1px solid var(--rule); color:var(--muted); padding:3px 0; font:600 10.5px var(--mono); letter-spacing:.04em; cursor:pointer; }
   .ws-sort button:last-child { border-right:0; }
@@ -309,7 +321,7 @@ CSS = r"""
   .ws-filter:focus { border-color:var(--brand); }
   .ws-filter::placeholder { color:var(--faint); }
   .ws-list { flex:1; overflow:auto; min-height:0; }
-  .ws-row { display:grid; grid-template-columns:54px 1fr auto auto; gap:6px; align-items:center; width:100%; padding:7px 10px; border:0;
+  .ws-row { display:grid; grid-template-columns:1fr auto; gap:6px; align-items:center; width:100%; padding:6px 10px; border:0;
             border-bottom:1px solid color-mix(in srgb, var(--rule) 55%, transparent); background:none; color:var(--text); font:12.5px var(--mono); text-align:left; cursor:pointer; font-variant-numeric:tabular-nums; transition:background .1s; }
   .ws-row b { font-weight:700; letter-spacing:.02em; }
   .ws-row:hover { background:var(--surface2); }
@@ -377,8 +389,8 @@ CSS = r"""
   .ws-fd footer { display:flex; justify-content:space-between; gap:8px; font-size:11.5px; color:var(--faint); margin-top:4px; }
   .ws-fd footer a { color:var(--brand2); text-decoration:none; } .ws-fd footer a:hover { text-decoration:underline; }
   .ws-empty { color:var(--muted); padding:14px; margin:0; font-size:13px; }
-  @media (max-width:1160px) { .ws-grid { grid-template-columns:200px minmax(0, 1fr); height:auto; } .ws-left { max-height:420px; } .ws-rail { grid-column:1 / -1; border-left:0; border-top:1px solid var(--rule); max-height:420px; } }
-  @media (max-width:740px) { .ws-grid { grid-template-columns:1fr; } .ws-left { max-height:220px; border-right:0; border-bottom:1px solid var(--rule); } }
+  @media (max-width:1160px) { .ws-grid { grid-template-columns:168px minmax(0, 1fr); height:auto; } .ws-grid[data-list="closed"] { grid-template-columns:28px minmax(0, 1fr); } .ws-left { max-height:420px; } .ws-rail { grid-column:1 / -1; border-left:0; border-top:1px solid var(--rule); max-height:420px; } }
+  @media (max-width:740px) { .ws-grid, .ws-grid[data-list="closed"] { grid-template-columns:1fr; } .ws-left { display:none; } }
 """
 
 # the Workspace in the browser. Reads #wsData; uses the page's openDeepWindow, sectorOk and showTab when present.
@@ -414,7 +426,7 @@ JS = r"""
 
     // what you chose last time (this browser only)
     const SAVE = "crawler.workspace";
-    const st = Object.assign({ t: null, range: "6M", mode: "candles", ma20: true, ma50: true, ema9: false, bb: false, rsi: false, spy: false, log: false }, (() => { try { return JSON.parse(localStorage.getItem(SAVE) || "{}"); } catch (e) { return {}; } })());
+    const st = Object.assign({ t: null, range: "6M", mode: "candles", list: "open", ma20: true, ma50: true, ema9: false, bb: false, rsi: false, spy: false, log: false }, (() => { try { return JSON.parse(localStorage.getItem(SAVE) || "{}"); } catch (e) { return {}; } })());
     const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(st)); } catch (e) {} };
     const byT = Object.fromEntries(D.cos.map(c => [c.t, c]));
     const fromHash = () => { const m = location.hash.match(/^#(?:ws|company)\/([^/]+)/); return m && byT[decodeURIComponent(m[1])] ? decodeURIComponent(m[1]) : null; };
@@ -435,9 +447,9 @@ JS = r"""
     const list = $("wsList");
     list.innerHTML = D.cos.map((c, i) => {
       const ch = change(c.t), n = c.high + c.medium + c.low, top = c.high ? "high" : c.medium ? "medium" : c.low ? "low" : "";
-      // data-i (this order) and data-n (all findings) let the Pixel terminal sort the rows; the .ws-tm parts show only there
+      // Slim rail row: ticker and day's change only; full company name stays in title for hover/screen readers.
       return `<button type="button" class="ws-row" tabindex="-1" data-t="${esc(c.t)}" data-s="${esc(c.sector)}" data-i="${i}" data-n="${n}" data-pct="${ch && ch.pct != null ? ch.pct : -9999}" title="${esc(c.name)}${top ? ` · strongest finding: ${top}` : ""}">
-        <i class="ws-tm ws-dot ${top}" aria-hidden="true"></i><b>${esc(c.t)}</b><span class="ws-tm ws-sec2">${esc(c.sector)}</span><span class="ws-last">${ch ? money(ch.last) : ""}</span><span class="ws-ch">${chText(ch)}</span>${c.high ? `<span class="ws-n hi" title="${c.high} high-strength findings">${c.high}</span>` : c.medium ? `<span class="ws-n" title="${c.medium} medium findings">${c.medium}</span>` : "<span></span>"}<span class="ws-tm ws-tot">${n || ""}</span></button>`;
+        <i class="ws-tm ws-dot ${top}" aria-hidden="true"></i><b>${esc(c.t)}</b><span class="ws-tm ws-sec2">${esc(c.sector)}</span><span class="ws-ch">${chText(ch)}</span><span class="ws-tm ws-tot">${n || ""}</span></button>`;
     }).join("");
     const rows = () => [...list.querySelectorAll(".ws-row")];
     const shownRows = () => rows().filter(r => !r.hidden);
@@ -470,14 +482,29 @@ JS = r"""
       railFilt.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
       $("wsRail").querySelectorAll(".ws-fd").forEach(el => { el.hidden = mode === "high" && !el.querySelector(".ws-s.high"); });
     });
-    list.addEventListener("keydown", ev => {
-      if (!["ArrowDown", "ArrowUp", "j", "k"].includes(ev.key)) return;
-      ev.preventDefault(); step(ev.key === "ArrowDown" || ev.key === "j" ? 1 : -1);
-    });
+    // Fold/unfold the watchlist rail; state is saved in st.list so it persists across reloads.
+    const wsGrid = $("wsGrid"), listToggle = $("wsListToggle");
+    function applyList() {
+      const open = st.list !== "closed";
+      if (wsGrid) wsGrid.dataset.list = open ? "open" : "closed";
+      if (listToggle) {
+        listToggle.setAttribute("aria-expanded", String(open));
+        listToggle.textContent = open ? "‹" : "›";
+        const lbl = open ? "Collapse watchlist" : "Expand watchlist";
+        listToggle.title = lbl;
+        listToggle.setAttribute("aria-label", lbl);
+      }
+      dispatchEvent(new Event("resize"));
+    }
+    if (listToggle) listToggle.addEventListener("click", () => { st.list = st.list === "closed" ? "open" : "closed"; save(); applyList(); });
+    applyList();
     function step(dir) {
-      const s = shownRows(), i = s.findIndex(r => r.dataset.t === st.t);
+      const s = shownRows(), cur = fromHash() || st.t, i = s.findIndex(r => r.dataset.t === cur);
       const next = s[Math.max(0, Math.min(s.length - 1, (i < 0 ? 0 : i + dir)))];
-      if (next) { select(next.dataset.t, true); next.focus(); }
+      if (!next) return;
+      select(next.dataset.t, true);
+      // Only move keyboard focus to the watchlist row when Overview is visible and the rail is open and on-screen.
+      if (document.querySelector('.blk[data-blk="ws"].cur') && st.list !== "closed" && list.offsetParent !== null) next.focus();
     }
     // the page's sector filter (and "pinned") applies to the watchlist too
     window.wsFilter = () => {
@@ -485,11 +512,17 @@ JS = r"""
       const s = shownRows();
       if (s.length && !s.some(r => r.dataset.t === st.t)) select(s[0].dataset.t, false);
     };
-    // j / k anywhere on the Workspace (not while typing)
+    // Single owner for ↑/↓ and j/k on any company page (Overview or deep tab), so stepping works with the rail
+    // open, collapsed, or hidden on phones, and a key press never moves two companies.
     document.addEventListener("keydown", ev => {
-      if (!document.querySelector('.blk[data-blk="ws"].cur') || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      if (!/^#(?:ws|company)(?:\/|$)/.test(location.hash)) return;
+      if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      const pal = $("pal"), ddp = $("ddPanel");
+      if ((pal && !pal.hidden) || (ddp && !ddp.hidden)) return;
       if (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]")) return;
-      if ((ev.key === "j" || ev.key === "k") && !list.contains(ev.target)) { ev.preventDefault(); step(ev.key === "j" ? 1 : -1); }
+      if (!["ArrowDown", "ArrowUp", "j", "k"].includes(ev.key)) return;
+      ev.preventDefault();
+      step(ev.key === "ArrowDown" || ev.key === "j" ? 1 : -1);
     });
 
     // ---- one company ----
@@ -508,10 +541,11 @@ JS = r"""
       // keep the chosen row in view inside the watchlist (without scrolling the page itself)
       const r = list.querySelector(`.ws-row[data-t="${CSS.escape(t)}"]`);
       if (r && (r.offsetTop < list.scrollTop || r.offsetTop + r.offsetHeight > list.scrollTop + list.clientHeight)) list.scrollTop = r.offsetTop - list.clientHeight / 3;
-      // the address names the company, so a bookmark or a reload comes back to it (only while the Workspace is open)
-      // (a pick inside the Workspace goes through the address, so the company page's header follows it too)
-      const want = "#company/" + encodeURIComponent(t);
-      if (user && location.hash.startsWith("#company/") && !location.hash.startsWith(want)) location.hash = want;
+      // Preserve any deep tab (e.g. /owners) when stepping companies, so ↑/↓ and j/k stay on the same tab.
+      const parts = location.hash.slice(1).split("/");
+      const tabSuffix = parts[0] === "company" && parts[2] ? "/" + parts.slice(2).join("/") : "";
+      const want = "#company/" + encodeURIComponent(t) + tabSuffix;
+      if (user && (location.hash.startsWith("#company/") || location.hash === "#ws") && location.hash !== want) location.hash = want;
       else if (location.hash.startsWith("#ws")) history.replaceState(null, "", want);
     }
     $("wsOwn").addEventListener("click", () => { if (window.openDeepWindow) openDeepWindow(st.t); });

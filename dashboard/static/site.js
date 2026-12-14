@@ -2510,16 +2510,13 @@ function palette() {
     else if (e.key === "ArrowUp") { e.preventDefault(); sel = Math.max(sel - 1, 0); draw(); }
     else if (e.key === "Enter" && shown[sel]) { location.hash = shown[sel].go; open(false); } });
 }
-// the site's own keys, taken before the older handlers (which used 1-9 for the old tabs); KEYS is checked by a test
+// the site's own keys, taken before the older handlers (which used 1-9 for the old tabs); KEYS is checked by a test.
+// Company stepping (↑/↓ and j/k) is owned solely by workspace.py's document keydown listener so a key press never steps twice.
 const KEYS = { "1": "#markets", "2": "#research", "3": "#data", "4": "#tools", "5": "#crawler", h: "#home" };
 addEventListener("keydown", e => {
   const typing = e.target.closest && e.target.closest("input, textarea, select, [contenteditable]");
   if (typing || e.metaKey || e.ctrlKey || e.altKey || !$("#pal").hidden) return;
-  if (KEYS[e.key]) { e.preventDefault(); e.stopImmediatePropagation(); location.hash = KEYS[e.key]; return; }
-  if ((e.key === "j" || e.key === "k") && location.hash.startsWith("#company/")) {
-    const ts = D.cos.map(c => c.t), cur = location.hash.split("/")[1], i = ts.indexOf(cur);
-    if (i >= 0) { e.preventDefault(); e.stopImmediatePropagation(); location.hash = "#company/" + ts[(i + (e.key === "j" ? 1 : -1) + ts.length) % ts.length] + (location.hash.split("/")[2] ? "/" + location.hash.split("/")[2] : ""); }
-  }
+  if (KEYS[e.key]) { e.preventDefault(); e.stopImmediatePropagation(); location.hash = KEYS[e.key]; }
 }, true);
 
 // ===================== start =====================

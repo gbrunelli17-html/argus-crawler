@@ -69,6 +69,17 @@ class RenderTest(unittest.TestCase):
         self.assertNotIn("wsTabs", ws.JS)
         self.assertNotIn("wsPanels", ws.JS)
 
+    def test_watchlist_toggle_markup(self):
+        out = ws.render(ws.payload(FOUND, {}, COMPANIES, SECTOR_OF, PRICES, public=False))
+        self.assertIn('id="wsListToggle"', out)
+        self.assertIn('aria-controls="wsList"', out)
+        self.assertIn('data-list="open"', out)
+
+    def test_watchlist_slim_css(self):
+        self.assertIn('.ws-grid[data-list="closed"]', ws.CSS)
+        self.assertIn("168px", ws.CSS)
+        self.assertRegex(ws.CSS, r"@media\s*\(max-width:740px\)[^\n]*\.ws-left\s*\{[^}]*display\s*:\s*none")
+
     def test_data_cannot_close_the_script_tag(self):
         found = [finding("CCC", "margins", "2026-11-20", "low", text="a </script><b>x")]
         out = ws.render(ws.payload(found, {}, COMPANIES, SECTOR_OF, {}, public=False))
