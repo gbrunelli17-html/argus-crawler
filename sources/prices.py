@@ -21,7 +21,7 @@ check that two saved days are back to back, so holidays need no calendar.
 
 import os
 import time
-from datetime import datetime, time as clock, timezone
+from datetime import date, datetime, time as clock, timezone
 from zoneinfo import ZoneInfo
 
 import requests
@@ -56,11 +56,11 @@ def coverage(store, tickers):
     return rows
 
 
-def merge_day(store, ticker, day, values):
+def merge_day(store, ticker, day, values, today=None):
     """Save one company's day, the same way for every source (Finnhub, Tiingo):
     a day already saved is never overwritten, so a number shown once (or a prediction scored on it) never changes.
     Returns "added", "same" (already saved, same close) or "differs" (already saved, a close more than a cent
-    away: the caller says so, nothing is written)."""
+    away: keep the new observation separately)."""
     days = store.setdefault("closes", {}).setdefault(ticker, {})
     old = days.get(day)
     if old is None:
@@ -69,11 +69,26 @@ def merge_day(store, ticker, day, values):
             del days[gone]
         return "added"
     if abs(old["c"] - values["c"]) > SAME:
+        versions = store.setdefault("corrections", {}).setdefault(ticker, {}).setdefault(day, [])
+        # Repeated checks keep the date we first saw this close from this source.
+        src = values.get("src")
+        if not any(v["c"] == values["c"] and v["src"] == src for v in versions):
+            correction = {"c": values["c"], "src": src, "seen": (today or date.today()).isoformat()}
+            for k in ("o", "h", "l", "v", "div", "split"):
+                if values.get(k) is not None:
+                    correction[k] = values[k]
+            versions.append(correction)
         return "differs"
     for k, v in values.items():   # the same close again: fill in what the saved day lacks (older saves had no o/h/l/src)
         if old.get(k) is None and v is not None:
             old[k] = v
     return "same"
+
+
+def corrections_for(store, ticker):
+    """Copies of the ticker's corrections, oldest trading day first, in arrival order within each day."""
+    days = store.get("corrections", {}).get(ticker, {})
+    return [{"day": day, **version} for day in sorted(days) for version in days[day]]
 
 
 class Refused(RuntimeError):
@@ -107,7 +122,8 @@ def record(store, ticker, quote, now):
             return float(quote[k]) if quote.get(k) is not None else None
         except (TypeError, ValueError):
             return None
-    result = merge_day(store, ticker, day, {"c": c, "pc": pc if pc > 0 else None, "o": num("o"), "h": num("h"), "l": num("l"), "src": "finnhub"})
+    values = {"c": c, "pc": pc if pc > 0 else None, "o": num("o"), "h": num("h"), "l": num("l"), "src": "finnhub"}
+    result = merge_day(store, ticker, day, values, today=now.astimezone(NY).date())
     return day, result
 
 

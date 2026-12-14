@@ -30,6 +30,7 @@ class RunCheckSmokeTest(unittest.TestCase):
                         mock.patch.object(sec_crawler.fed_rss, "fetch", side_effect=OSError("made-up outage")),   # a source that's down
                         mock.patch.object(sec_crawler.gdelt_topics, "fetch", return_value=[]),
                         mock.patch.object(sec_crawler.eia, "refresh", return_value=0),
+                        mock.patch.object(sec_crawler, "refresh_grid_and_views"),  # fetches outside data even with no companies
                         mock.patch.object(sec_crawler.finnhub_news, "fetch", side_effect=KeyError("key missing")),
                         mock.patch.object(sec_crawler.price_source, "refresh", side_effect=KeyError("key missing")),
                         mock.patch.object(sec_crawler.tiingo_prices, "refresh", side_effect=KeyError("key missing")),

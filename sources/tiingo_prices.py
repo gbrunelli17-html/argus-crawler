@@ -28,7 +28,7 @@ Rule for what's asked (Stage 2 of docs/quant-plan.md: five years, decision 5):
   - after that, only gaps: more than GAP_WEEKDAYS weekdays with no saved day (the Mac asleep, a missed check).
   - a stretch Tiingo has answered (even with nothing) is remembered in store["tiingo_asked"] and not asked again,
     so a gap it can't fill (a delisted company) doesn't use up the hourly limit check after check.
-  - a day already saved is never overwritten (prices.merge_day): Tiingo only adds missing days.
+  - a saved close is never overwritten (prices.merge_day). A different close is kept separately as a correction.
 """
 
 import os
@@ -174,7 +174,7 @@ def refresh(store, tickers, key=None, get=None, sleep=time.sleep, today=None, sa
         if days and days[0][1]["pc"] is None and before:   # the day before this stretch is already saved
             days[0][1]["pc"] = saved[max(before)]["c"]
         for day, values in days:
-            result = merge_day(store, t, day, values)
+            result = merge_day(store, t, day, values, today=today)
             if result == "added":
                 added += 1
                 companies.add(t)

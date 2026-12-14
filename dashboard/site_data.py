@@ -155,12 +155,14 @@ def stats(prices, tickers):
     """Per ticker: quant.stats_for, plus the last year of daily returns and closes on SPY's days for the Lab and the
     Price and risk tab. Private only (Tiingo)."""
     spy_rows = quant.closes(prices, quant.BENCHMARK)
-    days = [d for d, *_ in spy_rows][-(RETURN_DAYS + 1):]
+    calendar = [d for d, *_ in spy_rows]
+    days = calendar[-(RETURN_DAYS + 1):]
     out = {"days": days, "spy": [r(c, 2) for d, c, *_ in spy_rows][-(RETURN_DAYS + 1):], "co": {}}
     for t in tickers:
         s = quant.stats_for(prices, t)
-        rets = quant.daily_returns(quant.closes(prices, t))
-        closes = {d: c for d, c, *_ in quant.closes(prices, t)}
+        rows = quant.closes(prices, t)
+        rets = quant.daily_returns(rows, calendar=calendar)
+        closes = {d: c for d, c, *_ in rows}
         out["co"][t] = {k: (r(v) if isinstance(v, float) else v) for k, v in s.items() if k not in ("drawdown_1y", "drawdown_all")}
         for k in ("drawdown_1y", "drawdown_all"):
             dd = s[k]
