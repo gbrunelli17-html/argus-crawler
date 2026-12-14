@@ -60,6 +60,13 @@ class PublishTests(unittest.TestCase):
         self.assertEqual([f["title"] for f in examples], list("abc"))
         self.assertEqual(examples[0]["numbers"], [["n", 1]])
 
+    def test_examples_prefer_whole_sentences_over_filing_quotes(self):
+        rows = [dict(t="AAA", d="2026-01-01", rule=r, title=r, text="Example", link="https://example.org",
+                     nums=[], s="high") for r in ["red_flag", "b", "c", "d"]]
+        data = dict(public=True, cos=[{}], filingCount=7, findings=rows, made="2026-01-02")
+        _, examples = publish.landing_data('<script id="siteData">' + json.dumps(data) + '</script>')
+        self.assertEqual([f["title"] for f in examples], ["b", "c", "d"])
+
     @patch("publish.subprocess.check_output")
     @patch("publish.subprocess.run")
     @patch("publish.build")

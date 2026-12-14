@@ -112,6 +112,12 @@ class LandingTests(unittest.TestCase):
         self.assertIn('src="media/argus-promo.mp4"', html)
         self.assertNotIn("autoplay", html.lower())
 
+    def test_poster_shows_before_the_video_plays(self):
+        html = self._build(poster="media/argus-promo.jpg")
+        self.assertIn('poster="media/argus-promo.jpg"', html)
+        self.assertNotIn("poster=", self._build())                                  # no poster given
+        self.assertNotIn("poster=", self._build(video=None, poster="media/x.jpg"))  # no video, no poster
+
     def test_omits_video_block_when_none(self):
         html = self._build(video=None)
         self.assertNotIn("<video", html)

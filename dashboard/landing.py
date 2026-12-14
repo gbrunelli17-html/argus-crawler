@@ -283,7 +283,7 @@ a { color: inherit; }
   border-top: 1px solid var(--rule);
 }
 .lp-src-row {
-  display: grid; grid-template-columns: minmax(210px, 1.1fr) minmax(0, 1.4fr) minmax(0, 1.2fr) 180px;
+  display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(150px, 220px);
   gap: var(--s3) var(--s5); align-items: baseline;
   padding: 16px 0; border-bottom: 1px solid var(--rule);
 }
@@ -293,7 +293,7 @@ a { color: inherit; }
 .lp-licence {
   display: inline-block; font-size: 12px; color: var(--muted);
   border: 1px solid var(--rule2); border-radius: 5px;
-  padding: 2px 8px; white-space: nowrap; justify-self: end;
+  padding: 2px 8px; justify-self: end; text-align: right; max-width: 100%;   /* long licence lines wrap in their own column */
 }
 
 /* ---------- what it never does ---------- */
@@ -346,7 +346,7 @@ a { color: inherit; }
   .lp-stat:nth-child(3n) { border-right: 0; }
   .lp-cards { grid-template-columns: minmax(0, 1fr); }
   .lp-src-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .lp-licence { justify-self: start; margin-top: 4px; }
+  .lp-licence { justify-self: start; text-align: left; margin-top: 4px; }
 }
 @media (max-width: 600px) {
   .lp-wrap { padding: 0 var(--s4); }
@@ -486,6 +486,7 @@ def write_landing(
     findings: list[dict],
     sources: list[dict],
     video: str | None,
+    poster: str | None = None,
 ) -> pathlib.Path:
     """Build the self-contained public landing page at out_dir/index.html and return its path."""
     out_path = pathlib.Path(out_dir)
@@ -502,6 +503,9 @@ def write_landing(
     )
 
     video_src = _safe_media_path(video)
+    # A still from the video shown before it plays, so the box isn't an empty dark frame.
+    poster_src = _safe_media_path(poster) if video_src else None
+    poster_attr = f' poster="{_esc(poster_src)}"' if poster_src else ""
     video_section = ""
     if video_src:
         video_section = (
@@ -514,7 +518,7 @@ def write_landing(
             '\n        </div>'
             '\n      </div>'
             '\n      <div class="lp-video-frame">'
-            f'\n        <video controls playsinline preload="metadata" src="{_esc(video_src)}"></video>'
+            f'\n        <video controls playsinline preload="metadata" src="{_esc(video_src)}"{poster_attr}></video>'
             '\n      </div>'
             '\n    </div>'
             '\n  </section>'

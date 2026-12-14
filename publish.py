@@ -15,6 +15,7 @@ import check_public
 ROOT = Path(__file__).resolve().parent
 SITE = ROOT / "site"
 VIDEO = "media/argus-promo.mp4"
+POSTER = "media/argus-promo.jpg"   # first frame people see before pressing play
 LICENCES = ("Inter-OFL.txt", "lightweight-charts-LICENSE", "uPlot-LICENSE")
 NOTICE = "TradingView Lightweight Charts™\nCopyright (с) 2024 TradingView, Inc. https://www.tradingview.com/"
 
@@ -63,8 +64,11 @@ def landing_data(page):
     high = [f for f in data["findings"] if f["s"] == "high"]
     counts = dict(companies=len(data["cos"]), filings=data["filingCount"], findings=len(data["findings"]),
                   high=len(high), sources=len(SOURCES), updated=data["made"])
+    # Quotes cut from a filing's text can start mid-word, so the three examples prefer findings that are
+    # whole sentences; a quote is used only if there aren't three others.
+    high_sorted = [f for f in high if f["rule"] != "red_flag"] + [f for f in high if f["rule"] == "red_flag"]
     first, rest = {}, []
-    for f in high:
+    for f in high_sorted:
         if f["rule"] in first:
             rest.append(f)
         else:
@@ -91,7 +95,7 @@ def credits(folder):
     (folder / "index.html").write_text("\n".join(parts), encoding="utf-8")
 
 
-def landing(folder, counts, findings, video):
+def landing(folder, counts, findings, video, poster=None):
     try:
         from dashboard.landing import write_landing
     except ModuleNotFoundError as error:
@@ -102,7 +106,7 @@ def landing(folder, counts, findings, video):
             '<a href="app/">Dashboard</a> · <a href="credits/">Credits</a>', encoding="utf-8")
         print("[ARGUS] Temporary landing page (dashboard.landing missing).")
         return
-    write_landing(folder, counts=counts, findings=findings, sources=SOURCES, video=video)
+    write_landing(folder, counts=counts, findings=findings, sources=SOURCES, video=video, poster=poster)
 
 
 def build():
@@ -121,7 +125,11 @@ def build():
         shutil.copyfile(video, SITE / VIDEO)
     else:
         print("[ARGUS] Public promo video missing. Building without video.")
-    landing(SITE, counts, examples, VIDEO if has_video else None)
+    poster = ROOT / "data/video/argus-promo-public.jpg"
+    has_poster = has_video and poster.is_file()
+    if has_poster:
+        shutil.copyfile(poster, SITE / POSTER)
+    landing(SITE, counts, examples, VIDEO if has_video else None, POSTER if has_poster else None)
 
 
 def gate(folder, env_file):
@@ -135,10 +143,13 @@ def gate(folder, env_file):
             continue
         if path.is_dir():
             continue
-        if relative.as_posix() == VIDEO:
-            original = ROOT / "data/video/argus-promo-public.mp4"
+        # The only binary files allowed are the video and its poster, and each must be byte-for-byte the
+        # owner's own copy in data/video/ (so nothing else can ride along unread).
+        binaries = {VIDEO: "argus-promo-public.mp4", POSTER: "argus-promo-public.jpg"}
+        if relative.as_posix() in binaries:
+            original = ROOT / "data/video" / binaries[relative.as_posix()]
             if not original.is_file() or not filecmp.cmp(path, original, shallow=False):
-                failures.append(f"{relative}: unexpected video")
+                failures.append(f"{relative}: unexpected media file")
             continue
         body = path.read_text(encoding="utf-8")
         checked += 1
