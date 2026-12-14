@@ -51,14 +51,23 @@ class Store:
         self.folder, self.private, self._cache = Path(folder), private, {}
 
     def load(self, name):
-        if name not in self._cache:
-            path = self.folder / name
-            try:
-                self._cache[name] = json.loads(path.read_text()) if path.exists() else {}
-            except (OSError, ValueError):
-                print(f"{name} couldn't be read", file=sys.stderr)
-                self._cache[name] = {}
-        return self._cache[name]
+        path = self.folder / name
+        try:
+            st = path.stat()
+            stamp = (st.st_mtime_ns, st.st_size)
+        except OSError:
+            self._cache.pop(name, None)
+            return {}
+        cached = self._cache.get(name)
+        if cached and cached[0] == stamp:
+            return cached[1]
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, ValueError):
+            print(f"[ARGUS] {name} couldn't be read", file=sys.stderr)
+            return cached[1] if cached else {}
+        self._cache[name] = (stamp, data)
+        return data
 
     def filings(self):
         return self.load("filings.json").get("filings") or []

@@ -1,6 +1,0 @@
-[mcp_servers.sec-crawler-private]
-command = "python3"
-args = [
-    "/Users/giobrunelli/Coding/Projects/sec-crawler/mcp_server.py",
-    "--private",
-]

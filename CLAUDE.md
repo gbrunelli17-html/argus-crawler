@@ -1,13 +1,13 @@
-# SEC crawler: rules for AI coding sessions
+# Argus: rules for AI coding sessions
 
 Claude Code reads this file at the start of every session in this folder. Keep it short and true.
 
 ## What this is
 A Python tool that watches 61 companies (`watchlist.txt`, read by `watchlist.py` into `SECTORS`), reads their SEC filings and outside data,
 finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
-- `sec_crawler.py`: fetching (SEC via `get()`), the main check, the command-line entry points
-- `page.py`: formatting and `write_dashboard()` (handed back out as `sec_crawler.write_dashboard`; load it through `sec_crawler`)
-- `schedule.py`: `install`/`status`/`remove` a daily launchd job (Mac) that runs `sec_crawler.py --daily` (the check, then the simulated paper step, its weekly summary in `data/paper/weekly/` and a notification); logs in `logs/`
+- `argus_crawler.py` (with `sec_crawler.py` compat shim, `./argus` CLI, and `Argus.command` launcher): fetching (SEC via `get()`), the main check, the command-line entry points
+- `page.py`: formatting and `write_dashboard()` (handed back out as `argus_crawler.write_dashboard`; load it through `argus_crawler`)
+- `schedule.py`: `install`/`status`/`remove` a daily launchd job (`com.argus.daily`, Mac) that runs `argus_crawler.py --daily` (the check, then the simulated paper step, its weekly summary in `data/paper/weekly/` and a notification); logs in `logs/`
 - `server.py`: `--serve`, the local server (127.0.0.1 only) that serves the dashboard and fresh FRED numbers
 - `predictions.py`: paper predictions (written RULES table, append-only log, scoring vs "always up" / "repeat the last move");
   shown only by `dashboard/predictions_view.py` on the private page
@@ -109,10 +109,10 @@ The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 - Secrets live in `.env` only (git-ignored). Never put the owner's email or keys in code, commands or commits.
 
 ## Commands
-- `python3 sec_crawler.py` (check once), `python3 sec_crawler.py --loop` (keep checking),
-  `python3 sec_crawler.py --serve` (dashboard at http://127.0.0.1:8000 with fresh FRED numbers; add `--loop` to keep checking)
+- `argus` / `python3 argus_crawler.py` (check once), `argus --loop` (keep checking),
+  `argus --serve` (dashboard at http://127.0.0.1:8000 with fresh FRED numbers; add `--loop` to keep checking)
 - `python3 -m findings` (print findings from saved data, no internet)
-- `python3 sec_crawler.py --public` (public/index.html for a website: no FINRA, no FRED; it refuses to save if FINRA gets in)
+- `argus --public` (public/index.html for a website: no FINRA, no FRED; it refuses to save if FINRA gets in)
 - `python3 check_public.py` (builds the public copy and checks it for anything private; never uploads)
 - `python3 readme_numbers.py` (refresh the README's "What it found" counts; counts only, never FINRA/FRED values)
 - `python3 -m paper` (live paper, simulated), `python3 -m paper --backtest`, `python3 research/event_study.py`

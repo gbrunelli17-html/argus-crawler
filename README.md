@@ -183,10 +183,12 @@ argus-crawler/
 ├── argus_crawler.py           # Main crawler, SEC gateway, check loop, CLI entry point
 ├── sec_crawler.py             # Backward-compatibility shim aliasing argus_crawler
 ├── Argus.command              # macOS Finder launcher (--serve)
+├── pyproject.toml             # Package metadata and `argus` console script
+├── .env.example               # Environment variable template
 ├── page.py                    # Dashboard HTML builder and formatters
 ├── server.py                  # Local 127.0.0.1 HTTP server (FRED live + Run panel)
 ├── schedule.py                # macOS launchd daily scheduler (com.argus.daily)
-├── mcp_server.py              # Read-only stdio MCP server (stdlib only)
+├── mcp_server.py              # Read-only stdio MCP server (stdlib only, auto-refreshing cache)
 ├── notes.py                   # Markdown notes exporter
 ├── check_public.py            # Public build generator and privacy auditor
 ├── readme_numbers.py          # Refreshes README counts from saved data
@@ -196,9 +198,9 @@ argus-crawler/
 ├── sources/                   # Data source adapters (SEC, Treasury, ECB, CFTC, EIA, etc.)
 ├── research/                  # Point-in-time replay and event study scripts
 ├── paper/                     # Simulated paper trading engine and weekly summaries
-├── docs/                      # Architecture docs, design specs, and brand SVGs (docs/brand/)
+├── docs/                      # Architecture docs, quant math, and brand SVGs (docs/brand/)
 ├── data/                      # Local JSON/JSONL caches (git-ignored)
-└── tests/                     # 700 tests, all on made-up data
+└── tests/                     # 707 tests, all on made-up data
 ```
 
 ---
@@ -217,7 +219,7 @@ argus-crawler/
 All tests run offline against synthetic data:
 
 ```bash
-python3 -m unittest discover tests -v   # run the tests (700 of them, all on made-up data)
+python3 -m unittest discover tests -v   # run the tests (707 of them, all on made-up data)
 ```
 
 ---

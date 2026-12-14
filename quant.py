@@ -29,16 +29,22 @@ def closes(store, ticker):
     return [(d, v["c"], v.get("div") or 0.0, v.get("split") or 1.0) for d, v in sorted(days.items()) if v.get("c")]
 
 
-def daily_returns(rows):
+def daily_returns(rows, calendar=None):
     """{day: return} between back-to-back saved days, as total returns:
 
         return = (close today + dividend today) x split today / close yesterday - 1
 
     The split factor puts today's close back on yesterday's share count (a 10-for-1 split makes the close 10 times
     smaller; times 10, it compares with yesterday's again). The dividend is added back, so paying one isn't a loss.
-    A gap in the saved days (a missing day) makes the next return span it; sources/prices.coverage counts those."""
+    When `calendar` (ordered trading days, e.g. SPY's) is supplied, a return is emitted only when `d0` is the
+    immediately preceding trading day in `calendar`, preventing multi-day gaps from being mixed with 1-day returns."""
+    pos = {d: i for i, d in enumerate(calendar)} if calendar else None
     out = {}
     for (d0, c0, _, _), (d1, c1, div, split) in zip(rows, rows[1:]):
+        if pos is not None:
+            i0, i1 = pos.get(d0), pos.get(d1)
+            if i0 is None or i1 is None or i1 - i0 != 1:
+                continue
         if c0 > 0:
             out[d1] = (c1 + div) * split / c0 - 1
     return out
@@ -138,8 +144,10 @@ def total_return(returns, last):
 def stats_for(store, ticker, rf_year=0.0):
     """Every number the Company page shows for one ticker. Values that can't be worked out are None."""
     rows = closes(store, ticker)
-    r = daily_returns(rows)
-    spy = daily_returns(closes(store, BENCHMARK))
+    spy_rows = closes(store, BENCHMARK)
+    cal = [d for d, *_ in spy_rows] if spy_rows else None
+    r = daily_returns(rows, calendar=cal)
+    spy = daily_returns(spy_rows)
     dd = max_drawdown({d: x for d, x in r.items() if d >= (sorted(r)[-YEAR] if len(r) >= YEAR else "")})
     return {
         "ticker": ticker, "days": len(rows), "first": rows[0][0] if rows else None, "last": rows[-1][0] if rows else None,
@@ -153,7 +161,9 @@ def stats_for(store, ticker, rf_year=0.0):
 
 def correlation_matrix(store, tickers):
     """{(a, b): correlation} for every pair (a before b in the list). Blank pairs (too few days) are None."""
-    rets = {t: daily_returns(closes(store, t)) for t in tickers}
+    spy_rows = closes(store, BENCHMARK)
+    cal = [d for d, *_ in spy_rows] if spy_rows else None
+    rets = {t: daily_returns(closes(store, t), calendar=cal) for t in tickers}
     return {(a, b): correlation(rets[a], rets[b]) for i, a in enumerate(tickers) for b in tickers[i + 1:]}
 
 

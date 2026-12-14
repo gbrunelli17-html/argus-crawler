@@ -53,6 +53,7 @@ def simulate(orders, store, trading_days, start=None, cash=S.START_CASH):
             by_day.setdefault(o["fill_day"], []).append(o)
     positions, trades, equity_rows, last_close = {}, [], [], {}
     cost = S.cost_rate()
+    spy_tr, spy_prev = 1.0, None
 
     def price(t, d, k):
         return ((closes.get(t) or {}).get(d) or {}).get(k)
@@ -61,13 +62,23 @@ def simulate(orders, store, trading_days, start=None, cash=S.START_CASH):
         return cash + sum(p["shares"] * last_close.get(t, p["entry"]) for t, p in positions.items())
 
     for i, d in enumerate(days):
-        # Prices and opens are reported on the post-split share basis. Adjust holdings
-        # before any stop or scheduled exit uses today's open.
+        # 0. Corporate actions before the open:
+        #    - Prices and opens are reported on the post-split share basis, so adjust shares, entry,
+        #      and last_close consistently before any stop check, exit, or equity sizing.
+        #    - Ex-dividend entitlement belongs to holders entering day `d` (held at prior close),
+        #      not to positions newly opened on `d`.
         for t, p in positions.items():
-            split = (closes.get(t) or {}).get(d, {}).get("split") or 1.0
+            day = (closes.get(t) or {}).get(d) or {}
+            split = day.get("split") or 1.0
             if split != 1:
                 p["shares"] *= split
                 p["entry"] /= split
+                if t in last_close:
+                    last_close[t] /= split
+            if day.get("div"):
+                payout = p["shares"] * day["div"]
+                cash += payout
+                p["div_total"] = p.get("div_total", 0.0) + payout
         # 1. closes at the open
         for t in list(positions):
             p = positions[t]
@@ -77,10 +88,13 @@ def simulate(orders, store, trading_days, start=None, cash=S.START_CASH):
             if (due or stopped) and o:
                 fill = o * (1 - cost)
                 cash += p["shares"] * fill - S.COMMISSION
+                price_pnl = p["shares"] * (fill - p["entry"]) - S.COMMISSION * 2
+                div_pnl = p.get("div_total", 0.0)
                 trades.append({"kind": "close", "day": d, "ticker": t, "id": p["id"], "shares": p["shares"],
                                "price": round(fill, 4), "open": o, "costs": round(p["shares"] * o * cost + S.COMMISSION, 2),
                                "why": "stop: last close 15%+ under the entry" if stopped and not due else f"held {S.HOLD_DAYS} trading days",
-                               "pnl": round(p["shares"] * (fill - p["entry"]) - S.COMMISSION * 2, 2)})
+                               "price_pnl": round(price_pnl, 2), "dividends": round(div_pnl, 2),
+                               "pnl": round(price_pnl + div_pnl, 2)})
                 del positions[t]
         # 2. opens at the open
         for o_ in by_day.get(d, []):
@@ -101,34 +115,45 @@ def simulate(orders, store, trading_days, start=None, cash=S.START_CASH):
                 trades.append({**base, "kind": "skipped", "skip": skip})
                 continue
             cash -= shares * fill + S.COMMISSION
-            positions[t] = {"id": o_["id"], "shares": shares, "entry": fill, "opened": d, "opened_i": i, "sector": o_["sector"]}
+            positions[t] = {"id": o_["id"], "shares": shares, "entry": fill, "opened": d, "opened_i": i,
+                            "sector": o_["sector"], "div_total": 0.0}
             trades.append({**base, "shares": shares, "price": round(fill, 4), "open": o,
                            "costs": round(shares * o * cost + S.COMMISSION, 2)})
-        # 3. at the close: dividends, splits, marks
+        # 3. at the close: mark positions and SPY total-return benchmark
         for t, p in positions.items():
             day = (closes.get(t) or {}).get(d) or {}
-            if day.get("div"):
-                cash += p["shares"] * day["div"]
             if day.get("c"):
                 last_close[t] = day["c"]
+        spy_day = (closes.get("SPY") or {}).get(d) or {}
+        spy_c = spy_day.get("c")
+        if spy_c:
+            if spy_prev:
+                spy_tr *= (spy_c + (spy_day.get("div") or 0.0)) * (spy_day.get("split") or 1.0) / spy_prev
+            spy_prev = spy_c
         equity_rows.append({"day": d, "equity": round(equity_now(), 2), "cash": round(cash, 2),
-                            "positions": len(positions), "spy": price("SPY", d, "c")})
+                            "positions": len(positions), "spy": spy_c, "spy_tr": round(spy_tr, 6) if spy_c else None})
     return {"trades": trades, "equity": equity_rows, "cash": cash,
             "positions": {t: {k: v for k, v in p.items() if k != "opened_i"} for t, p in positions.items()}}
 
 
 def summary(result):
-    """Headline numbers for the Paper page: return vs SPY over the same days, Sharpe, max drawdown, trade counts."""
+    """Headline numbers for the Paper page: return vs SPY total return over the same days, Sharpe, max drawdown, trade counts."""
     import quant
     eq = result["equity"]
     if len(eq) < 2:
         return {"days": len(eq)}
-    rets = {b["day"]: b["equity"] / a["equity"] - 1 for a, b in zip(eq, eq[1:]) if a["equity"]}
-    spy = [r for r in eq if r["spy"]]
+    rets = {eq[0]["day"]: eq[0]["equity"] / S.START_CASH - 1} if S.START_CASH else {}
+    for a, b in zip(eq, eq[1:]):
+        if a["equity"]:
+            rets[b["day"]] = b["equity"] / a["equity"] - 1
+    spy_tr = [r for r in eq if r.get("spy_tr")]
+    spy = [r for r in eq if r.get("spy")]
+    spy_ret = (spy_tr[-1]["spy_tr"] / spy_tr[0]["spy_tr"] - 1 if len(spy_tr) >= 2 else
+               spy[-1]["spy"] / spy[0]["spy"] - 1 if len(spy) >= 2 else None)
     closed = [t for t in result["trades"] if t["kind"] == "close"]
     return {"days": len(eq), "first": eq[0]["day"], "last": eq[-1]["day"],
             "start": S.START_CASH, "equity": eq[-1]["equity"], "return": eq[-1]["equity"] / S.START_CASH - 1,
-            "spy_return": spy[-1]["spy"] / spy[0]["spy"] - 1 if len(spy) >= 2 else None,
+            "spy_return": spy_ret,
             "sharpe": quant.sharpe(rets, 0.0, last=len(rets), min_days=20), "drawdown": quant.max_drawdown(rets),
             "opened": sum(1 for t in result["trades"] if t["kind"] == "open"), "closed": len(closed),
             "skipped": sum(1 for t in result["trades"] if t["kind"] == "skipped"),

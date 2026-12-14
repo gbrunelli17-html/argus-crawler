@@ -13,13 +13,15 @@ notes/
 # Python clutter
 __pycache__/
 *.pyc
+*.egg-info/
 .DS_Store
 public/
 .vercel/
 data-backup-overnight/
 
-# brainstorm mockups (local only)
+# brainstorm mockups and local tool configs (local only)
 .superpowers/
+.codex/
 
 # built from Tiingo prices (internal use only) and simulated paper results: kept off the public repo until the owner decides
 docs/quant-report.md

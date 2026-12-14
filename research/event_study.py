@@ -55,10 +55,12 @@ def window_return(rows, start, days):
     rows: [(day, open, close, dividend, split), ...] oldest first."""
     if start + days > len(rows):
         return None
-    d0, o, c, div, _ = rows[start]
+    d0, o, c, _, _ = rows[start]
     if not o or not c:
         return None
-    value = (c + div) / o
+    # A buyer at the open on an ex-dividend date is not entitled to that day's distribution;
+    # dividends are credited only on subsequent days held into the ex-date.
+    value = c / o
     for i in range(start + 1, start + days):
         prev, (_, _, c1, div1, split1) = rows[i - 1][2], rows[i]
         if not prev or not c1:

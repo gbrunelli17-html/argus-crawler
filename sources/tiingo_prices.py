@@ -42,6 +42,7 @@ from sources.prices import merge_day
 URL = "https://api.tiingo.com/tiingo/daily/{}/prices"
 PAST_DAYS = 1830     # calendar days of history: five years (decision 5), one request per ticker
 GAP_WEEKDAYS = 3     # a longer run of weekdays with no saved price is a gap worth filling (holidays are shorter)
+ENRICH_DAYS = 5      # once a full trading week of non-Tiingo (Finnhub-only) days builds up, enrich volume/splits/divs
 BUDGET = 40          # requests a check, under the free plan's 50 an hour
 WAIT = 1.2           # seconds between requests
 
@@ -107,12 +108,18 @@ def wanted(store, tickers, today):
         if full.get(t) != PAST_DAYS:   # the whole past, once (never today: its row may be corrected until 8 PM New York)
             out.append((t, (today - timedelta(days=PAST_DAYS)).isoformat(), prev_weekday(today).isoformat()))
             continue   # that one request covers every gap too
-        days = sorted(date.fromisoformat(d) for d in ((store.get("closes") or {}).get(t) or {}))
+        days_map = (store.get("closes") or {}).get(t) or {}
+        days = sorted(date.fromisoformat(d) for d in days_map)
         # gaps between saved days, and from the newest saved day to the last weekday before today
         edges = days + ([prev_weekday(today) + timedelta(days=1)] if days else [])
         for a, b in zip(edges, edges[1:]):
             if weekdays_between(a, b) > GAP_WEEKDAYS:
                 out.append((t, (a + timedelta(days=1)).isoformat(), (b - timedelta(days=1)).isoformat()))
+        # enrich recent Finnhub-only days (missing volume, dividends, splits) once a full week builds up
+        cutoff = prev_weekday(today).isoformat()
+        unenriched = sorted(d for d, v in days_map.items() if d <= cutoff and v.get("src") != "tiingo" and v.get("v") is None)
+        if len(unenriched) >= ENRICH_DAYS:
+            out.append((t, unenriched[0], unenriched[-1]))
     asked = (store.get("tiingo_asked") or {})
     return [w for w in out if f"{w[1]}..{w[2]}" not in asked.get(w[0], [])]   # a stretch already asked isn't asked again
 
