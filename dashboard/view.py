@@ -90,38 +90,48 @@ def svg(width, height, label, body):
             + "".join(body) + "</svg>")
 
 
+def _n(x):
+    """Format an SVG coordinate to 1 decimal place, dropping redundant trailing '.0'."""
+    s = f"{x:.1f}"
+    s = s[:-2] if s.endswith(".0") else s
+    return "0" if s == "-0" else s
+
+
 def text(x, y, s, cls="", anc="start"):
-    return f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{anc}" class="{cls}">{e(s)}</text>'
+    a = f' text-anchor="{anc}"' if anc and anc != "start" else ""
+    c = f' class="{cls}"' if cls else ""
+    return f'<text x="{_n(x)}" y="{_n(y)}"{a}{c}>{e(s)}</text>'
 
 
 def mark(inner, tip, attrs=""):
     """Wraps a mark so hovering or tabbing to it shows a tooltip. The transparent circle around
     it is a bigger target, so you don't have to land exactly on a small dot."""
-    return f'<g class="mk" data-tip="{e(tip)}" tabindex="0" {attrs}>{inner}</g>'
+    a = f" {attrs}" if attrs else ""
+    return f'<g class="mk" data-tip="{e(tip)}" tabindex="0"{a}>{inner}</g>'
 
 
 def dot(x, y, r, color, tip, attrs=""):
-    # the 2px ring in the card color keeps overlapping dots readable
-    return mark(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{max(r + 6, 12):.1f}" fill="transparent"/>'
-                f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="{color}" stroke="var(--card)" stroke-width="2"/>', tip, attrs)
+    # the 2px ring in the card color keeps overlapping dots readable (styled once via .vz .pt / .vz .hit in CSS)
+    return mark(f'<circle cx="{_n(x)}" cy="{_n(y)}" r="{_n(max(r + 6, 12))}" class="hit"/>'
+                f'<circle cx="{_n(x)}" cy="{_n(y)}" r="{_n(r)}" fill="{color}" class="pt"/>', tip, attrs)
 
 
 def triangle(x, y, r, up, color, tip):
     h = r * 1.15
-    pts = (f"{x:.1f},{y - h:.1f} {x - r:.1f},{y + h * .6:.1f} {x + r:.1f},{y + h * .6:.1f}" if up else
-           f"{x:.1f},{y + h:.1f} {x - r:.1f},{y - h * .6:.1f} {x + r:.1f},{y - h * .6:.1f}")
-    return mark(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{max(r + 6, 12):.1f}" fill="transparent"/>'
-                f'<polygon points="{pts}" fill="{color}" stroke="var(--card)" stroke-width="2" stroke-linejoin="round"/>', tip)
+    pts = (f"{_n(x)},{_n(y - h)} {_n(x - r)},{_n(y + h * .6)} {_n(x + r)},{_n(y + h * .6)}" if up else
+           f"{_n(x)},{_n(y + h)} {_n(x - r)},{_n(y - h * .6)} {_n(x + r)},{_n(y - h * .6)}")
+    return mark(f'<circle cx="{_n(x)}" cy="{_n(y)}" r="{_n(max(r + 6, 12))}" class="hit"/>'
+                f'<polygon points="{pts}" fill="{color}" class="pt"/>', tip)
 
 
 def hbar(x0, x1, y, h, color, tip):
     """A horizontal bar from the zero line x0 to x1: square at zero, 4px rounded at the data end."""
     r = min(4, abs(x1 - x0), h / 2)
     if x1 >= x0:
-        d = f"M{x0:.1f},{y:.1f} H{x1 - r:.1f} Q{x1:.1f},{y:.1f} {x1:.1f},{y + r:.1f} V{y + h - r:.1f} Q{x1:.1f},{y + h:.1f} {x1 - r:.1f},{y + h:.1f} H{x0:.1f} Z"
+        d = f"M{_n(x0)},{_n(y)} H{_n(x1 - r)} Q{_n(x1)},{_n(y)} {_n(x1)},{_n(y + r)} V{_n(y + h - r)} Q{_n(x1)},{_n(y + h)} {_n(x1 - r)},{_n(y + h)} H{_n(x0)} Z"
     else:
-        d = f"M{x0:.1f},{y:.1f} H{x1 + r:.1f} Q{x1:.1f},{y:.1f} {x1:.1f},{y + r:.1f} V{y + h - r:.1f} Q{x1:.1f},{y + h:.1f} {x1 + r:.1f},{y + h:.1f} H{x0:.1f} Z"
-    return mark(f'<rect x="{min(x0, x1) - 2:.1f}" y="{y - 4:.1f}" width="{abs(x1 - x0) + 4:.1f}" height="{h + 8:.1f}" fill="transparent"/>'
+        d = f"M{_n(x0)},{_n(y)} H{_n(x1 + r)} Q{_n(x1)},{_n(y)} {_n(x1)},{_n(y + r)} V{_n(y + h - r)} Q{_n(x1)},{_n(y + h)} {_n(x1 + r)},{_n(y + h)} H{_n(x0)} Z"
+    return mark(f'<rect x="{_n(min(x0, x1) - 2)}" y="{_n(y - 4)}" width="{_n(abs(x1 - x0) + 4)}" height="{_n(h + 8)}" class="hit"/>'
                 f'<path d="{d}" fill="{color}"/>', tip)
 
 
@@ -1347,6 +1357,7 @@ CSS = r"""
 .smpanel svg { width: 100%; height: auto; }
 .vz .grid { stroke:var(--line); stroke-width:1; } .vz .ref0 { stroke:var(--line2); stroke-width:1; }
   .vz .ref, .vz .med { stroke:var(--text); stroke-width:1.5; }
+  .vz .hit { fill:transparent; } .vz .pt { stroke:var(--card); stroke-width:2; } .vz polygon.pt { stroke-linejoin:round; }
   .vz .mk { cursor:default; outline:none; } .vz .mk:focus-visible circle:last-child, .vz .mk:focus-visible polygon { stroke:var(--text); }
   .vz .frow.dim, .vz .mk.dim { opacity:.18; } .vtable tr.dim { display:none; }
   .vlegend { display:flex; gap:14px; font-size:12px; color:var(--dim); margin-bottom:4px; } .vlegend i { font-style:normal; }
@@ -1572,15 +1583,18 @@ JS = r"""
     x.asked = words.slice(); x.words = words.slice();
     x.missing = words.filter(w => !it.hits.some(h => h.word === w));
     if (!keep.size) return x;
+    const hitByK = Object.fromEntries((it.hits || []).map(h => [h.k, h]));
+    const hitOf = v => v.h || hitByK[v.k];
     const near = new Set();
-    it.view.forEach((v, i) => { if (v.type === "hit" && keep.has(v.h.k)) for (let j = i - 2; j <= i + 2; j++) near.add(j); });
+    it.view.forEach((v, i) => { const hh = v.type === "hit" ? hitOf(v) : null; if (hh && keep.has(hh.k)) for (let j = i - 2; j <= i + 2; j++) near.add(j); });
     const view = []; let lastI = -2, page = null;
     it.view.forEach((v, i) => {
       if (v.type === "page") { page = v; return; }   // a page marker goes in only if a kept line follows it
       if (v.type === "gap" || !near.has(i)) return;
       if (page) { view.push(page); page = null; } else if (i !== lastI + 1 && view.length) view.push({ type: "gap" });
       // another hit nearby is just context here
-      view.push(v.type === "hit" && !keep.has(v.h.k) ? { type: "ctx", text: (v.h.line || v.h.label || "").slice(0, 160) } : v);
+      const hh = v.type === "hit" ? hitOf(v) : null;
+      view.push(hh && !keep.has(hh.k) ? { type: "ctx", text: (hh.line || hh.label || "").slice(0, 160) } : v);
       lastI = i;
     });
     x.view = view;

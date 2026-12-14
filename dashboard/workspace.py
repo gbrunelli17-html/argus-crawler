@@ -62,6 +62,94 @@ def r4(x):
     return None if x is None else round(float(x), 4)
 
 
+def pack_px(px):
+    """Pack wsData.px for the HTML file: one shared date calendar instead of 61 copies, and OHLC stored as
+    integer cents (delta-encoded closes, and O/H/L as cent offsets from each day's close). The UI displays
+    prices to 2 decimals via money(), so cent precision changes nothing on screen."""
+    if not px:
+        return {}
+    cal = sorted({d for p in px.values() for d in p.get("d") or ()})
+    cal_idx = {d: i for i, d in enumerate(cal)}
+    co = {}
+    for t, p in px.items():
+        ds = p.get("d") or []
+        have = set(ds)
+        miss = [i for i, d in enumerate(cal) if d not in have]
+        prev = 0
+        c_cents, c_deltas = [], []
+        for x in p.get("c") or ():
+            if x is None:
+                c_cents.append(None)
+                c_deltas.append(None)
+            else:
+                v = round(x * 100)
+                c_cents.append(v)
+                c_deltas.append(v - prev)
+                prev = v
+        def rel(arr):
+            if not arr or all(x is None for x in arr):
+                return None
+            return [None if x is None else round(x * 100) - (c_cents[k] or 0) for k, x in enumerate(arr)]
+        row = {"c": c_deltas}
+        if miss:
+            if len(miss) <= len(ds):
+                row["m"] = miss
+            else:
+                row["i"] = [cal_idx[d] for d in ds]
+        for k in ("o", "h", "l"):
+            rv = rel(p.get(k))
+            if rv is not None:
+                row[k] = rv
+        vs = p.get("v")
+        if vs and any(x is not None for x in vs):
+            row["v"] = vs
+        if p.get("pc_last") is not None:
+            row["pc_last"] = round(p["pc_last"], 2)
+        if p.get("split"):
+            row["split"] = p["split"]
+        co[t] = row
+    return {"d": cal, "co": co}
+
+
+def unpack_px(packed):
+    """Reverse of pack_px (mirrors the browser decoder in JS below; used by tests)."""
+    if not packed or "co" not in packed or not isinstance(packed.get("d"), list):
+        return packed
+    cal = packed["d"]
+    out = {}
+    for t, p in packed["co"].items():
+        if "i" in p:
+            ds = [cal[k] for k in p["i"]]
+        elif "m" in p:
+            skip = set(p["m"])
+            ds = [d for k, d in enumerate(cal) if k not in skip]
+        else:
+            ds = list(cal)
+        prev = 0
+        c_cents = []
+        for v in p["c"]:
+            if v is None:
+                c_cents.append(None)
+            else:
+                prev += v
+                c_cents.append(prev)
+        def rel(arr):
+            if arr is None:
+                return [None] * len(ds)
+            return [None if v is None else ((c_cents[k] or 0) + v) / 100 for k, v in enumerate(arr)]
+        out[t] = {
+            "d": ds,
+            "o": rel(p.get("o")),
+            "h": rel(p.get("h")),
+            "l": rel(p.get("l")),
+            "c": [None if v is None else v / 100 for v in c_cents],
+            "v": p.get("v") if p.get("v") is not None else [None] * len(ds),
+            "pc_last": p.get("pc_last"),
+            "split": p.get("split") or {},
+        }
+    return out
+
+
 HEADLINES_EACH = 40   # newest headlines kept per company
 
 
@@ -131,7 +219,8 @@ def payload(found, stats, companies, sector_of, prices, public=False, headlines=
 
 def render(data):
     """The Workspace section: the empty layout plus the data block the JavaScript draws from."""
-    blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
+    wire = {**data, "px": pack_px(data["px"])} if data.get("px") else data
+    blob = json.dumps(wire, separators=(",", ":")).replace("</", "<\\/")
     return f'''
   <div class="sec-h ws-h" id="workspace"><h2>Workspace</h2><p>One company at a glance: its price, its findings on the dates
     they happened, and its panels. ↑ and ↓ move through the watchlist.</p></div>
@@ -307,6 +396,19 @@ JS = r"""
     const dataEl = document.getElementById("wsData");
     if (!dataEl) return;
     const D = JSON.parse(dataEl.textContent);
+    // unpack prices packed by pack_px(): shared date calendar + integer cent deltas back into {d,o,h,l,c,v,pc_last,split}
+    if (D.px && D.px.co && Array.isArray(D.px.d)) {
+      const cal = D.px.d, out = {};
+      for (const [t, p] of Object.entries(D.px.co)) {
+        const d = p.i ? p.i.map(k => cal[k]) : p.m ? (() => { const skip = new Set(p.m); return cal.filter((_, k) => !skip.has(k)); })() : cal;
+        let prev = 0;
+        const cc = p.c.map(v => v == null ? null : (prev += v));
+        const rel = a => a ? a.map((v, k) => v == null ? null : ((cc[k] ?? 0) + v) / 100) : d.map(() => null);
+        out[t] = { d, c: cc.map(v => v == null ? null : v / 100), o: rel(p.o), h: rel(p.h), l: rel(p.l),
+                   v: p.v || d.map(() => null), pc_last: p.pc_last ?? null, split: p.split || {} };
+      }
+      D.px = out;
+    }
     window.wsD = D;   // the Pixel terminal's chart (dashboard/terminal.py) reads the same data instead of parsing it again
     const upCol = () => cssVar("--up") || "#2bb3a3", downCol = () => cssVar("--down") || "#f0703c";   // from the theme
     const $ = id => document.getElementById(id);

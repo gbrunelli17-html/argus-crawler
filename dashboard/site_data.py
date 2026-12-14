@@ -757,6 +757,107 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
     return data
 
 
+SEC_EDGAR_PREFIX = "https://www.sec.gov/Archives/edgar/data/"
+
+
+def _num_trim(x, n=2):
+    """Round floats to display precision; whole numbers become ints so JSON drops trailing '.0'."""
+    if x is None:
+        return None
+    v = round(float(x), n)
+    return int(v) if v == int(v) else v
+
+
+def pack(data):
+    """Return a wire-packed copy of siteData for to_script(): shared date calendars for attn/pos/rates,
+    columnar trades with display-rounded numbers and a short SEC URL prefix, stats.co.*.px omitted
+    (reconstructed in site.js from wsData.px, which holds the exact same closes), and proven-unused
+    fields stripped. Never mutates `data` in place."""
+    out = dict(data)
+
+    # 1. Wikipedia attention: one shared date calendar instead of repeating 365 dates per company.
+    attn = out.get("attn")
+    if isinstance(attn, dict) and attn.get("cos"):
+        cal = sorted({p[0] for v in attn["cos"].values() for p in (v.get("s") or ())})
+        idx = {d: i for i, d in enumerate(cal)}
+        cos = {}
+        for t, v in attn["cos"].items():
+            arr = [None] * len(cal)
+            for d, cnt in v.get("s") or ():
+                arr[idx[d]] = cnt
+            cos[t] = {"article": v["article"], "v": arr, "now": v.get("now")}
+        out["attn"] = {**attn, "d": cal, "cos": cos}
+
+    # 2. CFTC positioning: all 8 markets share the same weekly calendar.
+    pos = out.get("pos")
+    if isinstance(pos, dict) and pos.get("markets"):
+        cal = sorted({p[0] for m in pos["markets"] for p in (m.get("nets") or ())})
+        idx = {d: i for i, d in enumerate(cal)}
+        markets = []
+        for m in pos["markets"]:
+            arr = [None] * len(cal)
+            for d, val in m.get("nets") or ():
+                arr[idx[d]] = val
+            markets.append({**m, "nets": arr})
+        out["pos"] = {**pos, "d": cal, "markets": markets}
+
+    # 3. Treasury spreads: s3m and s2y share the exact same trading-day calendar.
+    rates = out.get("rates")
+    if isinstance(rates, dict) and (rates.get("s3m") or rates.get("s2y")):
+        cal = sorted({p[0] for k in ("s3m", "s2y") for p in (rates.get(k) or ())})
+        idx = {d: i for i, d in enumerate(cal)}
+        nr = {**rates, "sd": cal}
+        for k in ("s3m", "s2y"):
+            if rates.get(k):
+                arr = [None] * len(cal)
+                for d, val in rates[k]:
+                    arr[idx[d]] = val
+                nr[k] = arr
+        out["rates"] = nr
+
+    # 4. Insider trades: columnar rows, display-rounded numbers (no float noise), short SEC URL prefix.
+    tr = out.get("trades")
+    if isinstance(tr, dict) and tr:
+        packed_tr = {}
+        for t, rows in tr.items():
+            packed_tr[t] = [
+                [
+                    x["d"], x["who"], x["role"], x["buy"],
+                    _num_trim(x.get("sh"), 2),
+                    None if x.get("px") is None else round(float(x["px"]), 2),
+                    None if x.get("v") is None else round(float(x["v"])),
+                    x["plan"],
+                    ("^" + x["link"][len(SEC_EDGAR_PREFIX):]) if (x.get("link") or "").startswith(SEC_EDGAR_PREFIX) else (x.get("link") or ""),
+                ]
+                for x in rows
+            ]
+        out["trades"] = packed_tr
+
+    # 5. Stats: drop co.*.px (identical to wsData.px[t].c, rebuilt in site.js) and unused rf_year.
+    st = out.get("stats")
+    if isinstance(st, dict) and st.get("co"):
+        out["stats"] = {
+            **st,
+            "co": {t: {k: v for k, v in co.items() if k not in ("px", "rf_year")} for t, co in st["co"].items()},
+        }
+
+    # 6. Drop fields no browser script reads: stories.feeds/last, owners.top[].cik, findings[].pub.
+    if isinstance(out.get("stories"), dict):
+        out["stories"] = {
+            t: [{k: v for k, v in s.items() if k not in ("feeds", "last")} for s in ss]
+            for t, ss in out["stories"].items()
+        }
+    if isinstance(out.get("owners"), dict):
+        out["owners"] = {
+            t: {**o, "top": [{k: v for k, v in h.items() if k != "cik"} for h in o["top"]]} if o.get("top") else o
+            for t, o in out["owners"].items()
+        }
+    if isinstance(out.get("findings"), list):
+        out["findings"] = [{k: v for k, v in f.items() if k != "pub"} for f in out["findings"]]
+
+    return out
+
+
 def to_script(data):
     """The object as a <script type=application/json>, safe inside HTML."""
-    return '<script type="application/json" id="siteData">' + json.dumps(data, separators=(",", ":")).replace("</", "<\\/") + "</script>"
+    return '<script type="application/json" id="siteData">' + json.dumps(pack(data), separators=(",", ":")).replace("</", "<\\/") + "</script>"

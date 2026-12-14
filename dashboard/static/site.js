@@ -3,7 +3,70 @@
    redesign stay in the page as .blk elements; the router shows the ones each page holds (ROUTES below).
    Nothing here is sample data: a number that isn't saved shows as missing, never made up. */
 (() => {
-const D = JSON.parse(document.getElementById("siteData").textContent);
+function unpackSiteData(D) {
+  // Unpack wire-packed sections from site_data.pack() back into the plain shapes every page reads.
+  if (D.attn && Array.isArray(D.attn.d) && D.attn.cos) {
+    const cal = D.attn.d;
+    for (const v of Object.values(D.attn.cos)) {
+      if (Array.isArray(v.v) && !v.s) {
+        v.s = [];
+        for (let i = 0; i < cal.length; i++) if (v.v[i] != null) v.s.push([cal[i], v.v[i]]);
+        delete v.v;
+      }
+    }
+    delete D.attn.d;
+  }
+  if (D.pos && Array.isArray(D.pos.d) && Array.isArray(D.pos.markets)) {
+    const cal = D.pos.d;
+    for (const m of D.pos.markets) {
+      if (Array.isArray(m.nets) && m.nets.length && !Array.isArray(m.nets[0])) {
+        const pts = [];
+        for (let i = 0; i < cal.length; i++) if (m.nets[i] != null) pts.push([cal[i], m.nets[i]]);
+        m.nets = pts;
+      }
+    }
+    delete D.pos.d;
+  }
+  if (D.rates && Array.isArray(D.rates.sd)) {
+    const cal = D.rates.sd;
+    for (const k of ["s3m", "s2y"]) {
+      const a = D.rates[k];
+      if (Array.isArray(a) && a.length && !Array.isArray(a[0])) {
+        const pts = [];
+        for (let i = 0; i < cal.length; i++) if (a[i] != null) pts.push([cal[i], a[i]]);
+        D.rates[k] = pts;
+      }
+    }
+    delete D.rates.sd;
+  }
+  if (D.trades) {
+    const SEC = "https://www.sec.gov/Archives/edgar/data/";
+    for (const [t, xs] of Object.entries(D.trades)) {
+      if (Array.isArray(xs) && xs.length && Array.isArray(xs[0])) {
+        D.trades[t] = xs.map(([d, who, role, buy, sh, px, v, plan, link]) => ({
+          d, who, role, buy, sh, px, v, plan,
+          link: link && link[0] === "^" ? SEC + link.slice(1) : (link || ""),
+        }));
+      }
+    }
+  }
+  if (D.stats && D.stats.co && Array.isArray(D.stats.days)) {
+    const wsPx = window.wsD && window.wsD.px;
+    for (const [t, co] of Object.entries(D.stats.co)) {
+      if (co.px) continue;
+      const wp = wsPx && wsPx[t];
+      if (wp && wp.d && wp.c) {
+        const byDay = new Map();
+        for (let i = 0; i < wp.d.length; i++) byDay.set(wp.d[i], wp.c[i]);
+        co.px = D.stats.days.map(d => (byDay.has(d) ? byDay.get(d) : null));
+      } else {
+        co.px = D.stats.days.map(() => null);
+      }
+    }
+  }
+  return D;
+}
+const D = unpackSiteData(JSON.parse(document.getElementById("siteData").textContent));
 const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
 const REDUCE = Web.REDUCE || !(window.SETTINGS || {}).motion;
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
