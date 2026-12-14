@@ -145,7 +145,7 @@ def main():
                 found += got
                 n += len(got)
             print(f"Accounting rules: {n} findings replayed")
-    OUT.write_text(json.dumps({"made": date.today().isoformat(), "accounting": args.accounting, "findings": found}))
+    argus_crawler.save_json(OUT, {"made": date.today().isoformat(), "accounting": args.accounting, "findings": found})
     print(f"Wrote {OUT.relative_to(argus_crawler.DATA.parent)}")
 
 

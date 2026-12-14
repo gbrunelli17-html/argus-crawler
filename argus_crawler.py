@@ -298,7 +298,7 @@ def get_ciks(tickers):
         lookup = json.loads(cache.read_text())
     else:
         lookup = {row["ticker"]: row["cik_str"] for row in get("https://www.sec.gov/files/company_tickers.json").json().values()}
-        cache.write_text(json.dumps(lookup))
+        save_json(cache, lookup)
     ciks = {}
     for t in tickers:
         if t.upper() in lookup:
@@ -815,7 +815,7 @@ def refresh_headlines():
             headline_store.note_source(store, name, "failed", str(e))
             print(f"Couldn't get headlines from {name}: {str(e)[:150]}")
     headline_store.prune(store)
-    HEADLINES_FILE.write_text(json.dumps(store))
+    save_json(HEADLINES_FILE, store)
     return store
 
 
@@ -850,35 +850,35 @@ def refresh_grid_and_views(ciks):
     keyrates = load_cache(ECB_FILE)
     try:
         ecb_rates.refresh(keyrates)
-        ECB_FILE.write_text(json.dumps(keyrates))
+        save_json(ECB_FILE, keyrates)
         print(f"ECB key interest rates: {keyrates['status']['detail']}.")
     except Exception as e:
         print(f"Couldn't get the ECB key interest rates: {str(e)[:150]}")
     rates = load_cache(FX_FILE)
     try:
         new = fx.refresh(rates)
-        FX_FILE.write_text(json.dumps(rates))
+        save_json(FX_FILE, rates)
         print(f"ECB reference rates: {rates['status']['detail']} ({new} new days).")
     except Exception as e:
         print(f"Couldn't get the ECB reference rates: {str(e)[:150]}")
     positions = load_cache(COT_FILE)
     try:
         new = cot.refresh(positions)
-        COT_FILE.write_text(json.dumps(positions))
+        save_json(COT_FILE, positions)
         print(f"CFTC Commitments of Traders: {positions['status']['detail']} ({new} new weeks).")
     except Exception as e:
         print(f"Couldn't get the CFTC Commitments of Traders: {str(e)[:150]}")
     curve = load_cache(TREASURY_FILE)
     try:
         days = treasury.refresh(curve)
-        TREASURY_FILE.write_text(json.dumps(curve))
+        save_json(TREASURY_FILE, curve)
         print(f"Treasury yield curve: {curve['status']['status']}, {days} days saved.")
     except Exception as e:
         print(f"Couldn't get the Treasury yield curve: {str(e)[:150]}")
     store = load_cache(GRID_FILE)
     try:
         days = grid.refresh(store)
-        GRID_FILE.write_text(json.dumps(store))
+        save_json(GRID_FILE, store)
         print(f"Electricity demand (EIA grid monitor): {store['status']['status']}" + (f", {days} days saved." if days else f" ({store['status']['detail']})."))
     except Exception as e:
         print(f"Couldn't get EIA grid data: {eia.scrub(e, os.environ.get('EIA_API_KEY', ''))[:150]}")
@@ -886,7 +886,7 @@ def refresh_grid_and_views(ciks):
     try:
         print("Wikipedia views (Wikimedia, one request at a time)...")
         added = pageviews.refresh(views, ciks)
-        PAGEVIEWS_FILE.write_text(json.dumps(views))
+        save_json(PAGEVIEWS_FILE, views)
         print(f"Wikipedia views: {added} new days saved; {views['status']['detail']}.")
     except Exception as e:
         print(f"Couldn't get Wikipedia views: {str(e)[:150]}")
@@ -971,7 +971,7 @@ def run_check(ciks):
     try:   # an SEC source, so through get(); each quarter's file is downloaded once
         got = insider_history.refresh(history, get, {str(c).lstrip("0"): t for t, c in ciks.items()})
         if got:
-            INSIDER_HISTORY_FILE.write_text(json.dumps(history))
+            save_json(INSIDER_HISTORY_FILE, history)
         print(f"Insider history (SEC data sets): " + (f"{got} quarter(s) saved, " if got else "up to date, ")
               + f"{len(history.get('filings', {}))} Form 4s through {history.get('through')}.")
     except Exception as e:
@@ -1073,11 +1073,11 @@ def run_check(ciks):
     print(" " * 40, end="\r")   # clear the progress counter
     DOC_CACHE.clear()   # free the last company's documents
     filings = sorted(known.values(), key=lambda f: f["date"], reverse=True)
-    DATA_FILE.write_text(json.dumps({"filings": filings, "companies": companies}, indent=1))
+    save_json(DATA_FILE, {"filings": filings, "companies": companies}, indent=1)
     energy = load_cache(ENERGY_FILE)
     try:   # EIA: skipped (and shown as "key missing") without EIA_API_KEY in .env
         got = eia.refresh(energy)
-        ENERGY_FILE.write_text(json.dumps(energy))
+        save_json(ENERGY_FILE, energy)
         print(f"Oil and gas (EIA): {energy['status']['status']}" + (f", {got} series" if got else f" ({energy['status']['detail']})") + ".")
     except Exception as e:
         print(f"Couldn't get EIA oil and gas data: {eia.scrub(e, os.environ.get('EIA_API_KEY', ''))[:150]}")
@@ -1087,36 +1087,36 @@ def run_check(ciks):
     try:   # news is an outside source: if GDELT is down, the SEC part still finishes
         print("Checking news (GDELT, one request every 10 seconds)...")
         done, failed = news_source.refresh(news, list(ciks), NEWS_BUDGET_MIN,
-                                           save=lambda: NEWS_FILE.write_text(json.dumps(news, indent=1)))
-        NEWS_FILE.write_text(json.dumps(news, indent=1))
+                                           save=lambda: save_json(NEWS_FILE, news, indent=1))
+        save_json(NEWS_FILE, news, indent=1)
         print(f"News: {done} companies updated" + (f", {failed} couldn't be fetched" if failed else "") + ".")
     except Exception as e:
         print(f"Couldn't check news: {e}")
     shorts = load_cache(SHORTS_FILE)
     try:
         got = short_source.refresh(shorts, list(ciks))
-        SHORTS_FILE.write_text(json.dumps(shorts))
+        save_json(SHORTS_FILE, shorts)
         print(f"Short volume (FINRA): {got} new trading day{'s' if got != 1 else ''} saved.")
     except Exception as e:
         print(f"Couldn't check FINRA short volume: {e}")
     short_interest = load_cache(SHORT_INTEREST_FILE)
     try:   # a different number from short volume: shares sold short and not yet bought back, twice a month
         got = short_interest_source.refresh(short_interest, list(ciks))
-        SHORT_INTEREST_FILE.write_text(json.dumps(short_interest))
+        save_json(SHORT_INTEREST_FILE, short_interest)
         print(f"Short interest (FINRA): " + (f"{got} new report{'s' if got != 1 else ''} saved." if got else "already up to date."))
     except Exception as e:
         print(f"Couldn't check FINRA short interest: {e}")
     frames = load_cache(FRAMES_FILE)
     try:   # an SEC source, so it goes through get(); once a day is enough
         got = frames_source.refresh(frames, get)
-        FRAMES_FILE.write_text(json.dumps(frames))
+        save_json(FRAMES_FILE, frames)
         print(f"All large companies (SEC frames): " + (f"{got} frames saved." if got else "already up to date today."))
     except Exception as e:
         print(f"Couldn't get SEC frames: {e}")
     holdings = load_cache(HOLDINGS_13F_FILE)
     try:   # an SEC source (big funds' quarterly holdings); downloads only when the SEC publishes a new data set
         got = holdings_source.refresh(holdings, get, companies, filings)
-        HOLDINGS_13F_FILE.write_text(json.dumps(holdings))
+        save_json(HOLDINGS_13F_FILE, holdings)
         print("Big funds (SEC 13F): " + (f"{got} companies summarized ({holdings['windows'][0]})." if got else "already up to date."))
     except Exception as e:
         print(f"Couldn't get SEC 13F holdings: {e}")
@@ -1133,7 +1133,7 @@ def run_check(ciks):
                   (" (" + ", ".join(f"{n} {why}" for why, n in logged["kinds"].items()) + ")" if logged["kinds"] else "") + ".")
         except Exception as e:
             print(f"Couldn't update the findings log: {e}")
-        FINDINGS_FILE.write_text(json.dumps({"findings": found, "sector_stats": stats}, indent=1))
+        save_json(FINDINGS_FILE, {"findings": found, "sector_stats": stats}, indent=1)
         counts = {s: sum(1 for x in found if x["strength"] == s) for s in ("high", "medium", "low")}
         print(f"Findings: {len(found)} ({counts['high']} high, {counts['medium']} medium, {counts['low']} low). "
               f"Run python3 -m findings to see them.")
@@ -1187,11 +1187,11 @@ def news_only():
     print(f"{LOG_PREFIX} Filling in news from GDELT (one request every 10 seconds; it often asks to slow down)...")
     try:
         done, failed = news_source.refresh(news, TICKERS, budget_minutes=60,
-                                           save=lambda: NEWS_FILE.write_text(json.dumps(news, indent=1)))
+                                           save=lambda: save_json(NEWS_FILE, news, indent=1))
         print(f"{LOG_PREFIX} News: {done} companies updated" + (f", {failed} couldn't be fetched" if failed else "") + ".")
     except KeyboardInterrupt:
         print(f"\n{LOG_PREFIX} Stopped; saving what was fetched.")
-    NEWS_FILE.write_text(json.dumps(news, indent=1))
+    save_json(NEWS_FILE, news, indent=1)
     have = sum(1 for t in TICKERS if news.get(t, {}).get("status") == "ok")
     print(f"{LOG_PREFIX} {have} of {len(TICKERS)} companies have news now. Rebuild the page with python3 argus_crawler.py --serve.")
 
@@ -1206,7 +1206,7 @@ from page import (add_text_scan_parts, amendment_note, detail_html, insider_tota
 def news_all():
     """--news-all: news rounds until every watched company has counts (up to 6 hours, pausing when GDELT refuses)."""
     news = load_news()
-    save = lambda: NEWS_FILE.write_text(json.dumps(news, indent=1))
+    save = lambda: save_json(NEWS_FILE, news, indent=1)
     print(f"{LOG_PREFIX} Filling in news for every company. GDELT often refuses bursts, so this pauses and tries again.")
     try:
         left = news_source.fill_all(news, TICKERS, save=save)

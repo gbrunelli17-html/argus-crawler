@@ -94,7 +94,7 @@ def live(now=None, say=print, on_fills=None):
     summ = engine.summary(result)
     state.update({"cash": round(result["cash"], 2), "positions": result["positions"], "summary": summ,
                   "updated": now.isoformat(), "label": "Live paper (simulated)"})
-    state_file.write_text(json.dumps(state, indent=1))
+    argus_crawler.save_json(state_file, state, indent=1)
     say(f"Paper (simulated): {len(new)} new decisions, {len(fills)} new fills/closes, "
         f"simulated equity ${result['equity'][-1]['equity']:,.0f}" if result["equity"] else
         f"Paper (simulated): {len(new)} new decisions; no trading day since it started yet.")
@@ -119,7 +119,7 @@ def backtest(say=print):
     (BACKTEST / "equity.jsonl").write_text("".join(json.dumps(r) + "\n" for r in result["equity"]))
     summ = {**engine.summary(result), "label": "Backtest (simulated, past data)", "orders": len(orders),
             "made": datetime.now(timezone.utc).isoformat(), "rules": strategy.RULES}
-    (BACKTEST / "summary.json").write_text(json.dumps(summ, indent=1))
+    argus_crawler.save_json(BACKTEST / "summary.json", summ, indent=1)
     return summ
 
 

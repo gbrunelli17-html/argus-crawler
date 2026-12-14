@@ -213,7 +213,7 @@ def main():
             result["held_out"], result["held_out_made"] = old["held_out"], old.get("held_out_made", old.get("made"))
     if args.held_out:
         result["held_out_made"] = result["made"]
-    OUT.write_text(json.dumps(result))
+    argus_crawler.save_json(OUT, result)
     print(f"\n{len(measured)} findings ({result['sources']['live']} live, {result['sources']['replayed']} replayed), "
           f"{result['no_entry']} with no saved trading day after they were public. Wrote {OUT.relative_to(argus_crawler.DATA.parent)}.")
     print("Says what happened after each kind of finding. A difference doesn't show the finding caused it. Not advice.")

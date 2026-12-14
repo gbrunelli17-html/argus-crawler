@@ -241,7 +241,7 @@ def main():
             if not got:
                 missing.append(f"{t} (no usable quarters: inventory or gross profit not tagged, or too little history)")
             rows += got
-    ROWS_FILE.write_text(json.dumps(rows))
+    argus_crawler.save_json(ROWS_FILE, rows)
     print(f"\n{len(rows)} company-quarters saved to {ROWS_FILE.name}. Left out: {len(missing)}")
     for m in missing:
         print("  -", m)

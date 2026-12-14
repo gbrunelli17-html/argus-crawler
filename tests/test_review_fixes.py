@@ -122,12 +122,18 @@ class QuantAndTiingoAndMcpTests(unittest.TestCase):
             self.assertEqual(json.loads(p.read_text()), {"ok": True, "n": 42})
             self.assertEqual(list(Path(d).glob("*.tmp")), [])
 
-    def test_prices_file_is_saved_atomically(self):
-        # The prices store holds the saved closes and their corrections: it must go through save_json,
-        # never a plain write_text that a reader could catch half-written.
-        src = Path(__file__).resolve().parent.parent.joinpath("argus_crawler.py").read_text()
-        self.assertNotIn("PRICES_FILE.write_text", src)
-        self.assertIn("save_json(PRICES_FILE, prices)", src)
+    def test_cache_files_are_saved_atomically(self):
+        # Every data/ cache (prices, findings, filings, news, ...) must go through save_json: it writes a temporary
+        # file and swaps it in, so the page, paper and MCP readers never catch a half-written file.
+        # save_json's own temporary write is the one allowed plain write.
+        root = Path(__file__).resolve().parent.parent
+        for name in ("argus_crawler.py", "research/event_study.py", "research/replay.py",
+                     "research/rule_test.py", "paper/__main__.py"):
+            src = (root / name).read_text()
+            plain = [l.strip() for l in src.splitlines()
+                     if "write_text(json.dumps(" in l and not l.strip().startswith("tmp.write_text")]
+            self.assertEqual(plain, [], f"{name} writes JSON without save_json")
+        self.assertIn("save_json(PRICES_FILE, prices)", (root / "argus_crawler.py").read_text())
 
 
 if __name__ == "__main__":
