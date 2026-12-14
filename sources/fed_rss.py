@@ -17,7 +17,7 @@ import requests
 
 FEEDS = {"press_all": "Press release", "speeches_and_testimony": "Speech or testimony"}
 URL = "https://www.federalreserve.gov/feeds/{}.xml"
-HEADERS = {"User-Agent": "sec-crawler research script (personal use)"}   # no personal details
+HEADERS = {"User-Agent": "argus/1.0 (personal research tool)"}   # no personal details
 
 
 def parse(xml_bytes, kind):

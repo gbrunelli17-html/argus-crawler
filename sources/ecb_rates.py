@@ -38,7 +38,7 @@ def refresh(store, get=None, today=None, say=print):
     get = get or requests.get
     try:
         r = get(URL, params={"format": "csvdata", "detail": "dataonly"},
-                headers={"User-Agent": f"sec-crawler/1.0 (personal research tool) python-requests/{requests.__version__}"}, timeout=60)
+                headers={"User-Agent": f"argus/1.0 (personal research tool) python-requests/{requests.__version__}"}, timeout=60)
         r.raise_for_status()
         got = parse(r.text)
         if not got:

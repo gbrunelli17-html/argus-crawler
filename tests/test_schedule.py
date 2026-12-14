@@ -26,7 +26,7 @@ class ScheduleTests(unittest.TestCase):
 
     def test_runs_one_daily_check_from_this_folder(self):
         s = schedule.settings(7, 30)
-        self.assertEqual(s["ProgramArguments"][1:], [str(schedule.HERE / "sec_crawler.py"), "--daily"])
+        self.assertEqual(s["ProgramArguments"][1:], [str(schedule.HERE / "argus_crawler.py"), "--daily"])
         self.assertEqual(s["WorkingDirectory"], str(schedule.HERE))
         self.assertEqual(s["StartCalendarInterval"], {"Hour": 7, "Minute": 30})
         self.assertEqual(s["StandardOutPath"], str(schedule.LOG))

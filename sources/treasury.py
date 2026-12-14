@@ -62,7 +62,7 @@ def fetch_year(year, get):
     days, page = {}, 0
     while True:
         r = get(URL, params={"data": "daily_treasury_yield_curve", "field_tdr_date_value": str(year), "page": str(page)},
-                headers={"User-Agent": f"sec-crawler/1.0 (personal research tool) python-requests/{requests.__version__}"}, timeout=60)
+                headers={"User-Agent": f"argus/1.0 (personal research tool) python-requests/{requests.__version__}"}, timeout=60)
         r.raise_for_status()
         got = parse(r.text)
         days.update(got)

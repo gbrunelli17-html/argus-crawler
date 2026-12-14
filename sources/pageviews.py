@@ -50,7 +50,7 @@ def pause():
 
 def user_agent():
     c = contact()
-    return f"sec-crawler/1.0 (personal research tool{'; ' + c if c else ''}) python-requests/{requests.__version__}"
+    return f"argus/1.0 (personal research tool{'; ' + c if c else ''}) python-requests/{requests.__version__}"
 
 
 def find_articles(ciks, get=None):

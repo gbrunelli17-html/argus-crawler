@@ -87,7 +87,7 @@ class Pageviews(unittest.TestCase):
     def test_refresh_asks_only_for_new_days(self):
         asked = []
         def get(url, params=None, headers=None, timeout=None):
-            self.assertTrue(headers["User-Agent"].startswith("sec-crawler/"))
+            self.assertTrue(headers["User-Agent"].startswith("argus/"))
             if "wikidata" in url:
                 return FakeResponse(WIKIDATA_ANSWER)
             asked.append(url)

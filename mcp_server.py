@@ -1,16 +1,16 @@
 """
-mcp_server.py: the crawler's saved data, read-only, for an AI assistant that speaks MCP (the Model Context Protocol).
+mcp_server.py: Argus's saved data, read-only, for an AI assistant that speaks MCP (the Model Context Protocol).
 
 How it works, in plain words: the assistant starts this file as a small program and talks to it through its
 standard input and output, one JSON message per line. It asks "what tools do you have?" (tools/list), then
 calls one (tools/call) with some arguments; this file reads the saved JSON in data/, picks out what was asked,
 and writes the answer back as one line of JSON. It never writes a file, never goes online, never reads .env,
-and never imports sec_crawler.py (which would load .env).
+and never imports argus_crawler.py (which would load .env).
 
 Add it to Claude Code (one time, from this folder):
-    claude mcp add sec-crawler -- python3 /full/path/to/mcp_server.py
+    claude mcp add argus -- python3 /full/path/to/mcp_server.py
 FINRA short data and daily prices stay out unless you start it with --private (personal use only, never public):
-    claude mcp add sec-crawler-private -- python3 /full/path/to/mcp_server.py --private
+    claude mcp add argus-private -- python3 /full/path/to/mcp_server.py --private
 
 The protocol (checked against the spec on 2026-12-13, https://modelcontextprotocol.io/specification):
   - 2026-07-28, the newest: no handshake; every request names its version in params._meta; the client may ask
@@ -25,13 +25,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
-NAME, VERSION = "sec-crawler", "1.0.0"
+NAME, VERSION = "argus", "1.0.0"
 MODERN = ("2026-07-28",)                                # versions spoken without a handshake
 LEGACY = ("2025-11-25", "2025-06-18", "2025-03-26")     # versions that start with initialize
 META_VERSION, META_CAPS = "io.modelcontextprotocol/protocolVersion", "io.modelcontextprotocol/clientCapabilities"
 MAX_ROWS = 200                                          # the most rows one answer carries
 PRIVATE_RULES = {"short_volume", "short_interest"}      # findings built on FINRA data (same as notes.PRIVATE_RULES)
-INSTRUCTIONS = ("Read-only access to the SEC crawler's saved data: findings, companies, insider trades and filings "
+INSTRUCTIONS = ("Read-only access to Argus's saved SEC and market data: findings, companies, insider trades and filings "
                 "for its watched companies. It says what happened; it gives no advice and claims no causes.")
 
 
@@ -217,7 +217,7 @@ class Server:
         if method == "initialize":   # the older handshake: answer with the client's version if we speak it
             asked = params.get("protocolVersion")
             return ok(mid, {"protocolVersion": asked if asked in LEGACY else LEGACY[0], "capabilities": {"tools": {"listChanged": False}},
-                            "serverInfo": {"name": NAME, "title": "SEC crawler (read-only)", "version": VERSION},
+                            "serverInfo": {"name": NAME, "title": "ARGUS (read-only)", "version": VERSION},
                             "instructions": INSTRUCTIONS})
         if method == "ping":
             return ok(mid, {})

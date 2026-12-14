@@ -19,7 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import quant   # noqa: E402
-import sec_crawler   # noqa: E402
+import argus_crawler   # noqa: E402
 import timing   # noqa: E402
 
 WINDOWS = (1, 5, 20, 60)   # trading days, the entry day counting as day 1
@@ -30,8 +30,8 @@ DEV_ONLY = (60,)
 MIN_EVENTS = 30            # under this: "sample too small"
 DRAWS, SEED = 2000, 2026   # the company-clustered bootstrap, as in research/rule_test.py
 HELD_OUT_FROM = "2026-01-01"
-OUT = sec_crawler.DATA / "event_study.json"
-REPLAY = sec_crawler.DATA / "replay_findings.json"
+OUT = argus_crawler.DATA / "event_study.json"
+REPLAY = argus_crawler.DATA / "replay_findings.json"
 
 
 def key(f):
@@ -175,16 +175,16 @@ def main():
     ap = argparse.ArgumentParser(description="Event study: excess returns after each kind of finding (docs/event-study-rules.md).")
     ap.add_argument("--held-out", action="store_true", help="add the held-out year (run once, after the development write-up)")
     args = ap.parse_args()
-    live = (sec_crawler.load_cache(sec_crawler.FINDINGS_FILE) or {}).get("findings", [])
+    live = (argus_crawler.load_cache(argus_crawler.FINDINGS_FILE) or {}).get("findings", [])
     if any("public_at" not in f for f in live):   # saved before findings carried public_at: work it out the same way
         from findings.rules import add_public_at
         from sources.insider_history import with_history
-        saved = sec_crawler.load_cache(sec_crawler.DATA_FILE)
-        add_public_at(live, with_history(saved.get("filings", []), sec_crawler.load_cache(sec_crawler.INSIDER_HISTORY_FILE)))
+        saved = argus_crawler.load_cache(argus_crawler.DATA_FILE)
+        add_public_at(live, with_history(saved.get("filings", []), argus_crawler.load_cache(argus_crawler.INSIDER_HISTORY_FILE)))
     replay = (json.loads(REPLAY.read_text()) if REPLAY.exists() else {}).get("findings", [])
     if not replay:
         print("No replayed findings yet: run python3 research/replay.py --accounting first.")
-    store = sec_crawler.load_cache(sec_crawler.PRICES_FILE)
+    store = argus_crawler.load_cache(argus_crawler.PRICES_FILE)
     spy_days = [r[0] for r in price_rows(store, quant.BENCHMARK)]
     if not spy_days:
         sys.exit("No SPY prices saved yet: the study measures against SPY, so it can't run.")
@@ -207,7 +207,7 @@ def main():
         result["held_out_made"] = result["made"]
     OUT.write_text(json.dumps(result))
     print(f"\n{len(measured)} findings ({result['sources']['live']} live, {result['sources']['replayed']} replayed), "
-          f"{result['no_entry']} with no saved trading day after they were public. Wrote {OUT.relative_to(sec_crawler.DATA.parent)}.")
+          f"{result['no_entry']} with no saved trading day after they were public. Wrote {OUT.relative_to(argus_crawler.DATA.parent)}.")
     print("Says what happened after each kind of finding. A difference doesn't show the finding caused it. Not advice.")
 
 

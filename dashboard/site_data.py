@@ -626,7 +626,7 @@ def filing_snippets(filings, items=None, per_form=30):
     kind, newest first, every clue taken from a real saved record with the form's name left out. A kind of filing
     without saved detail (an 8-K with no items, a report without dated revenue) is skipped, never filled in."""
     if items is None:
-        from sec_crawler import ITEMS_8K as items
+        from argus_crawler import ITEMS_8K as items
     out, count = [], {}
     for f in sorted(filings, key=lambda f: str(f.get("date", "")), reverse=True):
         form = f.get("form")

@@ -70,7 +70,7 @@ def fetch(dataset, code, after, get):
     where = f"cftc_contract_market_code='{code}'" + (f" AND report_date_as_yyyy_mm_dd > '{after}'" if after else "")
     r = get(API.format(dataset), params={"$select": ",".join(cols), "$where": where,
                                           "$order": "report_date_as_yyyy_mm_dd", "$limit": "5000"},
-            headers={"User-Agent": f"sec-crawler/1.0 (personal research tool) python-requests/{requests.__version__}"}, timeout=60)
+            headers={"User-Agent": f"argus/1.0 (personal research tool) python-requests/{requests.__version__}"}, timeout=60)
     r.raise_for_status()
     return parse(r.json(), dataset)
 

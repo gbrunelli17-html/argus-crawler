@@ -2,7 +2,7 @@
 dashboard/controls.py: the Run button and panel, so checks don't need the terminal.
 
 The page can't start Python by itself, so the buttons ask the local server (server.py, started by
-`python3 sec_crawler.py --serve` or by double-clicking Crawler.command). The server runs the same commands you
+`python3 argus_crawler.py --serve` or by double-clicking Argus.command). The server runs the same commands you
 could type, one at a time, and the panel shows what they print. Opened as a plain file, the panel says how to
 start the server instead. Left out of the public page entirely.
 """
@@ -49,8 +49,8 @@ PANEL_HTML = """
 
   <div class="run-off" id="runOff" hidden>
     <p>These buttons work when the page comes from the crawler's own server. Start it either way:</p>
-    <ul><li>Double-click <b>Crawler.command</b> in the project folder, or</li>
-      <li>run <kbd>python3 sec_crawler.py --serve</kbd> in a terminal.</li></ul>
+    <ul><li>Double-click <b>Argus.command</b> in the project folder, or</li>
+      <li>run <kbd>python3 argus_crawler.py --serve</kbd> in a terminal.</li></ul>
     <p class="run-fine">Then open the address it prints (usually 127.0.0.1:8000). Only this computer can reach it.</p>
   </div>
 </div>"""

@@ -18,6 +18,7 @@ import json
 # name: (label, scheme, bg, card, card2, line, line2, text, dim, faint)
 THEMES = {
     # --- dark ---
+    "argus":      ("Argus",      "dark", "#080b10", "#10151d", "#161d27", "#252e3b", "#334155", "#f1f5f9", "#94a3b8", "#7d8da1"),
     "microfiche": ("Microfiche", "dark", "#0f1923", "#152331", "#1b2b3b", "#233444", "#30455a", "#e9eef3", "#93a4b3", "#62778a"),
     "midnight":   ("Midnight",   "dark", "#0a0e17", "#111827", "#172033", "#1f2a3d", "#2c3a52", "#e8edf5", "#93a0b8", "#64718a"),
     "slate":      ("Slate",      "dark", "#121628", "#191e35", "#212742", "#2a3150", "#384169", "#e9ebf7", "#9aa0c2", "#6a7092"),

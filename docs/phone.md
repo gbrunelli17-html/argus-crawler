@@ -1,6 +1,6 @@
 # Opening the dashboard on your phone, privately
 
-The dashboard stays private: it's only ever served by your own Mac (`python3 sec_crawler.py --serve`), and the
+The dashboard stays private: it's only ever served by your own Mac (`python3 argus_crawler.py --serve`), and the
 server only answers this computer. To open it on your phone too, without putting it on the internet, use
 **Tailscale**: a private network between your own devices. Its `serve` command passes the page to devices
 signed in to *your* Tailscale account and nobody else.
@@ -35,11 +35,11 @@ private; `funnel` is public. Whichever command touched the port last wins, and `
 
    The server refuses any address it doesn't know, so without this line the phone gets "Forbidden". Only a
    `.ts.net` name is accepted here.
-5. **Restart the dashboard**: stop it (Ctrl+C) and double-click `Crawler.command` again.
+5. **Restart the dashboard**: stop it (Ctrl+C) and double-click `Argus.command` again.
 
 ## Every day
 
-- Keep the Mac awake with the dashboard running (`Crawler.command`).
+- Keep the Mac awake with the dashboard running (`Argus.command`).
 - On the phone, with Tailscale switched on, open the `https://….ts.net` address. The Run button and the watchlist
   editor work there too, with the same checks as on the Mac.
 

@@ -7,7 +7,7 @@ FRED right then. The numbers live in this program's memory only and are gone whe
 
 It also edits watchlist.txt for the page's Watchlist editor (/api/watchlist), and runs the crawler for the page's
 Run buttons (/api/run): a check, keep checking, fill in news, rebuild the
-page. Each one starts sec_crawler.py as its own program, exactly as if you'd typed the command, so the check's
+page. Each one starts argus_crawler.py as its own program, exactly as if you'd typed the command, so the check's
 lock (data/crawler.lock) still means two checks never run at once. What it prints is kept in memory only.
 
 Safety:
@@ -17,7 +17,7 @@ Safety:
   - The Run buttons only take requests from this page: another website open in your browser can't press them
     (the request must come from this address, and carry a random token only this page can read).
 
-Started by: python3 sec_crawler.py --serve
+Started by: python3 argus_crawler.py --serve (or: argus --serve)
 """
 
 import collections
@@ -121,7 +121,7 @@ class Runner:
             flags, _ = JOBS[job]
             self.lines.clear()
             env = {**os.environ, "PYTHONUNBUFFERED": "1"}   # print each line as it happens
-            self.proc = subprocess.Popen([sys.executable, str(HERE / "sec_crawler.py"), *flags], cwd=HERE, env=env,
+            self.proc = subprocess.Popen([sys.executable, str(HERE / "argus_crawler.py"), *flags], cwd=HERE, env=env,
                                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
             self.job, self.started = job, time.time()
             threading.Thread(target=self._read, args=(self.proc, job), daemon=True).start()
@@ -289,7 +289,7 @@ def make_handler(dashboard, port, runner=None):
                         return self.send(200, packed_page(dashboard), "text/html; charset=utf-8", packed=True)
                     return self.send(200, dashboard.read_bytes(), "text/html; charset=utf-8")
                 except OSError:
-                    return self.send(503, b"No dashboard yet: run python3 sec_crawler.py once first.", "text/plain")
+                    return self.send(503, b"[ARGUS] No dashboard yet: run python3 argus_crawler.py once first.", "text/plain")
             if path == "/api/economy":
                 return self.send(200, json.dumps(economy()).encode(), "application/json")
             if path == "/api/recession":

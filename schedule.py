@@ -1,5 +1,5 @@
 """
-schedule.py: run the crawler once a day by itself on a Mac, with no browser window.
+schedule.py: run Argus once a day by itself on a Mac, with no browser window.
 
   python3 schedule.py install         # every day at 7:00
   python3 schedule.py install 6:30    # or pick the time
@@ -7,12 +7,12 @@ schedule.py: run the crawler once a day by itself on a Mac, with no browser wind
   python3 schedule.py remove          # stop it
 
 How it works: macOS has a built-in scheduler called launchd. "install" writes a small settings file to
-~/Library/LaunchAgents/ that says "run python3 sec_crawler.py --daily at this time". If the Mac was asleep
+~/Library/LaunchAgents/ that says "run python3 argus_crawler.py --daily at this time". If the Mac was asleep
 at that time, macOS runs it when it wakes up. Each run's output is added to logs/daily.log in this folder.
 
 The settings file has this computer's folder paths in it, so it's written when you install, never saved in
 the code. macOS may show a notification that a background item was added: that's this.
-A scheduled check never runs at the same time as one you started yourself (see check() in sec_crawler.py).
+A scheduled check never runs at the same time as one you started yourself (see check() in argus_crawler.py).
 """
 
 import os
@@ -21,11 +21,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-LABEL = "com.sec-crawler.daily"   # the name macOS knows the schedule by
+LABEL = "com.argus.daily"               # the name macOS knows the schedule by
+LEGACY_LABEL = "com.sec-crawler.daily"  # retired label cleaned up automatically on install/remove
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
+LEGACY_PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LEGACY_LABEL}.plist"
 HERE = Path(__file__).resolve().parent
 LOG = HERE / "logs" / "daily.log"
-TARGET = f"gui/{os.getuid()}/{LABEL}"   # this user's session
+TARGET = f"gui/{os.getuid()}/{LABEL}"    # this user's session
+LEGACY_TARGET = f"gui/{os.getuid()}/{LEGACY_LABEL}"
 
 
 def launchctl(*args):
@@ -46,7 +49,7 @@ def settings(hour, minute):
     """What launchd needs: what to run, from which folder, when, and where its output goes."""
     return {
         "Label": LABEL,
-        "ProgramArguments": [sys.executable, str(HERE / "sec_crawler.py"), "--daily"],
+        "ProgramArguments": [sys.executable, str(HERE / "argus_crawler.py"), "--daily"],
         "WorkingDirectory": str(HERE),
         "StartCalendarInterval": {"Hour": hour, "Minute": minute},
         "StandardOutPath": str(LOG),
@@ -70,12 +73,15 @@ def install(when="7:00"):
     LOG.parent.mkdir(exist_ok=True)
     PLIST.parent.mkdir(parents=True, exist_ok=True)
     launchctl("bootout", TARGET)   # if an older version is loaded, unload it first (an error here is fine)
+    if LEGACY_PLIST.exists():      # retire the pre-Argus schedule if present so two jobs never overlap
+        launchctl("bootout", LEGACY_TARGET)
+        LEGACY_PLIST.unlink(missing_ok=True)
     PLIST.write_bytes(plistlib.dumps(settings(hour, minute)))
     r = launchctl("bootstrap", f"gui/{os.getuid()}", str(PLIST))
     if r.returncode:
-        raise SystemExit(f"macOS didn't accept the schedule: {r.stderr.strip() or r.stdout.strip()}")
-    print(f"Done: the crawler will check the SEC every day at {hour}:{minute:02d} (or when the Mac wakes up after it).")
-    print(f"Output goes to {LOG.relative_to(HERE)}. To stop: python3 schedule.py remove")
+        raise SystemExit(f"[ARGUS] macOS didn't accept the schedule: {r.stderr.strip() or r.stdout.strip()}")
+    print(f"[ARGUS] Done: Argus will check the SEC every day at {hour}:{minute:02d} (or when the Mac wakes up after it).")
+    print(f"[ARGUS] Output goes to {LOG.relative_to(HERE)}. To stop: python3 schedule.py remove")
 
 
 def status():
@@ -95,11 +101,18 @@ def status():
 
 def remove():
     launchctl("bootout", TARGET)
+    removed = False
     if PLIST.exists():
         PLIST.unlink()
-        print("Removed: the crawler won't run by itself any more. (logs/daily.log is kept.)")
+        removed = True
+    if LEGACY_PLIST.exists():
+        launchctl("bootout", LEGACY_TARGET)
+        LEGACY_PLIST.unlink(missing_ok=True)
+        removed = True
+    if removed:
+        print("[ARGUS] Removed: Argus won't run by itself any more. (logs/daily.log is kept.)")
     else:
-        print("It wasn't scheduled.")
+        print("[ARGUS] It wasn't scheduled.")
 
 
 if __name__ == "__main__":

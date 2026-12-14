@@ -20,11 +20,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import sec_crawler   # noqa: E402
+import argus_crawler   # noqa: E402
 import timing   # noqa: E402
 from paper import engine, strategy   # noqa: E402
 
-FOLDER = sec_crawler.DATA / "paper"
+FOLDER = argus_crawler.DATA / "paper"
 BACKTEST = FOLDER / "backtest"
 
 
@@ -55,7 +55,7 @@ def live(now=None, say=print, on_fills=None):
     run uses it for a Mac notification)."""
     now = now or datetime.now(timezone.utc)
     FOLDER.mkdir(parents=True, exist_ok=True)
-    store = sec_crawler.load_cache(sec_crawler.PRICES_FILE)
+    store = argus_crawler.load_cache(argus_crawler.PRICES_FILE)
     days = trading_days(store)
     if not days:
         say("Paper (simulated): no SPY prices saved yet, so nothing can be marked; skipped.")
@@ -67,7 +67,7 @@ def live(now=None, say=print, on_fills=None):
     started = timing.to_ny(state["started"])
     logged = read_lines(trades_file)
     decided = {r["id"]: r for r in logged if r["kind"] == "decided"}
-    findings = (sec_crawler.load_cache(sec_crawler.FINDINGS_FILE) or {}).get("findings", [])
+    findings = (argus_crawler.load_cache(argus_crawler.FINDINGS_FILE) or {}).get("findings", [])
     new = []
     for f in findings:
         fid = engine.finding_id(f)
@@ -105,12 +105,12 @@ def backtest(say=print):
     """The same rules on past findings (live + replayed). Rewritten each run: it's a study, not a log."""
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "research"))
     import event_study
-    store = sec_crawler.load_cache(sec_crawler.PRICES_FILE)
+    store = argus_crawler.load_cache(argus_crawler.PRICES_FILE)
     days = trading_days(store)
     if not days:
         say("Backtest (simulated, past data): no SPY prices saved yet.")
         return None
-    live_f = (sec_crawler.load_cache(sec_crawler.FINDINGS_FILE) or {}).get("findings", [])
+    live_f = (argus_crawler.load_cache(argus_crawler.FINDINGS_FILE) or {}).get("findings", [])
     replay = (json.loads(event_study.REPLAY.read_text()) if event_study.REPLAY.exists() else {}).get("findings", [])
     orders = engine.plan_orders(event_study.merge(live_f, replay), days)
     result = engine.simulate(orders, store, days)
@@ -124,7 +124,7 @@ def backtest(say=print):
 
 
 def daily(say=print):
-    """The daily routine's paper step (sec_crawler.py --daily, after the check): live paper, the week's summary in
+    """The daily routine's paper step (argus_crawler.py --daily, after the check): live paper, the week's summary in
     data/paper/weekly/, and a notification for any new simulated fills. Each part catches its own failure."""
     from findings import alerts
     from paper import weekly
@@ -141,7 +141,7 @@ def daily(say=print):
         if state_file.exists():
             path = weekly.write_week(FOLDER, read_lines(FOLDER / "trades.jsonl"), read_lines(FOLDER / "equity.jsonl"),
                                      json.loads(state_file.read_text()))
-            say(f"Paper (simulated): this week's summary in {path.relative_to(sec_crawler.HERE)}.")
+            say(f"Paper (simulated): this week's summary in {path.relative_to(argus_crawler.HERE)}.")
     except Exception as e:
         say(f"Couldn't write the paper week's summary: {str(e)[:150]}")
 

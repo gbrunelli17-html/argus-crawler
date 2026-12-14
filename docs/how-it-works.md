@@ -8,13 +8,13 @@ You don't have to read it in one go. Each section stands on its own.
 ## The big picture
 
 ```
-python3 sec_crawler.py
+python3 argus_crawler.py
    │
    ├─ read watchlist.txt ............... which companies to watch      (watchlist.py)
-   ├─ turn tickers into SEC ID numbers .. get_ciks()                    (sec_crawler.py)
-   ├─ check(): take the lock ............ so two checks never overlap   (sec_crawler.py)
+   ├─ turn tickers into SEC ID numbers .. get_ciks()                    (argus_crawler.py)
+   ├─ check(): take the lock ............ so two checks never overlap   (argus_crawler.py)
    │    └─ run_check():
-   │         ├─ for each company: fetch its filing list, read the new filings   (sec_crawler.py, sources/)
+   │         ├─ for each company: fetch its filing list, read the new filings   (argus_crawler.py, sources/)
    │         ├─ save everything to data/filings.json
    │         ├─ fetch the outside data: news, short volume, short interest, frames   (sources/)
    │         ├─ run the rules that find what stands out                          (findings/)
@@ -29,7 +29,7 @@ Everything the check downloads is saved in `data/`, so the next check only fetch
 
 ## 1. Starting up: which companies?
 
-**File:** `watchlist.py`, read near the top of `sec_crawler.py`.
+**File:** `watchlist.py`, read near the top of `argus_crawler.py`.
 
 `watchlist.txt` is a plain text file. `watchlist.parse()` goes through it line by line:
 
@@ -47,7 +47,7 @@ gives you a clear message instead of a crash deep inside the crawler.
 
 ## 2. Talking to the SEC politely
 
-**File:** `sec_crawler.py`, function `get()`.
+**File:** `argus_crawler.py`, function `get()`.
 
 Every request to the SEC goes through this one small function. It:
 
@@ -69,7 +69,7 @@ Having one doorway for all SEC traffic means the speed limit can't be forgotten 
 
 ## 3. Only one check at a time
 
-**File:** `sec_crawler.py`, function `check()`.
+**File:** `argus_crawler.py`, function `check()`.
 
 The daily scheduled check and one you start yourself could overlap and go over the SEC's speed limit together.
 So `check()` opens `data/crawler.lock` and asks the operating system for a lock on it (`fcntl.flock`). If
@@ -81,7 +81,7 @@ the file closes.
 
 ## 4. Reading the filings
 
-**File:** `sec_crawler.py`, function `run_check()`.
+**File:** `argus_crawler.py`, function `run_check()`.
 
 This is the main loop. It loads what was saved last time (`data/filings.json`), then for each company:
 
@@ -205,7 +205,7 @@ changed: whoever changes a rule raises its number in `RULE_VERSIONS`.
 
 ## 8. Drawing the dashboard
 
-**Files:** `sec_crawler.py` `write_dashboard()`, and the `dashboard/` folder.
+**Files:** `argus_crawler.py` `write_dashboard()`, and the `dashboard/` folder.
 
 - `dashboard/view.py` draws every chart as SVG (shapes written as text), plus the overview cards and each
   company's deep dive.
@@ -230,18 +230,18 @@ anything you wrote yourself is kept.
 
 ## 10. The other ways to run it
 
-All in the `if __name__ == "__main__":` blocks at the bottom of `sec_crawler.py`:
+All in the `if __name__ == "__main__":` blocks at the bottom of `argus_crawler.py`:
 
 | Command | What happens |
 | --- | --- |
-| `python3 sec_crawler.py` | opens the saved dashboard right away, runs one check, then refreshes it |
+| `python3 argus_crawler.py` | opens the saved dashboard right away, runs one check, then refreshes it |
 | `--loop` | keeps checking every few minutes |
 | `--serve` | runs the local server (with fresh FRED numbers) |
 | `--daily` | one check with no browser, for the scheduled job (`schedule.py`) |
 | `--news` | only catches up on news |
 
 > **Python idea: `if __name__ == "__main__":`.** This is true only when you run the file directly. When another
-> file does `import sec_crawler` (the tests, `notes.py`, `python3 -m findings`), these blocks are skipped, so
+> file does `import argus_crawler` (the tests, `notes.py`, `python3 -m findings`), these blocks are skipped, so
 > importing it never starts a check.
 
 ## Where to look when you want to change something

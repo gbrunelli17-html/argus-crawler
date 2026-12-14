@@ -1,6 +1,6 @@
 # The public copy of the dashboard (kept private)
 
-`python3 sec_crawler.py --public` builds a copy of the dashboard with the personal-use-only parts taken out. This
+`python3 argus_crawler.py --public` builds a copy of the dashboard with the personal-use-only parts taken out. This
 guide says what's left out and why.
 
 **Nothing is online, and that's on purpose: the dashboard is kept private.** The copy stays on this Mac in
@@ -11,7 +11,7 @@ the owner.
 ## What's ready
 
 ```bash
-python3 sec_crawler.py --public
+python3 argus_crawler.py --public
 ```
 
 This builds `public/index.html` from your saved data (no SEC requests). It's the same dashboard, with these

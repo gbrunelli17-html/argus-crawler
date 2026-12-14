@@ -188,7 +188,7 @@ const HUBS = {
     note: () => spyLine ? `The line: SPY's last ${Math.min(160, spyLine.length)} closes` : "The line: findings per week" },
   research: { title: "Research", line: "What each check found, and what came after.", tint: "200 190 245", corner: [.08, .95], seed: 8, vals: () => weekly,
     subs: [["Daily note", "#notes", "Each check's new findings", 20, 42], ["Findings library", "#library", `All ${D.findings.length} findings`, 50, 44], ["Event study", "#study", "What followed each kind", 80, 41],
-      ["Filing reader", "#reader", "Drop a filing, the spider reads it", 23, 66], ["Chart of the day", "#chart", "One chart, one sentence", 50, 76], ["Insider history", "#insiders", "Every saved buy and sale", 78, 66], ["Ask the crawler", "#ask", "A question in plain words", 35, 92], ["Workflows", "#workflows", "Three ready-made questions", 65, 92]],
+      ["Filing reader", "#reader", "Drop a filing, the spider reads it", 23, 66], ["Chart of the day", "#chart", "One chart, one sentence", 50, 76], ["Insider history", "#insiders", "Every saved buy and sale", 78, 66], ["Ask Argus", "#ask", "A question in plain words", 35, 92], ["Workflows", "#workflows", "Three ready-made questions", 65, 92]],
     note: () => "The line: findings per week" },
   data: { title: "Data", line: "Where every number comes from, and how much of it is saved.", tint: "245 215 160", corner: [.1, .1], seed: 11, vals: () => filedPerDay().length > 1 ? filedPerDay() : weekly,
     note: () => filedPerDay().length > 1 ? `The line: SEC filings saved per day, the last ${D.web.days} days` : "The line: findings per week",
@@ -201,11 +201,11 @@ const HUBS = {
     subs: [["Risk and correlation", "#lab/risk", "Which companies move together", 21, 40], ["Drawdown and volatility", "#lab/drawdown", "How far and how often it fell", 52, 46], ["Position size", "#lab/size", "How the paper strategy sizes", 81, 40],
       ["Calculators", "#lab", "Options, DCF, growth, real return", PRIVATE ? 22 : 35, 92], ["Games", "#games", "Higher or lower, name the filing", PRIVATE ? 50 : 65, 92], ...(PRIVATE ? [["Backtest", "#backtest", "Every kind against SPY", 78, 92]] : []), ["Paper account", "#sim/paper", "The rules-run simulated account", 19, 66], ["Replay", "#sim/replay", "The backtest, day by day", 48, 77], ["League", "#league", "Each rule against plain guesses", 78, 66]] },
 };
-// FRED, asked from this Mac's own server (python3 sec_crawler.py --serve): the private copy only, kept in memory.
+// FRED, asked from this Mac's own server (python3 argus_crawler.py --serve): the private copy only, kept in memory.
 // Any failure (a file:// page, no server, no key) comes back as a status, never an error on the page
 const FRED_NOTICE = "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.";
 const live = url => !PRIVATE ? Promise.resolve({ status: "not here" }) : fetch(url, { cache: "no-store" }).then(r => r.ok ? r.json() : { status: "failed" }).catch(() => ({ status: "no server" }));
-const liveWhy = d => d.status === "no key" ? "there's no FRED key in .env" : d.status === "no server" ? "the page isn't served by python3 sec_crawler.py --serve (FRED is only asked live, by this Mac)" : "FRED didn't answer just now";
+const liveWhy = d => d.status === "no key" ? "there's no FRED key in .env" : d.status === "no server" ? "the page isn't served by python3 argus_crawler.py --serve (FRED is only asked live, by this Mac)" : "FRED didn't answer just now";
 // what some hub lines draw: filings saved per day (Data) and the largest company's quarterly revenue (Tools, public)
 const filedPerDay = () => { const w = D.web; if (!w?.rows.length) return []; const by = {}; w.rows.forEach(r => by[r[2]] = (by[r[2]] || 0) + 1);
   const out = []; for (let k = w.days - 1; k >= 0; k--) { const d = new Date(D.made + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - k); out.push(by[d.toISOString().slice(0, 10)] || 0); } return out; };
@@ -483,7 +483,7 @@ page("calendar", "markets", (wk) => {
       <h2 class="next-ev">${next.t ? `<b>${next.t}</b> ` : ""}${next.what}</h2><p class="note">${fmt.day(next.d)}${next.time ? `, ${next.time} ET` : ""}. ${esc(next.note)}</p>` : ""}
       ${D.daily ? `<p class="note">Our own check runs every day at ${D.daily} on this Mac.</p>` : ""}
       ${PRIVATE ? `<p class="note" id="fredNote">${fredDates === null ? "Asking FRED for the data release dates…" : fredDates.status === "ok" ? `Data releases from FRED's release calendar, fetched ${fmt.day(fredDates.fetched.slice(0, 10))} and kept in memory only. ${FRED_NOTICE}`
-        : `No data release dates: ${fredDates.status === "no key" ? "there's no FRED key in .env" : "FRED didn't answer, or the page isn't served by python3 sec_crawler.py --serve"}.`}</p>` : ""}</div>
+        : `No data release dates: ${fredDates.status === "no key" ? "there's no FRED key in .env" : "FRED didn't answer, or the page isn't served by python3 argus_crawler.py --serve"}.`}</p>` : ""}</div>
     ${items.length ? `<div class="week" id="week">${weeks.map(w => { const n = items.filter(i => i.d >= w && i.d <= endOf(w)).length;
         return `<button type="button" data-w="${w}" aria-pressed="${w === week}">Week of<b>${fmt.day(w)}</b><span class="note">${n} event${n === 1 ? "" : "s"}</span></button>`; }).join("")}</div>
     <div class="filters" id="calF" style="margin:var(--s5) 0 var(--s4)">${CAL_KINDS.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === kind}">${l}<b>${k === "all" ? items.length : items.filter(i => i.kind === k).length}</b></button>`).join("")}</div>
@@ -956,21 +956,21 @@ page("study", "research", (w = "5") => {
   return { title: "Event study", html: head(crumbOf("research", "Event study"), "Event study", "How each kind of finding's stock did against SPY after it became public.") + body };
 });
 
-// ===================== Ask the crawler =====================
+// ===================== Ask Argus =====================
 // A question in plain words, turned into a filter by written rules (ask.js; no AI, nothing leaves the page). What
 // it understood comes back as chips, and the words it didn't use are listed, so nothing is guessed silently.
 const ASK_CTX = { today: D.made, cos: D.cos.map(c => ({ t: c.t, name: c.name, sector: c.sector })), sectors: D.sectors,
   rules: Object.values(Object.fromEntries(D.findings.map(f => [f.rule, { rule: f.rule, title: f.title, kind: f.kind }]))) };
 const ASK_EXAMPLES = ["insider sales over $1M this month", "high findings in banks", "risk factors since November", "accounting at chip companies in the last 90 days", "first buys this quarter"];
-const askBox = (q = "", id = "askIn") => `<form class="ask" data-ask="${id}" role="search"><label for="${id}" class="cap">Ask the crawler</label>
+const askBox = (q = "", id = "askIn") => `<form class="ask" data-ask="${id}" role="search"><label for="${id}" class="cap">Ask Argus</label>
   <div class="ask-row"><input id="${id}" value="${esc(q)}" placeholder="e.g. ${esc(ASK_EXAMPLES[0])}" autocomplete="off"><button type="submit">Ask</button></div>
   <p class="note">Plain words: a company or sector, high/medium/low, a kind of finding, buys or sales, a time ("this month", "since Dec 1", "last 30 days"), an amount ("over $10M").
     Try: ${ASK_EXAMPLES.slice(1, 4).map(x => `<a href="#ask/${encodeURIComponent(x)}">${esc(x)}</a>`).join(" · ")}</p></form>`;
 document.addEventListener("submit", e => { const f = e.target.closest("form[data-ask]"); if (!f) return; e.preventDefault();
   const v = $("#" + f.dataset.ask).value.trim(); if (v) location.hash = "#ask/" + encodeURIComponent(v); });
 page("ask", "research", (...parts) => {
-  const q = parts.join("/"), html0 = head(crumbOf("research", "Ask the crawler"), "Ask the crawler", "Ask in plain words; it shows what it understood before it shows anything else.") + askBox(q);
-  if (!q.trim()) return { title: "Ask the crawler", html: html0 + `<p class="src">Or open a ready-made question: <a href="#workflows">Workflows</a>.</p>` };
+  const q = parts.join("/"), html0 = head(crumbOf("research", "Ask Argus"), "Ask Argus", "Ask in plain words; it shows what it understood before it shows anything else.") + askBox(q);
+  if (!q.trim()) return { title: "Ask Argus", html: html0 + `<p class="src">Or open a ready-made question: <a href="#workflows">Workflows</a>.</p>` };
   const { f, chips, ignored } = Ask.parse(q, ASK_CTX), r = Ask.run(f, D);
   const chipHtml = `<div class="chips understood"><span class="cap">Understood</span>${chips.length ? chips.map(([k, l]) => `<span class="chip"><i>${k}</i> ${esc(l)}</span>`).join("") : `<span class="note">nothing it knows: showing no filter</span>`}
     ${ignored.length ? `<span class="note">Not used: ${ignored.map(esc).join(", ")}</span>` : ""}</div>`;
@@ -984,7 +984,7 @@ page("ask", "research", (...parts) => {
       + `<div class="section-head"><h2 class="display d2">Findings</h2><span class="note">${r.findings.length} match${r.findings.length === 1 ? "es" : ""}</span></div>
         ${r.findings.length ? `<ul class="rows find-rows">${fRows}</ul>` : missing("No findings match.")}`)
     + legal("Saved findings and SEC Form 4 trades only; a trade's value is shares × price as filed. Matching is by written rules, word by word.");
-  return { title: "Ask the crawler", html };
+  return { title: "Ask Argus", html };
 });
 // the split-view divider: the range input's value becomes the cut, a CSS variable the overlay is clipped by
 document.addEventListener("input", e => { const r = e.target.closest?.(".sv-range"); if (r) r.parentElement.style.setProperty("--cut", r.value + "%"); });
@@ -1189,7 +1189,7 @@ const WF = {
     page() {
       const top = head(crumbOf("research", `<a href="#workflows">Workflows</a> / Rates`), "Insider selling and the rate's direction",
         "Open-market insider sales at the watched companies, month by month, set beside whether the fed funds rate was rising, falling or steady that month.");
-      if (!PRIVATE) return top + privateOnly("The rate comes from FRED, asked live by your own copy (python3 sec_crawler.py --serve) and never saved.");
+      if (!PRIVATE) return top + privateOnly("The rate comes from FRED, asked live by your own copy (python3 argus_crawler.py --serve) and never saved.");
       return top + `<div id="wfRates">${ratesBody()}</div>` + legal("Insider trades: SEC Form 4 (the SEC's insider data sets for the last 12 quarters, then every Form 4 saved since; never a complete history). Rate: FRED series DFF, averaged by month, live, not saved.",
         "Timing overlap, not cause: months line up on a calendar, nothing more.");
     } },
@@ -1253,7 +1253,7 @@ page("workflows", "research", (k) => {
   return { title: "Workflows", html: head(crumbOf("research", "Workflows"), "Workflows", "Three questions the crawler can answer from what it has saved, each worked out the same way every time.") +
     `<div class="grid3 wf">${list.map(([key, w]) => { const [fig, cap] = w.figure();
       return `<a class="pnl wf-card" href="#workflows/${key}"><h3>${esc(w.title)}</h3><div class="fig">${esc(fig)}</div><p>${esc(cap)}</p><span class="act">Open</span></a>`; }).join("")}</div>` +
-    `<p class="src">Or ask your own question: <a href="#ask">Ask the crawler</a>.</p>` };
+    `<p class="src">Or ask your own question: <a href="#ask">Ask Argus</a>.</p>` };
 });
 // ===================== Data =====================
 const statusWord = s => ({ ok: "ok", partly: "partly", failed: "failed", "key missing": "key missing", "not fetched": "not fetched" }[s] || s || "unknown");
@@ -1446,7 +1446,7 @@ function attnLine() {
 }
 page("data/power", "data", () => {
   const G = D.grid, crumb = `<a href="#data">Data</a> / Power`, lede = "How much electricity the lower 48 states use, each day and each hour, from the grid operators' own reports to EIA.";
-  if (!G) return { title: "Power", html: head(crumb, "Power", lede) + missing("Nothing saved yet. It needs EIA_API_KEY in .env, then a check (or <code>python3 sec_crawler.py --grid-views</code>).") };
+  if (!G) return { title: "Power", html: head(crumb, "Power", lede) + missing("Nothing saved yet. It needs EIA_API_KEY in .env, then a check (or <code>python3 argus_crawler.py --grid-views</code>).") };
   const n = G.newest, h = G.hour;
   const kf = `<div class="kf">
       <div><span>${n ? `${dayName(n.day)}, ${fmt.day(n.day)}` : "Newest day"}</span>${n ? twh(n.mwh) : "–"}</div>
@@ -1484,7 +1484,7 @@ page("data/positioning", "data", key => {
   if (key) return posMarket(key);
   const P = D.pos, crumb = `<a href="#data">Data</a> / Positioning`,
     lede = "Who holds futures in oil, gas, metals, Treasuries and stock indexes, from the CFTC's weekly Commitments of Traders. Positions as of each Tuesday, published the Friday after.";
-  if (!P) return { title: "Positioning", html: head(crumb, "Positioning", lede) + missing("Nothing saved yet: the next check (or <code>python3 sec_crawler.py --grid-views</code>) fetches it.") };
+  if (!P) return { title: "Positioning", html: head(crumb, "Positioning", lede) + missing("Nothing saved yet: the next check (or <code>python3 argus_crawler.py --grid-views</code>) fetches it.") };
   const table = `<table class="pos"><thead><tr><th>Market</th><th>Group</th><th class="n">Net contracts</th><th class="n">Of open interest</th><th class="n">On the week</th><th>Within its last three years</th><th class="n">Pctl</th><th>Other side</th></tr></thead><tbody>${P.markets.map(m => {
       const g = m.groups[0], o = m.groups[1];
       return `<tr><td><a href="#data/positioning/${m.key}">${esc(m.name)}</a></td><td class="note">${esc(g.name)}</td><td class="n">${ctr(g.net)}</td><td class="n">${g.share != null ? g.share.toFixed(1) + "%" : "–"}</td>
@@ -1516,7 +1516,7 @@ function posMarket(key) {
 }
 page("data/attention", "data", () => {
   const A = D.attn, crumb = `<a href="#data">Data</a> / Attention`, lede = "How many people read each company's English Wikipedia article each day, bots left out, against its own usual. A count of readers, not a reason.";
-  if (!A) return { title: "Attention", html: head(crumb, "Attention", lede) + missing("Nothing saved yet: the next check (or <code>python3 sec_crawler.py --grid-views</code>) fetches it.") };
+  if (!A) return { title: "Attention", html: head(crumb, "Attention", lede) + missing("Nothing saved yet: the next check (or <code>python3 argus_crawler.py --grid-views</code>) fetches it.") };
   const rows = Object.entries(A.cos).sort((a, b) => (b[1].now?.ratio ?? -1) - (a[1].now?.ratio ?? -1));
   const table = `<table class="attn"><thead><tr><th>Company</th><th class="n">Newest day</th><th class="n">Readers</th><th class="n">Usual</th><th class="n">Against usual</th><th>Last 90 days</th><th>Article</th></tr></thead><tbody>${rows.map(([t, v]) => {
       const nw = v.now, vals = v.s.slice(-90).map(p => p[1]);
@@ -1881,7 +1881,7 @@ page("lab/frontier", "tools", (a, b) => {
 let recession = null;
 page("recession", "markets", () => {
   const top = head(crumbOf("markets", "Recession watch"), "Recession watch", "Four measures people watch for the economy, each with what it is and where it stands against its own past since 1990. It describes; it doesn't forecast, and no company's findings are explained by it.");
-  if (!PRIVATE) return { title: "Recession watch", html: top + privateOnly("These come from FRED, asked live by your own copy (python3 sec_crawler.py --serve) and never saved.") };
+  if (!PRIVATE) return { title: "Recession watch", html: top + privateOnly("These come from FRED, asked live by your own copy (python3 argus_crawler.py --serve) and never saved.") };
   const body = () => {
     if (!recession) return missing("Asking FRED…");
     if (recession.status !== "ok") return missing(`No data: ${liveWhy(recession)}.`);
@@ -1923,7 +1923,7 @@ function curveSvg(curves, label) {
 }
 function ratesHtml() {
   const R = D.rates;
-  if (!R) return missing("No Treasury yields saved yet: the next check (or <code>python3 sec_crawler.py --grid-views</code>) fetches them.");
+  if (!R) return missing("No Treasury yields saved yet: the next check (or <code>python3 argus_crawler.py --grid-views</code>) fetches them.");
   const now = Object.fromEntries(R.curves.now.map(p => [p[0], p[2]])), d = R.dates;
   const last = arr => arr.length ? arr[arr.length - 1][1] : null, s3 = last(R.s3m), s2 = last(R.s2y);
   const run = runs => { const r = runs[runs.length - 1]; return r && r[1] === R.newest ? r : null; };
@@ -1955,7 +1955,7 @@ const fxNum = v => v >= 1000 ? Math.round(v).toLocaleString("en-US") : v >= 100 
 const fxChg = v => v == null ? "–" : (v >= 0 ? "+" : "\u2212") + Math.abs(v * 100).toFixed(1) + "%";
 page("fx", "markets", () => {
   const F = D.fx, crumb = crumbOf("markets", "FX"), lede = "What one US dollar buys in 28 other currencies, worked out from the European Central Bank's daily euro reference rates.";
-  if (!F) return { title: "FX", html: head(crumb, "FX", lede) + missing("Nothing saved yet: the next check (or <code>python3 sec_crawler.py --grid-views</code>) fetches the ECB's rates.") };
+  if (!F) return { title: "FX", html: head(crumb, "FX", lede) + missing("Nothing saved yet: the next check (or <code>python3 argus_crawler.py --grid-views</code>) fetches the ECB's rates.") };
   const eur = F.rows.find(r => r.cur === "USD");
   const rows = F.rows.map(r => { const isEur = r.cur === "USD";
     return `<tr><td>${isEur ? "Euro" : esc(r.name)}</td><td class="tk">${isEur ? "EUR" : r.cur}</td><td class="n">${fxNum(r.usd)}</td><td class="n note">${isEur ? "–" : fxNum(r.eur)}</td>
@@ -2077,7 +2077,7 @@ page("method", "about", () => ({ title: "Methodology", html: head("About / Metho
 
 // ===================== search palette and keys =====================
 function palette() {
-  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask the crawler": "#ask", Workflows: "#workflows", Power: "#data/power", "Bond price": "#lab/bond", Duration: "#lab/bond", "Yield to maturity": "#lab/ytm", "Options payoff": "#lab/payoff", "Efficient frontier": "#lab/frontier", FX: "#fx", "Exchange rates": "#fx", Currencies: "#fx", Positioning: "#data/positioning", "Commitments of Traders": "#data/positioning", "Futures positions": "#data/positioning", "Fed and rates": "#fed", "Yield curve": "#fed", "Treasury yields": "#fed", "Central banks": "#fed", "Electricity demand": "#data/power", Attention: "#data/attention", "Wikipedia views": "#data/attention", Backtest: "#backtest", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
+  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask Argus": "#ask", Workflows: "#workflows", Power: "#data/power", "Bond price": "#lab/bond", Duration: "#lab/bond", "Yield to maturity": "#lab/ytm", "Options payoff": "#lab/payoff", "Efficient frontier": "#lab/frontier", FX: "#fx", "Exchange rates": "#fx", Currencies: "#fx", Positioning: "#data/positioning", "Commitments of Traders": "#data/positioning", "Futures positions": "#data/positioning", "Fed and rates": "#fed", "Yield curve": "#fed", "Treasury yields": "#fed", "Central banks": "#fed", "Electricity demand": "#data/power", Attention: "#data/attention", "Wikipedia views": "#data/attention", Backtest: "#backtest", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
     Sources: "#sources", Coverage: "#coverage", Filings: "#filings", "Risk and correlation": "#lab/risk", "Drawdown and volatility": "#lab/drawdown", "Position size": "#lab/size", "Compare from 100": "#lab/compare", "Paper account": "#sim/paper", Replay: "#sim/replay", League: "#league", Crawler: "#crawler", Methodology: "#method", ...(PRIVATE ? { Prices: "#data/prices" } : {}) };
   const ITEMS = [...Object.entries(PAGES_LIST).map(([l, h]) => ({ g: "Pages", label: l, right: "", go: h })),
     ...D.cos.map(c => ({ g: "Companies", label: c.name, right: c.t, go: "#company/" + c.t })),
@@ -2085,7 +2085,7 @@ function palette() {
   let sel = 0, shown = [];
   const draw = () => { const qv = $("#palIn").value.trim().toLowerCase();
     const m = ITEMS.filter(it => !qv || (it.label + " " + it.right).toLowerCase().includes(qv)); shown = [];
-    if (qv.includes(" ")) shown.push({ g: "Ask the crawler", label: $("#palIn").value.trim(), right: "↵", go: "#ask/" + encodeURIComponent($("#palIn").value.trim()) });
+    if (qv.includes(" ")) shown.push({ g: "Ask Argus", label: $("#palIn").value.trim(), right: "↵", go: "#ask/" + encodeURIComponent($("#palIn").value.trim()) });
     ["Pages", "Companies", "Findings"].forEach(g => shown.push(...m.filter(it => it.g === g).slice(0, qv ? 8 : 4)));
     sel = Math.max(0, Math.min(sel, shown.length - 1)); let last = "";
     $("#palList").innerHTML = shown.map((it, i) => { const h = it.g !== last ? `<li class="g">${it.g}</li>` : ""; last = it.g;
@@ -2120,7 +2120,7 @@ const sky = $("#sky"); Web.sky(sky); addEventListener("resize", () => Web.sky(sk
 const twinkles = Web.twinkle($("#twinkle"));   // the breathing stars; Settings → motion off clears them
 document.addEventListener("click", () => setTimeout(twinkles.go, 0));   // a settings change restarts them if motion came back on
 const modeLabel = () => $$("[data-mode-label]").forEach(s => s.textContent = root.dataset.mode === "dark" ? "Light mode" : "Dark mode");
-$("#modeBtn").addEventListener("click", () => { root.dataset.mode = root.dataset.mode === "dark" ? "light" : "dark"; try { localStorage.setItem("crawler.mode", root.dataset.mode); } catch (e) {} modeLabel(); Web.sky(sky); });
+$("#modeBtn").addEventListener("click", () => { root.dataset.mode = root.dataset.mode === "dark" ? "light" : "dark"; try { localStorage.setItem("argus.mode", root.dataset.mode); } catch (e) {} modeLabel(); Web.sky(sky); });
 modeLabel(); palette();
 addEventListener("hashchange", route); route();
 // an address like #findings is also an old section's id, and the browser jumps to it once the page has loaded: back to the top

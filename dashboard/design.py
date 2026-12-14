@@ -86,7 +86,7 @@ def preview():
     body = f"""
 <canvas id="sky" aria-hidden="true"></canvas>
 <div class="stamp" role="note">Design system preview: made-up values</div>
-<header class="top"><div class="wrap"><a class="mark" href="#">SEC Crawler</a>
+<header class="top"><div class="wrap"><a class="mark" href="#">ARGUS</a>
   <nav class="main"><a href="#" aria-current="page">Markets</a><a href="#">Research</a><a href="#">Data</a><a href="#">Tools</a><a href="#">Crawler</a></nav>
   <div class="tools"><button type="button" id="mode">Light mode</button></div></div></header>
 <main class="wrap">

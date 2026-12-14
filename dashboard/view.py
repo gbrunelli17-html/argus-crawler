@@ -2,7 +2,7 @@
 dashboard/view.py: draws the dashboard's "What stands out" section from the findings.
 
 Everything here is drawing: it turns findings (from findings/rules.py) into HTML and SVG charts.
-The charts are plain SVG built as text, the same way sec_crawler.py draws the insider timelines,
+The charts are plain SVG built as text, the same way argus_crawler.py draws the insider timelines,
 so there's no chart library to install and the page still works when opened as a local file.
 
 Color rules (checked with a colorblind validator, not by eye):
@@ -518,9 +518,9 @@ def overview_shorts(sstats, found, sector_of):
 
 def economy_slot():
     """Where the economy numbers go. It's empty in the saved page on purpose: FRED numbers are never saved,
-    so the page asks the local server (python3 sec_crawler.py --serve) for fresh ones when it opens."""
+    so the page asks the local server (python3 argus_crawler.py --serve) for fresh ones when it opens."""
     return ('<div class="econ econ-off" id="econ">Economy numbers from FRED (fed funds, 10-year yield, CPI, '
-            'unemployment, oil) show here when the dashboard is opened with <code>python3 sec_crawler.py --serve</code>. '
+            'unemployment, oil) show here when the dashboard is opened with <code>python3 argus_crawler.py --serve</code>. '
             "They're fetched fresh each time and never saved.</div>")
 
 

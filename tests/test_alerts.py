@@ -33,7 +33,7 @@ class AlertTests(unittest.TestCase):
 
     def test_message_for_one_and_for_many(self):
         title, text = alerts.message([finding("NVDA", text="A director sold $410.8M of stock.")])
-        self.assertEqual(title, "SEC Crawler: 1 new high-strength finding")
+        self.assertEqual(title, "ARGUS: 1 new high-strength finding")
         self.assertEqual(text, "NVDA: A director sold $410.8M of stock.")
         title, text = alerts.message([finding(t) for t in ("A", "B", "C", "D", "E")])
         self.assertIn("5 new high-strength findings", title)

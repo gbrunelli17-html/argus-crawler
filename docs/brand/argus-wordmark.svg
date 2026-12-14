@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 64" width="260" height="64" role="img" aria-label="ARGUS wordmark">
+  <rect width="260" height="64" rx="12" fill="#080B10"/>
+  <rect x="0.75" y="0.75" width="258.5" height="62.5" rx="11.25" fill="none" stroke="#252E3B" stroke-width="1.5"/>
+  <!-- Emblem -->
+  <g transform="translate(14 8) scale(0.75)">
+    <path d="M6 32 C14.5 18.5 23 13 32 13 C41 13 49.5 18.5 58 32 C49.5 45.5 41 51 32 51 C23 51 14.5 45.5 6 32 Z"
+          fill="#10151D" stroke="#F1F5F9" stroke-width="3.2" stroke-linejoin="round"/>
+    <circle cx="32" cy="32" r="10.5" fill="none" stroke="#00E5B0" stroke-width="3"/>
+    <circle cx="32" cy="32" r="4.2" fill="#00E5B0"/>
+    <circle cx="6" cy="32" r="2.8" fill="#38BDF8"/>
+    <circle cx="58" cy="32" r="2.8" fill="#38BDF8"/>
+  </g>
+  <!-- Wordmark -->
+  <text x="76" y="42" fill="#F1F5F9" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="28" font-weight="700" letter-spacing="6">ARGUS</text>
+</svg>

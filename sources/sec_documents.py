@@ -5,7 +5,7 @@ For the live crawl, the crawler downloads each recent 10-Q / 10-K / 8-K / Form 4
 numbers) where the numbers appear. Each number is checked against the tagged XBRL value (reports) or the saved
 trade data (Form 4s). Only the matched lines and a few around them are kept, never the whole document.
 
-Moved out of sec_crawler.py to keep that file shorter; sec_crawler imports what it needs from here.
+Moved out of argus_crawler.py to keep that file shorter; sec_crawler imports what it needs from here.
 """
 
 import re
@@ -13,16 +13,16 @@ from html.parser import HTMLParser
 
 
 def get(url):
-    """Fetch through sec_crawler.get(): the one place that keeps every SEC request under 10 a second.
+    """Fetch through argus_crawler.get(): the one place that keeps every SEC request under 10 a second.
     Imported when first used, because sec_crawler imports this file too."""
-    import sec_crawler
-    return sec_crawler.get(url)
+    import argus_crawler
+    return argus_crawler.get(url)
 
 
 def get_document(url):
-    """Through sec_crawler.get_document(): a document two readers need is only downloaded once per check."""
-    import sec_crawler
-    return sec_crawler.get_document(url)
+    """Through argus_crawler.get_document(): a document two readers need is only downloaded once per check."""
+    import argus_crawler
+    return argus_crawler.get_document(url)
 
 
 DOC_DAYS = 180     # press releases and risk-factor scans: filings from the last ~6 months
@@ -36,7 +36,7 @@ DOC_TERMS = {
     "Revenue under contract, not yet delivered": ["remaining performance obligation"],
     "Cash": ["cash and cash equivalents"],
     "Share repurchases": ["repurchase", "repurchased", "buyback"],
-    # evidence lines (EVIDENCE_METRICS in sec_crawler.py): what some findings rest on
+    # evidence lines (EVIDENCE_METRICS in argus_crawler.py): what some findings rest on
     "Inventory": ["inventories", "inventory"],
     "Receivables": ["accounts receivable", "receivables"],
     "Gross profit": ["gross margin", "gross profit"],

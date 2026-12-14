@@ -12,7 +12,7 @@ history is never a finding by itself (the rules only report trades from the last
 The saved file is never mixed into filings.json: with_history() makes copies for the rules.
 
 Checked against a real file (2026q3, filed Oct 3 2026): tab-separated, dates like 28-SEP-2026, AFF10B5ONE is 1, 0
-or empty, a submission can list several reporting owners. Every download goes through sec_crawler.get().
+or empty, a submission can list several reporting owners. Every download goes through argus_crawler.get().
 """
 
 import copy
@@ -63,7 +63,7 @@ def _number(x):
 def parse_quarter(data, watched, quarter):
     """One quarter's zip (bytes) -> {accession: record}, only Form 4 / 4/A about a watched company.
     watched: {issuer CIK without leading zeros: ticker}. A record has the same shape as a saved Form 4."""
-    import sec_crawler   # imported here because sec_crawler imports this file
+    import argus_crawler   # imported here because sec_crawler imports this file
     z = zipfile.ZipFile(io.BytesIO(data))
     recs = {}
     for r in _rows(z, "SUBMISSION.tsv"):
@@ -86,7 +86,7 @@ def parse_quarter(data, watched, quarter):
         if not rec or rec["insider"]["owner"]:
             continue   # the first reporting owner listed, like read_form4
         ins = rec["insider"]
-        ins["owner"] = sec_crawler.nice_name(r["RPTOWNERNAME"] or "Unknown")
+        ins["owner"] = argus_crawler.nice_name(r["RPTOWNERNAME"] or "Unknown")
         rel = r["RPTOWNER_RELATIONSHIP"].lower()
         ins["role"] = (r["RPTOWNER_TITLE"].strip() or ("Director" if "director" in rel else "")
                        or ("10% owner" if "tenpercentowner" in rel else ""))
@@ -99,7 +99,7 @@ def parse_quarter(data, watched, quarter):
         for r in sorted(rows, key=lambda r: int(r["NONDERIV_TRANS_SK"] or 0)):
             code = r["TRANS_CODE"]
             shares, price = _number(r["TRANS_SHARES"]) or 0.0, _number(r["TRANS_PRICEPERSHARE"]) or 0.0
-            label, kind = sec_crawler.TX_CODES.get(code, (f"Code {code}", "other"))
+            label, kind = argus_crawler.TX_CODES.get(code, (f"Code {code}", "other"))
             recs[acc]["insider"]["txs"].append({
                 "date": _iso(r["TRANS_DATE"]), "code": code, "label": label, "kind": kind, "shares": shares,
                 "price": price, "value": shares * price, "owned_after": _number(r["SHRS_OWND_FOLWNG_TRANS"]),
@@ -143,7 +143,7 @@ def with_history(filings, history):
     Form 4 they amend (link_amendments, the same as for saved filings), so no trade is counted twice."""
     if not history or not history.get("filings"):
         return filings
-    import sec_crawler
+    import argus_crawler
     saved = {f["accession"] for f in filings}
     form4s = [copy.deepcopy(f) for f in filings if f["form"] == "4"]
     extra = [copy.deepcopy(r) for a, r in history["filings"].items() if a not in saved]
@@ -151,5 +151,5 @@ def with_history(filings, history):
     for f in form4s + extra:
         by_ticker.setdefault(f["ticker"], []).append(f)
     for group in by_ticker.values():
-        sec_crawler.link_amendments(group)
+        argus_crawler.link_amendments(group)
     return [f for f in filings if f["form"] != "4"] + form4s + extra

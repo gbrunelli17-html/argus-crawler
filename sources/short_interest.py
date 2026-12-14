@@ -23,7 +23,7 @@ from datetime import date, timedelta
 import requests
 
 URL = "https://cdn.finra.org/equity/otcmarket/biweekly/shrt{day}.csv"
-HEADERS = {"User-Agent": "sec-crawler (personal research)"}
+HEADERS = {"User-Agent": "argus/1.0 (personal research tool)"}
 KEEP = 6                     # settlement dates to keep: about three months
 WAIT_DAYS = 12               # calendar days after settlement before a file is expected (7 business days + slack)
 CHANGE = (30, 50, 100)       # % change in shares short since the previous report: low, medium, high

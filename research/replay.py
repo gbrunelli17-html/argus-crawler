@@ -10,7 +10,7 @@ A finding counts once, on the first day it would have appeared. The rule code is
 Run from the project folder:
     python3 research/replay.py               # insider rules only (saved data, no internet)
     python3 research/replay.py --accounting  # + accounting: downloads each company's XBRL facts through
-                                             #   sec_crawler.get(), holding the crawler lock like a check does
+                                             #   argus_crawler.get(), holding the crawler lock like a check does
 Writes data/replay_findings.json (git-ignored). Nothing in the daily check uses it.
 """
 import argparse
@@ -21,13 +21,13 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import sec_crawler   # noqa: E402  (after the path line above)
+import argus_crawler   # noqa: E402  (after the path line above)
 import timing   # noqa: E402
 from findings import accounting, rules   # noqa: E402
 from sources import xbrl_series   # noqa: E402
 from sources.insider_history import with_history   # noqa: E402
 
-OUT = sec_crawler.DATA / "replay_findings.json"
+OUT = argus_crawler.DATA / "replay_findings.json"
 START = "2021-06-01"          # accounting reports from here (prices start Dec 2021, so earlier ones can't be measured)
 INSIDER_FORMS = ("4", "144")
 REPORT_FORMS = ("10-Q", "10-K")
@@ -116,15 +116,15 @@ def main():
     ap = argparse.ArgumentParser(description="Replay the insider (and accounting) rules on past data, point in time.")
     ap.add_argument("--accounting", action="store_true", help="also replay the accounting rules (downloads XBRL facts)")
     args = ap.parse_args()
-    saved = sec_crawler.load_cache(sec_crawler.DATA_FILE)
+    saved = argus_crawler.load_cache(argus_crawler.DATA_FILE)
     companies = saved.get("companies", {})
-    sector_of = {t: sec_crawler.SECTOR_OF.get(t, "Other") for t in sec_crawler.SECTOR_OF}
-    history = sec_crawler.load_cache(sec_crawler.INSIDER_HISTORY_FILE)
+    sector_of = {t: argus_crawler.SECTOR_OF.get(t, "Other") for t in argus_crawler.SECTOR_OF}
+    history = argus_crawler.load_cache(argus_crawler.INSIDER_HISTORY_FILE)
     filings = with_history(saved.get("filings", []), history)
     found = replay_insiders(filings, sector_of)
     print(f"Insider rules: {len(found)} findings replayed")
     if args.accounting:
-        with open(sec_crawler.LOCK_FILE, "w") as lock:
+        with open(argus_crawler.LOCK_FILE, "w") as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
@@ -137,7 +137,7 @@ def main():
                     print(f"  {t}: no CIK saved, skipped")
                     continue
                 try:
-                    facts = sec_crawler.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json").json()
+                    facts = argus_crawler.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json").json()
                     got = replay_accounting(t, facts, sector_of, link_of)
                 except Exception as ex:   # one company failing never stops the others
                     print(f"  {t}: couldn't replay the accounting checks: {str(ex)[:120]}")
@@ -146,7 +146,7 @@ def main():
                 n += len(got)
             print(f"Accounting rules: {n} findings replayed")
     OUT.write_text(json.dumps({"made": date.today().isoformat(), "accounting": args.accounting, "findings": found}))
-    print(f"Wrote {OUT.relative_to(sec_crawler.DATA.parent)}")
+    print(f"Wrote {OUT.relative_to(argus_crawler.DATA.parent)}")
 
 
 if __name__ == "__main__":

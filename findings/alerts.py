@@ -31,7 +31,7 @@ def new_strong(old, found):
 def message(fresh):
     """(title, text) for one notification about these findings."""
     n = len(fresh)
-    title = f"SEC Crawler: {n} new high-strength finding{'s' if n != 1 else ''}"
+    title = f"ARGUS: {n} new high-strength finding{'s' if n != 1 else ''}"
     if n == 1:
         return title, f"{fresh[0]['ticker']}: {fresh[0]['text']}"[:240]
     names = list(dict.fromkeys(f["ticker"] for f in fresh))
@@ -42,7 +42,8 @@ def message(fresh):
 def notify(title, text, run=subprocess.run):
     """Show a macOS notification. The words go in as arguments, never pasted into the script, so a quote in a
     finding can't break it. Returns True if one was sent."""
-    if sys.platform != "darwin" or os.environ.get("ALERTS", "").strip().lower() == "off":
+    alerts_flag = (os.environ.get("ARGUS_ALERTS") or os.environ.get("ALERTS") or "").strip().lower()
+    if sys.platform != "darwin" or alerts_flag == "off":
         return False
     script = ["-e", "on run argv", "-e", "display notification (item 2 of argv) with title (item 1 of argv)", "-e", "end run"]
     try:

@@ -46,12 +46,13 @@ class SpiderTest(unittest.TestCase):
 
 
 class ShellTest(unittest.TestCase):
-    def test_one_twinkle_canvas_and_a_spider_wordmark(self):
+    def test_one_twinkle_canvas_and_argus_wordmark(self):
         from dashboard import site
         self.assertEqual(site.TEMPLATE.count('id="twinkle"'), 1)
         mark = site.TEMPLATE[site.TEMPLATE.index('class="mark"'):site.TEMPLATE.index("</a>", site.TEMPLATE.index('class="mark"'))]
-        self.assertIn("<ellipse", mark)                          # the spider's body
-        self.assertEqual(mark.count("M12 "), 8)                  # eight legs
+        self.assertIn("ARGUS", mark)
+        self.assertIn("<svg", mark)
+        self.assertIn("<circle", mark)
 
 
 if __name__ == "__main__":

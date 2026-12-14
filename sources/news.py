@@ -20,7 +20,7 @@ from datetime import date, datetime, timedelta, timezone
 import requests
 
 URL = "https://api.gdeltproject.org/api/v2/doc/doc"
-HEADERS = {"User-Agent": "sec-crawler (personal research)"}
+HEADERS = {"User-Agent": "argus/1.0 (personal research tool)"}
 WAIT = 10                    # seconds between requests
 BACKOFF = (30, 60, 120)      # seconds to wait after each 429, then skip the company this round
 REFRESH_HOURS = 6            # a company's news is fetched at most this often

@@ -1,12 +1,12 @@
 """
-page.py: turns the saved filings into dashboard.html (and the public copy). Moved out of sec_crawler.py, unchanged,
+page.py: turns the saved filings into dashboard.html (and the public copy). Moved out of argus_crawler.py, unchanged,
 so that file is about fetching and checking and this one is about the page.
 
-How the two files share things: this file borrows settings and helpers from sec_crawler.py, and sec_crawler.py hands
-these functions back out under their old names (its last import), so `sec_crawler.write_dashboard` and the rest still
-work. Load it through sec_crawler (`import sec_crawler`), never on its own first.
+How the two files share things: this file borrows settings and helpers from argus_crawler.py, and argus_crawler.py hands
+these functions back out under their old names (its last import), so `argus_crawler.write_dashboard` and the rest still
+work. Load it through argus_crawler (`import argus_crawler`), never on its own first.
 A few names are read as `sc.NAME` at the moment they're used, instead of copied in here at the start: those are
-the ones the tests swap out on sec_crawler (file paths, load_cache), and a copy here wouldn't see the swap.
+the ones the tests swap out on argus_crawler (file paths, load_cache), and a copy here wouldn't see the swap.
 """
 
 import html
@@ -15,8 +15,8 @@ import sys
 import time
 from datetime import date, datetime, timedelta
 
-import sec_crawler as sc   # the one copy already loaded (sec_crawler.py registers itself under this name)
-from sec_crawler import (CHECK_EVERY_MINUTES, FAVICON, FLAGGED_8K, FORMS, FORM_NAMES, ITEMS_8K, KEEP_13, KEEP_144,
+import argus_crawler as sc   # the one copy already loaded (argus_crawler.py registers itself under this name)
+from argus_crawler import (CHECK_EVERY_MINUTES, FAVICON, FLAGGED_8K, FORMS, FORM_NAMES, ITEMS_8K, KEEP_13, KEEP_144,
                          KEEP_PER_COMPANY, PUBLIC_NEVER, REPORT_AMENDMENTS, SECTORS, SECTOR_OF, days_between,
                          main_owner, shares_text)
 from dashboard import workspace as workspace_view
@@ -651,7 +651,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
     page = site.render({
         "REFRESH": refresh_tag(20) if updating else refresh_tag(CHECK_EVERY_MINUTES * 60) if looping else "",
         "FAVICON": FAVICON,
-        "TITLE": f"SEC Crawler ({new_count} new)" if new_count else "SEC Crawler",
+        "TITLE": f"ARGUS ({new_count} new)" if new_count else "ARGUS",
         "UPDATED": '<b class="upd">Checking the SEC for new filings; this page updates itself when done</b>' if updating
                    else "Updated " + e(time.strftime("%b %d, %I:%M %p")) + (f", every {CHECK_EVERY_MINUTES} min" if looping else ""),
         "SETTINGS_HEAD": dashboard_settings.HEAD_JS,

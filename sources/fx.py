@@ -46,7 +46,7 @@ def refresh(store, get=None, today=None, say=print):
     start = max(days) if days else FIRST_DAY
     try:
         r = get(URL, params={"format": "csvdata", "detail": "dataonly", "startPeriod": start},
-                headers={"User-Agent": f"sec-crawler/1.0 (personal research tool) python-requests/{requests.__version__}"}, timeout=90)
+                headers={"User-Agent": f"argus/1.0 (personal research tool) python-requests/{requests.__version__}"}, timeout=90)
         r.raise_for_status()
         got = parse(r.text)
     except Exception as e:

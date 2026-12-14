@@ -18,8 +18,8 @@ html[data-mode=light] #sky { display: none; }
 /* ---------- top bar ---------- */
 header.top { position: sticky; top: 0; z-index: 20; background: linear-gradient(var(--bg) 62%, transparent); }
 header.top .wrap { display: flex; align-items: center; gap: var(--s6); height: 64px; }
-.mark { display: flex; align-items: center; gap: 10px; text-decoration: none; font-size: 13px; letter-spacing: .3em; text-transform: uppercase; white-space: nowrap; }
-.mark svg { width: 20px; height: 20px; }
+.mark { display: flex; align-items: center; gap: 10px; text-decoration: none; font-size: 13px; font-weight: 600; letter-spacing: .28em; text-transform: uppercase; white-space: nowrap; }
+.mark svg { width: 22px; height: 22px; }
 nav.main { display: flex; gap: var(--s5); flex: 1; justify-content: center; }
 nav.main a { font-size: 13px; letter-spacing: .02em; color: var(--muted); text-decoration: none; white-space: nowrap; }
 nav.main a:hover, nav.main a[aria-current=page] { color: var(--text); }

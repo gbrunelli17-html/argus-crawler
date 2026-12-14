@@ -3,7 +3,7 @@ check_public.py: build the public copy of the dashboard and check it for anythin
 
     python3 check_public.py
 
-  1. Builds the public copy (python3 sec_crawler.py --public): no FINRA data, no FRED numbers, no Run buttons.
+  1. Builds the public copy (python3 argus_crawler.py --public): no FINRA data, no FRED numbers, no Run buttons.
      That build already refuses to save if anything FINRA-specific gets in.
   2. Checks the page again for anything that must never leave your Mac: a value from .env (keys, your SEC contact),
      a personal email address, a /Users/... path, FINRA or FRED content, the Run panel. It says what it found, by
@@ -71,15 +71,15 @@ def problems(page, secrets):
 
 
 def main():
-    print("Building the public page (no SEC requests)...")
-    built = subprocess.run([sys.executable, str(HERE / "sec_crawler.py"), "--public"], cwd=HERE)
+    print("[ARGUS] Building the public page (no SEC requests)...")
+    built = subprocess.run([sys.executable, str(HERE / "argus_crawler.py"), "--public"], cwd=HERE)
     if built.returncode != 0 or not PAGE.exists():
-        raise SystemExit("The public build didn't finish.")
+        raise SystemExit("[ARGUS] The public build didn't finish.")
     page = PAGE.read_text()
     found = problems(page, env_values(HERE / ".env"))
     if found:
-        raise SystemExit("Stopped. The page contains:\n- " + "\n- ".join(found))
-    print(f"Checked: nothing private in it ({len(page.encode()) / 1e6:.1f} MB). It stays at public/index.html, on this Mac only.")
+        raise SystemExit("[ARGUS] Stopped. The page contains:\n- " + "\n- ".join(found))
+    print(f"[ARGUS] Checked: nothing private in it ({len(page.encode()) / 1e6:.1f} MB). It stays at public/index.html, on this Mac only.")
 
 if __name__ == "__main__":
     os.chdir(HERE)

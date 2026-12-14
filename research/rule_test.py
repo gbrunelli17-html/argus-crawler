@@ -8,7 +8,7 @@ Run from the project folder:
     python3 research/rule_test.py              # development years (2011-2021) only
     python3 research/rule_test.py --held-out   # the held-out years too: run ONCE, after the development write-up
 
-It downloads each watched company's companyfacts through sec_crawler.get() while holding the crawler lock (so it
+It downloads each watched company's companyfacts through argus_crawler.get() while holding the crawler lock (so it
 never runs next to a check), keeps everything in memory, and writes only the computed company-quarter rows to
 data/rule_test_rows.json (git-ignored) and a chart to docs/rule-test-chart.svg. Nothing here is used by the app.
 """
@@ -22,7 +22,7 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import sec_crawler   # noqa: E402  (after the path line above)
+import argus_crawler   # noqa: E402  (after the path line above)
 from findings.accounting import GROWTH_GAP, GROWTH_MIN   # noqa: E402  the app's own thresholds, not tuned here
 from sources.xbrl_series import SERIES   # noqa: E402
 
@@ -33,7 +33,7 @@ MARGIN_DROP = 1.0            # percentage points: "margin fell" = at least this 
 DEV_YEARS = range(2011, 2022)
 HELD_OUT_FROM = 2022
 DRAWS, SEED = 2000, 2026
-ROWS_FILE = sec_crawler.DATA / "rule_test_rows.json"
+ROWS_FILE = argus_crawler.DATA / "rule_test_rows.json"
 CHART_FILE = Path(__file__).resolve().parent.parent / "docs" / "rule-test-chart.svg"
 REPORT_FORMS = ("10-Q", "10-K", "10-Q/A", "10-K/A")
 
@@ -221,11 +221,11 @@ def main():
         chart([("Development 2011-2021", summarize([r for r in rows if r["year"] in DEV_YEARS])),
                (f"Held out 2022-{max(r['end'] for r in held)[:4]}", summarize(held))])
         return
-    saved = json.loads(sec_crawler.DATA_FILE.read_text())
-    sector_of = sec_crawler.SECTOR_OF
+    saved = json.loads(argus_crawler.DATA_FILE.read_text())
+    sector_of = argus_crawler.SECTOR_OF
     ciks = {t: c["cik"] for t, c in saved["companies"].items() if t in sector_of and c.get("cik")}
     rows, missing = [], []
-    with open(sec_crawler.LOCK_FILE, "w") as lock:
+    with open(argus_crawler.LOCK_FILE, "w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -233,7 +233,7 @@ def main():
         for n, (t, cik) in enumerate(sorted(ciks.items()), 1):
             print(f"  [{n}/{len(ciks)}] {t}", end="\r", flush=True)
             try:
-                facts = sec_crawler.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json").json()
+                facts = argus_crawler.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json").json()
             except Exception as e:
                 missing.append(f"{t} ({e})")
                 continue

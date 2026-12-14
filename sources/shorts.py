@@ -19,7 +19,7 @@ from datetime import date, timedelta
 import requests
 
 URL = "https://cdn.finra.org/equity/regsho/daily/CNMSshvol{day}.txt"
-HEADERS = {"User-Agent": "sec-crawler (personal research)"}
+HEADERS = {"User-Agent": "argus/1.0 (personal research tool)"}
 LOOKBACK = 40            # calendar days to keep (about 28 trading days)
 BASE_DAYS = 20           # the "normal": the average of the 20 trading days before the latest one
 MIN_DAYS = 15            # need at least this many earlier days before anything can be flagged

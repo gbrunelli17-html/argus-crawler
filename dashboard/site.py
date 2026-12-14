@@ -22,10 +22,10 @@ STATIC = Path(__file__).parent / "static"
 
 # the old sections' colour and font names, pointed at the new tokens (dashboard/static/tokens.css)
 LEGACY_TOKENS = r"""
-html[data-mode=dark] { --card:#0b0c0e; --card2:#141619; --line:var(--rule); --line2:var(--rule2); --dim:var(--muted);
-  --accent:var(--up); --red:var(--down); --act:var(--text); --link:var(--silver); --lit:var(--amber); --ink:#0b0c0e; }
-html[data-mode=light] { --card:#ffffff; --card2:#eceef0; --line:var(--rule); --line2:var(--rule2); --dim:var(--muted);
-  --accent:var(--up); --red:var(--down); --act:var(--text); --link:var(--silver); --lit:var(--amber); --ink:#ffffff; }
+html[data-mode=dark] { --card:#10151d; --card2:#161d27; --line:var(--rule); --line2:var(--rule2); --dim:var(--muted);
+  --accent:var(--up); --red:var(--down); --act:var(--text); --link:var(--brand2); --lit:var(--amber); --ink:#080b10; }
+html[data-mode=light] { --card:#ffffff; --card2:#eef2f6; --line:var(--rule); --line2:var(--rule2); --dim:var(--muted);
+  --accent:var(--up); --red:var(--down); --act:var(--text); --link:var(--brand2); --lit:var(--amber); --ink:#ffffff; }
 :root { --sans:var(--font); --head:var(--font); --r:10px; --r-sm:8px; }
 """
 
@@ -53,7 +53,7 @@ TEMPLATE = r"""<!DOCTYPE html>
 __REFRESH__
 <title>__TITLE__</title>
 <link rel="icon" type="image/svg+xml" href="__FAVICON__">
-<script>document.documentElement.dataset.mode = new URLSearchParams(location.search).get("mode") || localStorage.getItem("crawler.mode") || "dark";</script>
+<script>document.documentElement.dataset.mode = new URLSearchParams(location.search).get("mode") || localStorage.getItem("argus.mode") || localStorage.getItem("crawler.mode") || "dark";</script>
 __SETTINGS_HEAD__
 <style>
 __DESIGN_CSS__
@@ -69,7 +69,7 @@ __VENDOR__</head>
 <canvas id="sky" aria-hidden="true"></canvas><canvas id="twinkle" aria-hidden="true"></canvas>
 <a class="skip" href="#app">Skip to the page</a>
 <header class="top"><div class="wrap">
-  <a class="mark" href="#home" aria-label="SEC Crawler, home"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"><path d="M12 9.5L6 3L2 6M12 9.5L18 3L22 6M12 10.5L5 8L1 11M12 10.5L19 8L23 11M12 11.5L5 13L1 16M12 11.5L19 13L23 16M12 12.5L6 17L3 21M12 12.5L18 17L21 21"/><ellipse cx="12" cy="10" rx="1.8" ry="2.1"/><ellipse cx="12" cy="14.2" rx="2.4" ry="3.2"/></g><circle cx="12" cy="14.2" r=".7" fill="currentColor"/></svg>SEC Crawler</a>
+  <a class="mark" href="#home" aria-label="ARGUS, home"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M2.5 12C5.4 7.3 8.6 5.5 12 5.5s6.6 1.8 9.5 6.5c-2.9 4.7-6.1 6.5-9.5 6.5S5.4 16.7 2.5 12z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.4" fill="none" stroke="var(--brand)" stroke-width="1.5"/><circle cx="12" cy="12" r="1.4" fill="var(--brand)"/><circle cx="2.5" cy="12" r="1.1" fill="var(--brand2)"/><circle cx="21.5" cy="12" r="1.1" fill="var(--brand2)"/></svg><span>ARGUS</span></a>
   <nav class="main" aria-label="Sections">
     <a href="#markets" data-nav="markets">Markets</a><a href="#research" data-nav="research">Research</a><a href="#data" data-nav="data">Data</a><a href="#tools" data-nav="tools">Tools</a><a href="#crawler" data-nav="crawler">Crawler</a>
   </nav>
@@ -106,7 +106,7 @@ __VENDOR__</head>
 <footer class="foot"><div class="wrap">
   <div class="foot-cols">
     <div><h5>Markets</h5><a href="#today">Today</a><a href="#dashboards">Dashboards</a><a href="#calendar">Calendar</a><a href="#companies">Companies</a><a href="#compare">Compare</a></div>
-    <div><h5>Research</h5><a href="#notes">Daily note</a><a href="#library">Findings library</a><a href="#study">Event study</a><a href="#chart">Chart of the day</a><a href="#insiders">Insider history</a><a href="#reader">Filing reader</a><a href="#ask">Ask the crawler</a><a href="#workflows">Workflows</a></div>
+    <div><h5>Research</h5><a href="#notes">Daily note</a><a href="#library">Findings library</a><a href="#study">Event study</a><a href="#chart">Chart of the day</a><a href="#insiders">Insider history</a><a href="#reader">Filing reader</a><a href="#ask">Ask Argus</a><a href="#workflows">Workflows</a></div>
     <div><h5>Data</h5><a href="#data">Sources at a glance</a><a href="#coverage">Coverage</a><a href="#filings">Filings</a>__PRICES_LINK__</div>
     <div><h5>Tools</h5><a href="#lab/risk">Risk and correlation</a><a href="#lab/drawdown">Drawdown and volatility</a><a href="#lab/compare">Compare from 100</a><a href="#lab">Calculators</a><a href="#games">Games</a>__SIM_LINKS__</div>
     <div><h5>About</h5><a href="#method">Methodology</a><a href="#sources">Sources</a><a href="#crawler">Crawler</a></div>

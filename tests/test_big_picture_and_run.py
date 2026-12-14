@@ -92,11 +92,11 @@ class RunButtonTests(unittest.TestCase):
         cls.folder = tempfile.TemporaryDirectory()
         page = Path(cls.folder.name) / "dashboard.html"
         page.write_text("<html>made-up</html>")
-        # run python itself with a made-up script instead of sec_crawler.py
+        # run python itself with a made-up script instead of argus_crawler.py
         cls.patches = [mock.patch.object(server, "HERE", Path(cls.folder.name))]
         for p in cls.patches:
             p.start()
-        (Path(cls.folder.name) / "sec_crawler.py").write_text(FAKE_CRAWLER)   # a made-up crawler in a temp folder
+        (Path(cls.folder.name) / "argus_crawler.py").write_text(FAKE_CRAWLER)   # a made-up crawler in a temp folder
         cls.url = server.start(page)
         cls.port = int(cls.url.rstrip("/").rsplit(":", 1)[1])
         cls.origin = f"http://127.0.0.1:{cls.port}"

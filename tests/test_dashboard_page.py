@@ -17,9 +17,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from dashboard import settings as ds
 from dashboard import view as findings_view
-import sec_crawler
+import argus_crawler
 
-SOURCE = (ROOT / "sec_crawler.py").read_text() + (ROOT / "page.py").read_text()   # the page is built in page.py
+SOURCE = (ROOT / "argus_crawler.py").read_text() + (ROOT / "page.py").read_text()   # the page is built in page.py
 from dashboard import tape, crawler, site
 SITE_JS = (ROOT / "dashboard" / "static" / "site.js").read_text()
 SCRIPTS = {"crawler": crawler.JS, "findings": findings_view.JS, "settings": ds.JS, "insider tape": tape.JS, "site": SITE_JS}

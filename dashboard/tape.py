@@ -1,7 +1,7 @@
 """
 dashboard/tape.py: the insider tape. Every saved open-market buy and sale across the watched companies,
 newest first, one row per Form 4 and side, with a value bar on each row so the big ones stand out while you scan.
-Its CSS and JS are here too; the page puts them in (sec_crawler.write_dashboard).
+Its CSS and JS are here too; the page puts them in (argus_crawler.write_dashboard).
 """
 
 import html

@@ -2,7 +2,7 @@
 
 Everything here runs in the browser. Choices are saved in the browser's localStorage (on this computer only),
 so nothing is sent anywhere and the Python side never needs to know about them.
-sec_crawler.py pastes these strings into the page template.
+argus_crawler.py pastes these strings into the page template.
 """
 
 # Runs in <head>, before the page draws: read the saved settings first so text size and density
@@ -60,7 +60,7 @@ HEAD_JS = r"""<script>
   window.SETTINGS = (() => {
     const d = JSON.parse(JSON.stringify(SETTING_DEFAULTS));
     try {
-      const saved = JSON.parse(localStorage.getItem("crawler.settings") || "{}");
+      const saved = JSON.parse(localStorage.getItem("argus.settings") || localStorage.getItem("crawler.settings") || "{}");
       // settings saved before the Pixel terminal became the default still say "tabs": move them over once; a layout
       // picked after that (saved with termDefault) is kept
       if (!saved.termDefault) delete saved.layout;
@@ -144,7 +144,7 @@ __THEMES_SETTINGS__
   </section>
 
   <section class="set-grp"><h3>Run panel</h3>
-    <p class="set-hint">Works when the page comes from the crawler's own server (Crawler.command or --serve).</p>
+    <p class="set-hint">Works when the page comes from Argus's own server (Argus.command or --serve).</p>
     {seg("runEvery", "Keep checking every", [("5", "5 min"), ("15", "15 min"), ("30", "30 min"), ("60", "1 hour")])}
     {toggle("runNotify", "Notify me when a run finishes", "A system notification, so you can work in another window.")}
   </section>
@@ -395,9 +395,9 @@ JS = r"""
   const S = window.SETTINGS;
   const BLOCKS = { ws: "Workspace", big: "Big picture", findings: "Findings", tape: "Tape", crawl: "Live crawl", read: "Read a document", companies: "Companies", compare: "Compare", filings: "Filings", coverage: "Coverage" };
   const ANCHOR = { ws: "#workspace", big: "#bigPicture", findings: "#findings", tape: "#tapeSec", crawl: "#stageWrap", read: "#readDoc", companies: "#coCards", compare: "#compareSec", filings: "#filingsSec", coverage: "#coverageSec" };
-  const saveSettings = () => { try { localStorage.setItem("crawler.settings", JSON.stringify(S)); } catch (e) {} };
+  const saveSettings = () => { try { localStorage.setItem("argus.settings", JSON.stringify(S)); } catch (e) {} };
   // tidy what was saved: only sections this page has, each once, and every section somewhere in the order;
-  // and only pins for companies still on the watch list (the list in sec_crawler.py can change)
+  // and only pins for companies still on the watch list (the list in watchlist.txt can change)
   S.order = [...new Set(S.order.filter(k => BLOCKS[k]))];
   // a section added since the order was saved goes in its default place (after the one before it), not at the bottom
   const DEF_ORDER = window.SETTING_DEFAULTS.order;
@@ -553,7 +553,7 @@ JS = r"""
     const w = window.open("", "crawler_" + k, popFeatures(k));
     if (!w) return null;
     w.document.open();
-    w.document.write('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(title) + ' · Crawler</title><link rel="icon" type="image/svg+xml" href="' + (document.querySelector('link[rel=icon]') || {}).href + '"></head><body></body></html>');
+    w.document.write('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(title) + ' · ARGUS</title><link rel="icon" type="image/svg+xml" href="' + (document.querySelector('link[rel=icon]') || {}).href + '"></head><body></body></html>');
     w.document.close();
     w.document.head.appendChild(w.document.importNode(document.querySelector("style"), true));
     w.document.documentElement.style.cssText = document.documentElement.style.cssText;   // theme and spider colours

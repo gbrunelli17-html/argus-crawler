@@ -12,10 +12,10 @@ from pathlib import Path
 
 from dashboard import view as findings_view
 from findings import log as findings_log
-from sec_crawler import (FINDINGS_FILE, FINDINGS_LOG_FILE, FORM_NAMES, HEADLINES_FILE, HERE, HOLDINGS_13F_FILE, INSIDER_HISTORY_FILE, ITEMS_8K, SECTOR_OF, insider_totals, money, nice_date, period_text,
+from argus_crawler import (FINDINGS_FILE, FINDINGS_LOG_FILE, FORM_NAMES, HEADLINES_FILE, HERE, HOLDINGS_13F_FILE, INSIDER_HISTORY_FILE, ITEMS_8K, SECTOR_OF, insider_totals, money, nice_date, period_text,
                          timeline_svg)
 
-NOTES_FOLDER = os.environ.get("NOTES_FOLDER", "").strip() or "notes"
+NOTES_FOLDER = (os.environ.get("ARGUS_NOTES_FOLDER") or os.environ.get("NOTES_FOLDER") or "").strip() or "notes"
 NOTES_DAYS = 120   # only make filing notes for filings from the last ~4 months
 
 # ---------------- Markdown notes: Market Ideas ----------------
@@ -131,7 +131,7 @@ def finding_line(x, with_ticker=False):
 
 
 def company_section(ticker, c, mine, filing_names, today, top=(), acct=None, detail=""):
-    out = [START, f"*Updated {today} by the SEC crawler. It rewrites only this section; write your own notes below.*", ""]
+    out = [START, f"*Updated {today} by Argus. It rewrites only this section; write your own notes below.*", ""]
     conv = next((x for x in top if x["rule"] == "convergence"), None)
     if conv:   # the "several sources lined up" sentence goes first: it's the summary of the rest
         out += [f"> [!note] Several sources lined up ({conv['strength']})", f"> {conv['text']} [source]({conv['link']})", ""]
@@ -391,7 +391,7 @@ def write_digest(folder, found, today, log_rows=()):
     monday = date.today() - timedelta(days=date.today().weekday())
     week = [x for x in found if x["date"] >= monday.isoformat()]
     counts = {s: sum(1 for x in week if x["strength"] == s) for s in ("high", "medium", "low")}
-    out = [START, f"*Updated {today} by the SEC crawler. Findings dated {monday.isoformat()} or later, strongest first."
+    out = [START, f"*Updated {today} by Argus. Findings dated {monday.isoformat()} or later, strongest first."
            " Facts from filings, not advice.*", "",
            f"**{len(week)} finding{'s' if len(week) != 1 else ''} dated this week**: {counts['high']} high, {counts['medium']} medium, {counts['low']} low.", ""]
     by_rule = {}
@@ -524,7 +524,7 @@ tags:
 
 # Market Ideas
 
-My watchlist and trading ideas. The SEC crawler keeps the company notes and filing notes up to date; the ideas are mine.
+My watchlist and trading ideas. Argus keeps the company notes and filing notes up to date; the ideas are mine.
 
 ## How it works
 
