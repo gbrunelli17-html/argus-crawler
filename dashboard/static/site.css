@@ -233,3 +233,8 @@ form.ask .note a { color: var(--link); }
 .ratebars .dm { fill: var(--faint); font-size: 9px; text-anchor: middle; } .ratebars .ax { fill: var(--faint); font-size: 11px; } .ratebars .rax { text-anchor: end; }
 .block.ol { border-top: 1px solid var(--rule); padding-top: var(--s4); margin-top: var(--s5); }
 .block.ol h3 a { color: inherit; }
+/* Coverage cards: the span saved is the figure; the sample row sits under a hairline, small and plain */
+.covg .covc .fig { font-size: 22px; }
+.covg .covc .kf { margin-top: var(--s3); }
+.covg .covs { font-size: 13.5px; color: var(--muted); border-top: 1px solid var(--rule); padding-top: var(--s3); margin: var(--s3) 0 0; overflow-wrap: anywhere; }
+.covg .covs .cap { display: block; margin-bottom: var(--s1); font-size: 11px; }

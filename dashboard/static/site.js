@@ -1095,7 +1095,23 @@ function sourcesTable() {
 }
 page("sources", "data", () => ({ title: "Sources", html: head(crumbOf("data", "Sources"), "Sources", "Every outside source, what it gives, how the last fetch went, and the terms it comes with.") + sourcesTable() +
   `<p class="src">Official APIs and public data files only. No scraping, no paywalls, no article text saved.</p>` }));
-page("coverage", "data", () => ({ title: "Coverage", html: head(crumbOf("data", "Coverage"), "Coverage", "What each source has saved, on one time axis, with its limits.") }), ["coverage"]);
+// one card per dataset: the span saved leads (it's what the page is for), then how often it's refreshed, how much,
+// and one real row from it, newest first, with its link. Nothing saved: the card says so instead of a sample
+const monthYear = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+function coverageCard(c) {
+  const span = c.first ? (c.first.slice(0, 7) === c.last.slice(0, 7) ? monthYear(c.first) : `${monthYear(c.first)} – ${monthYear(c.last)}`) : "no dates";
+  const months = c.first ? (+c.last.slice(0, 4) - +c.first.slice(0, 4)) * 12 + (+c.last.slice(5, 7) - +c.first.slice(5, 7)) + 1 : null;
+  const long = months == null ? "" : months >= 24 ? `${Math.floor(months / 12)} years` : `${months} month${months === 1 ? "" : "s"}`;
+  return `<div class="pnl covc"><p class="cap">${esc(c.source)}${c.private ? ' <span class="private">Private copy only</span>' : ""}</p><h3>${esc(c.name)}</h3>
+    <div class="fig">${esc(span)}</div><p class="note">${long ? long + " saved" : "Saved as quarters, not days"}</p>
+    ${kfs([["Refreshed", esc(c.every)], ["Saved", esc(c.n)]])}
+    ${c.sample ? `<p class="covs"><span class="cap">Newest row</span>${esc(c.sample)}${c.link ? ` <a href="${esc(c.link)}" target="_blank" rel="noopener">source ↗</a>` : ""}</p>`
+      : `<p class="covs note">${c.link ? `No single row to show: it's a whole data set. <a href="${esc(c.link)}" target="_blank" rel="noopener">About it ↗</a>` : "Nothing saved yet."}</p>`}</div>`;
+}
+page("coverage", "data", () => ({ title: "Coverage", html: head(crumbOf("data", "Coverage"), "Coverage", "What each source has saved: how far back, how often it's refreshed, and one real row from each. Then all of them on one time axis, with their limits.") +
+  ((D.coverage || []).length ? `<div class="grid3 covg">${D.coverage.map(coverageCard).join("")}</div>` : missing("No datasets saved yet: run a check first.")) +
+  `<p class="src">${PRIVATE ? "FRED isn't here: its numbers are never saved, only asked live." : "FINRA data and prices are left out of the public copy; FRED numbers are never saved."}</p>
+  <div class="section-head"><h2 class="display d2">On one time axis</h2></div>` }), ["coverage"]);
 page("filings", "data", () => ({ title: "Filings", html: head(crumbOf("data", "Filings"), "Filings", "Everything the crawler saved, newest first. Open one to see what it said. Press / to search.") }), ["filings"]);
 page("data/prices", "data", () => {
   const rows = D.priceCoverage || [];

@@ -372,6 +372,100 @@ def daily_time():
         return None
 
 
+def _usd(v):
+    v = abs(v or 0)
+    return f"${v / 1e9:.1f}B" if v >= 1e9 else f"${v / 1e6:.1f}M" if v >= 1e6 else f"${v:,.0f}"
+
+
+def coverage_cards(filings, companies_saved, outside, public, prices=None):
+    """One card per saved dataset for the Coverage page: what it is, how often it's refreshed, the first and last
+    date saved, how much, and ONE real row from it (newest first) with its link. A dataset with nothing saved says
+    so instead of a sample. FINRA and prices only on the private copy; FRED is never saved, so it has no card."""
+    newest = sorted(filings, key=lambda f: (str(f.get("date", "")), str(f.get("accepted", ""))), reverse=True)
+    def pick(forms, test=lambda f: True):
+        return next((f for f in newest if f.get("form") in forms and test(f)), None)
+    today = date.today().isoformat()
+    def span(days):
+        # a few filings carry a mistyped year (0025, 2027): only days from 1990 to today count for the span
+        ds = sorted(d for d in (str(x)[:10] for x in days if x) if "1990-01-01" <= d <= today)
+        return (ds[0], ds[-1]) if ds else (None, None)
+    def card(name, source, every, days, n, sample=None, link="", private=False):
+        first, last = span(days)
+        return {"name": name, "source": source, "every": every, "first": first, "last": last, "n": n,
+                "sample": sample, "link": link, **({"private": True} if private else {})}
+    by = lambda forms: [f["date"] for f in filings if f.get("form") in forms]
+    cards = []
+    f = pick(("10-Q", "10-K"))
+    cards.append(card("Quarterly and yearly reports", "SEC EDGAR, 10-Q and 10-K", "Each check", by(("10-Q", "10-K")), f"{len(by(('10-Q', '10-K')))} reports",
+                      f and f"{f['ticker']} {f['form']} for the period to {f.get('period') or '?'}, filed {f['date']}", f and f.get("link", "")))
+    f = pick(("8-K",))
+    cards.append(card("Event reports", "SEC EDGAR, 8-K", "Each check", by(("8-K",)), f"{len(by(('8-K',)))} reports",
+                      f and f"{f['ticker']} 8-K filed {f['date']}, items {f.get('items') or 'not listed'}", f and f.get("link", "")))
+    f = pick(("4",), lambda f: any(x.get("code") in ("S", "P") for x in (f.get("insider") or {}).get("txs", [])))
+    hist = outside.get("insider_history") or {}
+    # the days the filings were made (a late filing can report a trade from years before: those dates would
+    # make the span look longer than the data sets' 12 quarters)
+    hist_days = [h.get("date") for h in (hist.get("filings") or {}).values()]
+    sample = None
+    if f:
+        x = next(x for x in f["insider"]["txs"] if x.get("code") in ("S", "P"))
+        sample = (f"{f['ticker']} · {f['insider'].get('owner', '?')} ({f['insider'].get('role') or 'insider'}) "
+                  f"{'sold' if x['code'] == 'S' else 'bought'} {x.get('shares') or 0:,.0f} shares at ${x.get('price') or 0:,.2f} on {x.get('date')}")
+    cards.append(card("Insider trades", "SEC Form 4, and the SEC's insider data sets", "Each check (Form 4s), quarterly (data sets)",
+                      by(("4",)) + hist_days, f"{len(by(('4',)))} Form 4s saved, plus {len(hist.get('filings') or {}):,} from the data sets",
+                      sample, f and f.get("link", "")))
+    f = pick(("144",), lambda f: f.get("planned"))
+    pl = (f or {}).get("planned") or {}
+    cards.append(card("Planned insider sales", "SEC Form 144", "Each check", by(("144",)), f"{len(by(('144',)))} notices",
+                      f and f"{f['ticker']} · {pl.get('seller', '?').title()} ({pl.get('relationship') or '?'}) plans to sell {pl.get('shares') or 0:,.0f} shares, about {_usd(pl.get('value'))}, filed {f['date']}",
+                      f and f.get("link", "")))
+    f = pick(("13G", "13D"), lambda f: isinstance(f.get("stake"), dict) and f["stake"].get("owners"))
+    own = ((f or {}).get("stake") or {}).get("owners") or [{}]
+    cards.append(card("5%+ owners", "SEC Schedule 13G and 13D", "Each check", by(("13G", "13D")), f"{len(by(('13G', '13D')))} filings",
+                      f and f"{f['ticker']} {f['form']} filed {f['date']}: {own[0].get('name', '?')} holds {own[0].get('pct', '?')}%", f and f.get("link", "")))
+    ends, best = [], None
+    for t, c in companies_saved.items():
+        rev = (((c.get("history") or {}).get("series") or {}).get("Revenue") or [])
+        ends += [p[0] for s in ((c.get("history") or {}).get("series") or {}).values() for p in s]
+        if rev and (best is None or rev[-1][0] > best[1][0]):
+            best = (t, rev[-1], (c.get("history") or {}).get("link", ""))
+    cards.append(card("Quarterly numbers", "SEC XBRL company facts", "When a new report comes in", ends,
+                      f"{sum(1 for c in companies_saved.values() if (c.get('history') or {}).get('series'))} companies",
+                      best and f"{best[0]} revenue for the quarter to {best[1][0]}: {_usd(best[1][1])}", best and best[2]))
+    fr = outside.get("frames") or {}
+    qs = fr.get("quarters") or []
+    cards.append(card("All large companies", "SEC XBRL frames", "Once a day", [], f"{len(qs)} quarter{'s' if len(qs) != 1 else ''}: {', '.join(qs) or 'none'}",
+                      None, "https://www.sec.gov/edgar/sec-api-documentation"))
+    h13 = outside.get("holdings_13f") or {}
+    cards.append(card("Fund holdings", "SEC Form 13F data sets", "Quarterly", [], f"{len(h13.get('windows') or [])} quarters: {', '.join(h13.get('windows') or []) or 'none'}",
+                      None, "https://www.sec.gov/data-research/sec-markets-data/form-13f-data-sets"))
+    news = outside.get("news") or {}
+    ok = {t: v for t, v in news.items() if isinstance(v, dict) and v.get("status") == "ok"}
+    arts = sorted(((t, a) for t, v in ok.items() for a in (v.get("articles") or []) if a.get("title")), key=lambda x: str(x[1].get("seendate", "")), reverse=True)
+    cards.append(card("News counts", "GDELT", "Each check, a few companies at a time", [d for v in ok.values() for d in (v.get("daily") or {})],
+                      f"{len(ok)} of {len(companies_saved)} companies", arts and f"{arts[0][0]}: \u201c{arts[0][1]['title'][:110]}\u201d", arts and arts[0][1].get("url", "")))
+    if not public:   # FINRA (personal use) and prices (Tiingo "Internal Use Only", Finnhub personal use): private only
+        sh = (outside.get("shorts") or {}).get("days") or {}
+        day = max(sh) if sh else None
+        row = day and next(iter(sorted(sh[day].items())), None)
+        cards.append(card("Short volume", "FINRA, daily", "Daily", list(sh), f"{len(sh)} trading days",
+                          row and f"{row[0]} on {day}: {row[1]['short']:,.0f} of {row[1]['total']:,.0f} off-exchange shares sold short",
+                          "https://www.finra.org/finra-data/browse-catalog/short-sale-volume-data", private=True))
+        si = (outside.get("short_interest") or {}).get("dates") or {}
+        day = max(si) if si else None
+        row = day and next(iter(sorted(si[day].items())), None)
+        cards.append(card("Short interest", "FINRA, twice a month", "Twice a month", list(si), f"{len(si)} settlement dates",
+                          row and f"{row[0]} on {day}: {row[1]['short']:,.0f} shares sold short, {row[1].get('days_to_cover', '?')} days to cover",
+                          "https://www.finra.org/finra-data/browse-catalog/equity-short-interest", private=True))
+        px = (prices or {}).get("closes") or {}
+        days = [d for v in px.values() for d in v]
+        t = "SPY" if "SPY" in px else next(iter(sorted(px)), None)
+        last = t and max(px[t])
+        cards.append(card("Daily prices", "Tiingo (history), Finnhub (each day's close)", "Once, then gaps; each close after the session",
+                          days, f"{len(px)} tickers", t and f"{t} closed at ${px[t][last]['c']:,.2f} on {last}", "", private=True))
+    return cards
+
+
 def build(found, fstats, filings, companies_saved, sector_of, sector_order, outside, public, extra):
     """The whole object. extra: {"prices", "study", "paper_folder", "price_coverage", "sources", "checks"}."""
     data = {
@@ -398,6 +492,7 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
                    "fomc": [e for e in schedules.events(date.today() - timedelta(days=365), date.today() + timedelta(days=800), private=False)
                             if e.get("kind") == "fed"]}
     data["insiderMonths"] = insider_months(outside.get("insider_history"), filings, date.today())   # SEC Form 4: public
+    data["coverage"] = coverage_cards(filings, companies_saved, outside, public, None if public else extra.get("prices"))
     data["kpis"] = kpis(filings, found, data["q"], data["stories"], date.today())
     if not public:
         data["names"] = {"px": "Tiingo", "news": "Finnhub",   # the providers' names: private copy only (site.js)
