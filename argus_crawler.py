@@ -924,7 +924,8 @@ def refresh_predictions(found, tickers):
         print("Past prices: skipped, TIINGO_API_KEY isn't in .env.")
     except Exception as e:
         print(f"Couldn't get past prices: {tiingo_prices.scrub(e, os.environ.get('TIINGO_API_KEY', ''))[:150]}")
-    PRICES_FILE.write_text(json.dumps(prices))
+    # Written to a temporary file, then swapped in, so the page, paper and MCP readers never see half a file.
+    save_json(PRICES_FILE, prices)
     if found is None:
         return
     try:

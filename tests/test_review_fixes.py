@@ -122,6 +122,13 @@ class QuantAndTiingoAndMcpTests(unittest.TestCase):
             self.assertEqual(json.loads(p.read_text()), {"ok": True, "n": 42})
             self.assertEqual(list(Path(d).glob("*.tmp")), [])
 
+    def test_prices_file_is_saved_atomically(self):
+        # The prices store holds the saved closes and their corrections: it must go through save_json,
+        # never a plain write_text that a reader could catch half-written.
+        src = Path(__file__).resolve().parent.parent.joinpath("argus_crawler.py").read_text()
+        self.assertNotIn("PRICES_FILE.write_text", src)
+        self.assertIn("save_json(PRICES_FILE, prices)", src)
+
 
 if __name__ == "__main__":
     unittest.main()
