@@ -1,18 +1,18 @@
-<p align="center"><img src="docs/images/icon.svg" width="120" alt="SEC Crawler icon: a spider reading a filing"></p>
+<p align="center"><img src="docs/images/icon.svg" width="120" alt="SEC Crawler icon: a starlight spider on its web under a night sky"></p>
 
 <h1 align="center">SEC Crawler</h1>
 
 <p align="center">What stands out in what big companies file with the SEC? A crawler that reads the real filings to find out.</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Python-2BB3A3?style=for-the-badge&logo=python&logoColor=white" alt="Python">
-  <img src="https://img.shields.io/badge/requests-2BB3A3?style=for-the-badge" alt="requests">
-  <img src="https://img.shields.io/badge/HTML%20%2B%20JavaScript-2BB3A3?style=for-the-badge&logo=javascript&logoColor=white" alt="HTML + JavaScript">
+  <img src="https://img.shields.io/badge/Python-14171A?style=for-the-badge&logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/requests-14171A?style=for-the-badge" alt="requests">
+  <img src="https://img.shields.io/badge/HTML%20%2B%20JavaScript-14171A?style=for-the-badge&logo=javascript&logoColor=white" alt="HTML + JavaScript">
   <img src="docs/images/status-in-progress.svg" alt="status: in progress">
-  <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces"><img src="https://img.shields.io/badge/data-SEC%20EDGAR-D7F542?style=for-the-badge" alt="data: SEC EDGAR"></a>
+  <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces"><img src="https://img.shields.io/badge/data-SEC%20EDGAR-F0B45A?style=for-the-badge&labelColor=000000" alt="data: SEC EDGAR"></a>
 </p>
 
-<p align="center"><img src="docs/images/dashboard.jpg" alt="The home page: how many things stand out across the 61 watched companies, over a spider's web drawn on a night sky" width="900"></p>
+<p align="center"><img src="docs/images/dashboard.jpg" alt="The home page: how many things stand out across the 61 watched companies, beside a spider's web drawn on a night sky" width="900"></p>
 
 SEC Crawler is a Python tool that watches 61 big companies across 11 sectors. It reads their SEC filings and some
 free outside data, and flags what looks unusual. Each finding has a strength (low, medium or high), the numbers
@@ -156,11 +156,15 @@ page, with its sub-pages placed on the web.
 
 <p align="center"><img src="docs/images/companies.jpg" alt="The Companies page: the 61 watched companies on one spider's web, one spoke per sector, amber drops where a company has a high finding" width="900"></p>
 
-<p align="center"><img src="docs/images/big-picture.jpg" alt="Today: where to look first, with the companies where several independent kinds of source lined up" width="900"></p>
+<p align="center"><img src="docs/images/big-picture.jpg" alt="Today: ask the crawler in plain words, this week's counts, and the companies furthest from their own normal" width="900"></p>
 
 <p align="center"><img src="docs/images/company.jpg" alt="A company's page: its name, findings count and the Overview tab with its findings on a time axis" width="900"></p>
 
 <p align="center"><img src="docs/images/live-crawl.jpg" alt="The Crawler: the spider reading a real 10-Q, with the report of what it found beside it" width="900"></p>
+
+<p align="center"><img src="docs/images/data-agents.jpg" alt="Data: six agents over a dotted map of the US, beams going to the states the companies give the SEC as their business address" width="900"></p>
+
+<p align="center"><img src="docs/images/games.jpg" alt="Higher or lower: four real quarters of a company's revenue, and a hidden fifth to guess" width="900"></p>
 
 **Getting around:**
 - **Search** (⌘K on a Mac, Ctrl+K elsewhere): type a page, a ticker or words from a finding and go straight there.
