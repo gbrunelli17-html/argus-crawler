@@ -30,6 +30,7 @@ It says what happened. It doesn't give buy or sell advice, predict prices, or cl
 - [How it works](#how-it-works)
 - [Data sources](#data-sources)
 - [Commands](#commands)
+- [Ask it from an AI assistant (MCP)](#ask-it-from-an-ai-assistant-mcp)
 - [Project structure](#project-structure)
 - [Limits](#limits)
 - [Progress](#progress)
@@ -136,13 +137,20 @@ page, with its sub-pages placed on the web.
   - **Findings library**: the overview charts, then every finding, strongest first, filtered by strength, kind and sector.
   - **Insider history**: every saved open-market buy and sale, newest first.
   - **Filing reader**: drop in your own filing and watch the spider read it.
+  - **Ask the crawler**: type a question in plain words ("high insider findings in banks this month"); it shows what
+    it understood as filters before opening the list. Simple rules, no AI and nothing sent anywhere.
+  - **Workflows**: ready-made views: findings in the days around each 10-Q and 10-K, and companies far from their
+    sector's usual number this quarter.
 - **Data**
   - **Sources**: every outside source, how its last fetch went, and its terms.
-  - **Coverage**: what each source has saved, on one time axis.
+  - **Coverage**: a card per saved dataset (how far back it goes, how often it's refreshed, its newest real row),
+    then everything on one time axis.
   - **Filings**: everything saved, with search (`/`) and paging.
 - **Tools**: the Lab (your own copy only, because it uses licensed prices). It covers risk and correlation between
   companies, drawdown and volatility, and two companies compared from 100. The maths is in `quant.py`, and
-  `docs/quant-math.md` works one example by hand.
+  `docs/quant-math.md` works one example by hand. On every copy: calculators (option prices, a discounted cash flow with your own
+  assumptions, compound growth) and two games on real filed data: **Higher or lower** (was the next quarter's
+  revenue higher?) and **Name the filing** (clues from a real filing, its form hidden). Scores stay in your browser.
 - **Crawler**: the live crawl (a spider walks down a real filing and highlights each line it uses, with a report
   beside it) and the filings list.
 
@@ -318,7 +326,8 @@ python3 schedule.py install       # on a Mac: run one check every day at 7:00 by
 python3 -m findings               # print the findings from saved data, no internet needed
 python3 readme_numbers.py         # update the numbers in "What it found" from saved data
 python3 check_public.py           # build the public copy and check it for anything private (never uploads)
-python3 -m unittest discover tests -v   # run the tests (423 of them, all on made-up data)
+python3 mcp_server.py             # the saved data, read-only, for an AI assistant (see below)
+python3 -m unittest discover tests -v   # run the tests (all on made-up data)
 ```
 
 **`--serve`** runs a small server that only this computer can reach. It hands out the dashboard, the economy
@@ -360,6 +369,21 @@ For a company the news search doesn't know yet, add its name: `ABNB = Airbnb`. O
 
 **Starting fresh.** Saved data goes into the `data/` folder. Delete it to start over.
 
+## Ask it from an AI assistant (MCP)
+
+`mcp_server.py` lets an AI assistant that speaks MCP (the Model Context Protocol), like Claude Code, read the
+saved data and answer questions about it ("what did insiders at NVDA sell this month?"). Add it once, from this folder:
+
+```bash
+claude mcp add sec-crawler -- python3 "$(pwd)/mcp_server.py"
+```
+
+It offers four tools, all read-only: `get_findings` (filter by ticker, rule, strength, date), `get_company` (one
+company's details and last four quarters), `get_insider_trades` (open-market buys and sales from saved Form 4s) and
+`search_filings` (by company, form, dates or words). Every answer comes from the JSON in `data/`, with its source
+links. It never goes online, never writes a file and never reads `.env`. It uses only Python's standard library.
+FINRA data and licensed prices stay out unless you start it with `--private`, which is for your own use only.
+
 ## Project structure
 
 ```text
@@ -377,6 +401,7 @@ sec-crawler/
 ├── notes.py                   # exports the Markdown notes
 ├── readme_numbers.py          # updates the counts in this README's "What it found"
 ├── check_public.py            # builds the public copy and checks it for anything private (never uploads)
+├── mcp_server.py              # the saved data, read-only, for an AI assistant (MCP, standard library only)
 ├── envfile.py                 # loads private settings from .env
 ├── findings/                  # what stands out
 │   ├── rules.py               # insider and filing rules, how rare each finding is, the findings list
@@ -473,6 +498,8 @@ sec-crawler/
 - [x] Economy data from FRED, fetched fresh each time through a local server and never saved
 - [x] A public copy of the dashboard, ready for Vercel (without FINRA or FRED data)
 - [x] An insider tape, a findings-by-week heatmap, a data coverage table and a Jump to… bar
+- [x] Ask in plain words, ready-made workflows, coverage cards, calculators and two games on real filed data
+- [x] Read-only access for AI assistants through MCP
 - [ ] Put it online (needs your Vercel account: see docs/public-site.md)
 - [ ] Fill in news for every company (GDELT often turns requests away, so it fills in slowly; `--news` catches up)
 

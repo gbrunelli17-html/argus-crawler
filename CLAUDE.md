@@ -36,6 +36,9 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   the Income tab's split view (revenue alone | with inventory); `#backtest` (private: every kind from the event study at 5/20/60 days beside its
   paper-prediction rule, `predictions.by_rule`); `#games` (Higher or lower from `D.q`, Name the filing from
   `site_data.filing_snippets`; scores in localStorage)
+- `mcp_server.py`: stdio MCP server, standard library only, read-only tools over `data/*.json` (findings, company,
+  insider trades, filings); never imports `sec_crawler` or reads `.env`; FINRA and prices only with `--private`.
+  Speaks MCP 2026-07-28 (no handshake, `_meta` version) and 2025-11-25 and earlier (`initialize`); spec checked 2026-12-13
 - `tools/us_dots.py`: run by hand; turns Natural Earth's public-domain state outlines into `dashboard/static/us-dots.json`
   (the Data page's agents map; the one committed JSON). Companies' states: `state`/`city` from the SEC submissions
   business address (`company_info`). One spider moves at a time: `Web.spider` token in `web.js` (Live crawl wins)
