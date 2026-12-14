@@ -2075,27 +2075,65 @@ page("league", "tools", () => ({ title: "League", html: head(crumbOf("tools", "L
 
 // ===================== Crawler =====================
 function mountCortex() {
-  const cv = $("#cortexCv"), ro = $("#cortexReadout");
+  const cv = $("#cortexCv"), ro = $("#cortexReadout"), sel = $("#cortexTicker"), insp = $("#cortexInsp");
   if (!cv) return () => {};
+  let focusTicker = "", selectedIn = null, hover = null, raf = 0, alive = true, nodes = [];
+
   const srcs = (D.sources || []).slice(0, 9).map((s, i) => ({
     side: "in", idx: i, name: s.name.replace(/^SEC /, "SEC "), status: s.status || "ok",
+    count: s.count || 0, note: s.note || "",
     detail: `${s.status || "ok"}${s.count ? " · " + Number(s.count).toLocaleString() + " saved" : ""}${s.note ? " · " + s.note : ""}`,
     go: "#data"
   }));
-  const outs = [
-    { side: "out", name: "Findings", detail: `${counts.all} findings (${counts.high} high strength)`, go: "#library" },
-    { side: "out", name: "Convergence", detail: `${D.findings.filter(f => f.r === "convergence").length} multi-source alignments`, go: "#today" },
-    { side: "out", name: "Companies", detail: `${D.cos.length} workspaces across ${D.sectors.length} sectors`, go: "#companies" },
-    { side: "out", name: "Event study", detail: "Historical post-filing excess return windows", go: "#study" },
-    { side: "out", name: "Ask Argus", detail: "Plain-English query interface over saved data", go: "#ask" },
-    ...(PRIVATE ? [{ side: "out", name: "Paper sim", detail: "Simulated strategy positions and weekly log", go: "#sim/paper" }] : []),
-  ];
-  let hover = null, raf = 0, alive = true, nodes = [];
-  const defaultMsg = () => `<span><strong>ARGUS CORTEX</strong> · ${srcs.filter(s => s.status === "ok" || s.status === "live").length}/${srcs.length} ingestion feeds online → ${Number(counts.all).toLocaleString()} findings (${counts.high} high). Hover any synapse or click an output node.</span><span class="mono">PIPELINE ACTIVE</span>`;
+
+  const tickerFindings = t => t ? D.findings.filter(f => f.t === t) : D.findings;
+  const buildOuts = () => {
+    const fs = tickerFindings(focusTicker), hi = fs.filter(f => f.s === "high").length;
+    const conv = fs.filter(f => f.r === "convergence").length;
+    const coLink = focusTicker ? `#company/${focusTicker}` : "#companies";
+    return [
+      { side: "out", name: "Findings", detail: `${fs.length} findings (${hi} high strength)${focusTicker ? " for " + focusTicker : ""}`, go: focusTicker ? `#company/${focusTicker}/findings` : "#library" },
+      { side: "out", name: "Convergence", detail: `${conv} multi-source alignments`, go: focusTicker ? `#company/${focusTicker}` : "#today" },
+      { side: "out", name: focusTicker ? `${focusTicker} Hub` : "Companies", detail: focusTicker ? `Open ${focusTicker} full research workspace` : `${D.cos.length} workspaces across ${D.sectors.length} sectors`, go: coLink },
+      { side: "out", name: "Event study", detail: "Historical post-filing excess return windows", go: "#study" },
+      { side: "out", name: "Ask Argus", detail: focusTicker ? `Query ${focusTicker} in plain English` : "Plain-English query interface over saved data", go: focusTicker ? `#ask/${encodeURIComponent(focusTicker)}` : "#ask" },
+      ...(PRIVATE ? [{ side: "out", name: "Paper sim", detail: "Simulated strategy positions and weekly log", go: "#sim/paper" }] : []),
+    ];
+  };
+
+  const defaultMsg = () => {
+    const fs = tickerFindings(focusTicker), hi = fs.filter(f => f.s === "high").length;
+    const scope = focusTicker ? `TRACE: ${focusTicker}` : `${srcs.filter(s => s.status === "ok" || s.status === "live").length}/${srcs.length} FEEDS ONLINE`;
+    return `<span><strong>ARGUS CORTEX</strong> · ${focusTicker ? `Tracing <strong>${esc(focusTicker)}</strong>: ` : ""}${Number(fs.length).toLocaleString()} findings (${hi} high). Click any left source to inspect inline, or any right output to open.</span><span class="mono">${scope}</span>`;
+  };
+
+  const renderInspector = () => {
+    if (!insp) return;
+    if (selectedIn) {
+      insp.hidden = false;
+      insp.innerHTML = `<div class="cortex-inspector-h"><strong>${esc(selectedIn.name)} · Ingestion Feed</strong><a href="#data">Open Data Hub →</a></div>
+        <ul class="cortex-inspector-list">
+          <li><span>Status</span><span class="tag">${esc(selectedIn.status.toUpperCase())}</span></li>
+          <li><span>Saved records</span><span class="mono">${selectedIn.count ? Number(selectedIn.count).toLocaleString() : "live / metadata"}</span></li>
+          ${selectedIn.note ? `<li><span>Telemetry note</span><span>${esc(selectedIn.note)}</span></li>` : ""}
+        </ul>`;
+      return;
+    }
+    if (focusTicker) {
+      const fs = tickerFindings(focusTicker).slice(0, 4);
+      insp.hidden = false;
+      insp.innerHTML = `<div class="cortex-inspector-h"><strong>${esc(focusTicker)} · Cortex Signal Trace (${tickerFindings(focusTicker).length} findings)</strong><a href="#company/${esc(focusTicker)}">Open ${esc(focusTicker)} Workspace →</a></div>
+        <ul class="cortex-inspector-list">${fs.length ? fs.map(f => `<li><span>${esc(f.x || f.r)}</span><span class="tag">${esc((f.s || "").toUpperCase())} · ${esc(f.d || "")}</span></li>`).join("") : "<li><span>No active findings for this company.</span><span class='tag'>QUIET</span></li>"}</ul>`;
+      return;
+    }
+    insp.hidden = true;
+  };
+
   if (ro) ro.innerHTML = defaultMsg();
 
   const layout = (W, H) => {
-    const cx = W / 2, cy = H / 2, padX = Math.max(92, W * 0.14), padY = 34;
+    const cx = W / 2, cy = H / 2, padX = Math.max(96, W * 0.14), padY = 34;
+    const outs = buildOuts();
     const inN = srcs.map((s, i) => ({ ...s, x: padX, y: padY + (H - padY * 2) * (srcs.length > 1 ? i / (srcs.length - 1) : 0.5) }));
     const outN = outs.map((o, i) => ({ ...o, x: W - padX, y: padY + (H - padY * 2) * (outs.length > 1 ? i / (outs.length - 1) : 0.5) }));
     return { cx, cy, inN, outN, all: [...inN, ...outN] };
@@ -2109,11 +2147,10 @@ function mountCortex() {
     const font = getComputedStyle(root).getPropertyValue("--font");
     const mono = getComputedStyle(root).getPropertyValue("--mono");
 
-    // Neural pathways (curved synapses from ingestion -> cortex -> intelligence outputs)
     const drawPath = (ax, ay, bx, by, active, col, phase) => {
       const mx = (ax + bx) / 2;
       c.beginPath(); c.moveTo(ax, ay); c.bezierCurveTo(mx, ay, mx, by, bx, by);
-      c.strokeStyle = active ? `rgb(${col} / .85)` : `rgb(${col} / .22)`;
+      c.strokeStyle = active ? `rgb(${col} / .88)` : `rgb(${col} / .22)`;
       c.lineWidth = active ? 2 : 1;
       c.stroke();
       if (!still) {
@@ -2126,16 +2163,15 @@ function mountCortex() {
     };
 
     inN.forEach((n, i) => {
-      const active = hover === n, ok = n.status === "ok" || n.status === "live";
+      const active = hover === n || selectedIn?.name === n.name, ok = n.status === "ok" || n.status === "live";
       const col = ok ? "56 189 248" : "251 191 36";
       drawPath(n.x, n.y, cx - 38, cy, active, col, i * 0.13);
     });
     outN.forEach((n, i) => {
-      const active = hover === n;
+      const active = hover === n || Boolean(focusTicker && i < 3);
       drawPath(cx + 38, cy, n.x, n.y, active, "0 229 176", 0.5 + i * 0.16);
     });
 
-    // Central Argus Cortex core (geometric eye-aperture + orbital telemetry ring)
     const pulse = still ? 0 : Math.sin(t * 4) * 2.5;
     c.save(); c.translate(cx, cy);
     c.strokeStyle = "rgb(37 46 59 / .9)"; c.lineWidth = 1.2; c.setLineDash([4, 4]);
@@ -2151,13 +2187,12 @@ function mountCortex() {
     c.beginPath(); c.arc(0, 0, 4.8, 0, Math.PI * 2); c.fill();
     c.fillStyle = "#38bdf8";
     c.beginPath(); c.arc(-36, 0, 2.8, 0, Math.PI * 2); c.arc(36, 0, 2.8, 0, Math.PI * 2); c.fill();
-    c.fillStyle = "#94a3b8"; c.font = `600 10px ${mono}`; c.textAlign = "center";
-    c.fillText("ARGUS CORTEX", 0, 70);
+    c.fillStyle = focusTicker ? "#00e5b0" : "#94a3b8"; c.font = `600 10px ${mono}`; c.textAlign = "center";
+    c.fillText(focusTicker ? `CORTEX · ${focusTicker}` : "ARGUS CORTEX", 0, 70);
     c.restore();
 
-    // Nodes + labels
     all.forEach(n => {
-      const active = hover === n, isIn = n.side === "in";
+      const active = hover === n || selectedIn?.name === n.name, isIn = n.side === "in";
       const ok = !isIn || n.status === "ok" || n.status === "live";
       const fill = isIn ? (ok ? "#38bdf8" : "#fbbf24") : "#00e5b0";
       c.fillStyle = active ? "#f1f5f9" : fill;
@@ -2173,34 +2208,58 @@ function mountCortex() {
 
   const hitAt = ev => {
     const r = cv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
-    return nodes.find(n => Math.hypot(n.x - x, n.y - y) < 22) || null;
+    return nodes.find(n => Math.hypot(n.x - x, n.y - y) < 24) || null;
   };
   const onMove = ev => {
     const h = hitAt(ev);
     if (h !== hover) {
       hover = h;
-      if (ro) ro.innerHTML = h ? `<span><strong>${esc(h.name)}</strong> · ${esc(h.detail)}</span><span class="mono">${h.side === "in" ? "INGESTION" : "CLICK TO OPEN →"}</span>` : defaultMsg();
+      if (ro) ro.innerHTML = h ? `<span><strong>${esc(h.name)}</strong> · ${esc(h.detail)}</span><span class="mono">${h.side === "in" ? "CLICK TO INSPECT" : "CLICK TO OPEN →"}</span>` : defaultMsg();
       if (Web.reduce()) paint(0);
     }
   };
-  const onClick = ev => { const h = hitAt(ev); if (h?.go) location.hash = h.go; };
+  const onClick = ev => {
+    const h = hitAt(ev);
+    if (!h) return;
+    if (h.side === "in") {
+      selectedIn = selectedIn?.name === h.name ? null : h;
+      renderInspector();
+      if (Web.reduce()) paint(0);
+    } else if (h.go) {
+      location.hash = h.go;
+    }
+  };
+  const onSelect = () => {
+    focusTicker = sel.value;
+    selectedIn = null;
+    if (ro) ro.innerHTML = defaultMsg();
+    renderInspector();
+    if (Web.reduce()) paint(0);
+  };
   const onResize = () => { if (!raf) paint(performance.now()); };
   cv.addEventListener("mousemove", onMove);
   cv.addEventListener("mouseleave", () => { hover = null; if (ro) ro.innerHTML = defaultMsg(); });
   cv.addEventListener("click", onClick);
+  if (sel) sel.addEventListener("change", onSelect);
   addEventListener("resize", onResize);
   paint(performance.now());
-  return () => { alive = false; cancelAnimationFrame(raf); cv.removeEventListener("mousemove", onMove); cv.removeEventListener("click", onClick); removeEventListener("resize", onResize); };
+  return () => { alive = false; cancelAnimationFrame(raf); cv.removeEventListener("mousemove", onMove); cv.removeEventListener("click", onClick); if (sel) sel.removeEventListener("change", onSelect); removeEventListener("resize", onResize); };
 }
 
 page("crawler", "crawler", () => {
   let stop = () => {};
   const docsRead = D.web?.rows?.length || 0;
+  const sortedCos = [...D.cos].sort((a, b) => (b.top === "high") - (a.top === "high") || b.n - a.n || a.t.localeCompare(b.t));
+  const opts = `<option value="">All ${D.cos.length} companies</option>` + sortedCos.map(c => `<option value="${esc(c.t)}">${esc(c.t)}${c.n ? ` (${c.n})` : ""}</option>`).join("");
   const html = head("Cortex", "Argus Cortex", "Every official data stream feeds into Argus Cortex, where filings are parsed, verified against SEC data, and evaluated into findings.")
     + `<section class="cortex-stage" aria-label="Argus Cortex neural pipeline">
-         <div class="cortex-bar"><span><b>ARGUS CORTEX</b> · LIVE INTELLIGENCE PIPELINE</span><span>${okSources} / ${(D.sources || []).length} SOURCES ONLINE</span></div>
+         <div class="cortex-bar">
+           <span><b>ARGUS CORTEX</b> · LIVE INTELLIGENCE PIPELINE</span>
+           <span class="cortex-bar-right"><label for="cortexTicker" class="sr-only">Trace company</label><select id="cortexTicker" class="cortex-select" aria-label="Trace a company through Argus Cortex">${opts}</select><span>${okSources} / ${(D.sources || []).length} ONLINE</span></span>
+         </div>
          <div class="cortex-canvas-wrap"><canvas id="cortexCv"></canvas></div>
          <div class="cortex-readout" id="cortexReadout"></div>
+         <div class="cortex-inspector" id="cortexInsp" hidden></div>
        </section>
        <div class="cortex-grid">
          <div class="cortex-card"><div class="k">01 · Ingestion</div><div class="v">${Number((D.sources || []).length).toLocaleString()}</div><div class="s">${okSources} official feeds answered on the last check.</div></div>
