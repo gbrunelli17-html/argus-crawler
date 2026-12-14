@@ -456,6 +456,22 @@ def source_rows(public):
     add("CFTC Commitments of Traders", "Who holds futures in oil, gas, gold, copper, Treasuries and stock indexes, each week since 2006",
         (ct.get("status") or {}).get("status", "not fetched"), (ct.get("status") or {}).get("detail", ""),
         f"{sum(len(w) for w in (ct.get('weeks') or {}).values())} market-weeks" if ct.get("weeks") else "", "Public domain; credit the CFTC")
+    fd_st = sc.load_cache(sc.FISCAL_FILE)
+    add("Treasury Fiscal Data", "Daily US public debt and Treasury General Account (TGA) operating cash balance",
+        "ok" if fd_st.get("debt") else "not fetched", f"Fetched {fd_st.get('fetched', '')}" if fd_st.get("debt") else "",
+        f"{len(fd_st.get('debt') or [])} debt days, {len(fd_st.get('tga') or [])} TGA days" if fd_st.get("debt") else "", "US government public domain")
+    bls_st = sc.load_cache(sc.BLS_FILE)
+    add("BLS Public Data", "Monthly US CPI-U inflation, unemployment rate, nonfarm payrolls, and PPI",
+        "ok" if bls_st.get("series") else "not fetched", f"Fetched {bls_st.get('fetched', '')}" if bls_st.get("series") else "",
+        f"{len(bls_st.get('series') or {})} macro series" if bls_st.get("series") else "", "US government public domain")
+    usa_st = sc.load_cache(sc.USASPENDING_FILE)
+    add("USAspending Contracts", "Annual federal contract obligations by verified parent UEI (obligations != revenue)",
+        "ok" if usa_st.get("by_ticker") else "not fetched", f"Fetched {usa_st.get('fetched', '')}" if usa_st.get("by_ticker") else "",
+        f"{len(usa_st.get('by_ticker') or {})} companies" if usa_st.get("by_ticker") else "", "US government public domain")
+    fda_st = sc.load_cache(sc.OPENFDA_FILE)
+    add("OpenFDA Enforcement", "Recent US FDA drug recall and enforcement reports",
+        "ok" if fda_st.get("recalls") else "not fetched", f"Fetched {fda_st.get('fetched', '')}" if fda_st.get("recalls") else "",
+        f"{len(fda_st.get('recalls') or [])} reports" if fda_st.get("recalls") else "", "US government public domain")
     tr = sc.load_cache(sc.TREASURY_FILE)
     add("Treasury yield curve", "What the U.S. government pays to borrow, 1 month to 30 years, each trading day since 2016",
         (tr.get("status") or {}).get("status", "not fetched"), (tr.get("status") or {}).get("detail", ""),
@@ -701,7 +717,9 @@ def write_dashboard(filings, companies, updating=False, public=False):
         # electricity demand (EIA, public domain) and Wikipedia views (CC0): on both copies; not used by any finding rule
         outside = {**sc.outside_data(public), "grid": sc.load_cache(sc.GRID_FILE), "pageviews": sc.load_cache(sc.PAGEVIEWS_FILE),
                    "treasury": sc.load_cache(sc.TREASURY_FILE), "cot": sc.load_cache(sc.COT_FILE),
-                   "fx": sc.load_cache(sc.FX_FILE), "ecb": sc.load_cache(sc.ECB_FILE)}   # ECB: free reuse, ECB cited   # CFTC: public domain   # Treasury yield curve: public domain, both copies
+                   "fx": sc.load_cache(sc.FX_FILE), "ecb": sc.load_cache(sc.ECB_FILE),
+                   "fiscal": sc.load_cache(sc.FISCAL_FILE), "bls": sc.load_cache(sc.BLS_FILE),
+                   "contracts": sc.load_cache(sc.USASPENDING_FILE), "fda": sc.load_cache(sc.OPENFDA_FILE)}
         site_json = site_data.to_script(site_data.build(found, fstats, filings, companies, sector_of, list(SECTORS), outside, public, extra))
     except Exception as ex:   # the old sections still show; the new pages say what's missing
         print(f"Couldn't build the site's data: {ex}")

@@ -1407,7 +1407,14 @@ page("data", "data", () => {
   const go = () => { if (!raf) raf = requestAnimationFrame(paint); };
   const vis = () => { if (!document.hidden) { last = 0; go(); } };
   const mo = new MutationObserver(go);
-  return { title: "Data", html, stop: () => { alive = false; Web.spider.give("map"); removeEventListener("resize", go); document.removeEventListener("visibilitychange", vis); mo.disconnect(); },
+  const contractsHtml = D.contracts?.by_ticker ? `<div class="section-head"><h2 class="display d2">Federal contract obligations</h2><span class="note">USAspending.gov API v2 · public domain · obligations are not company revenue</span></div>
+    <div class="grid3">${Object.entries(D.contracts.by_ticker).map(([tk, info]) => {
+      const last = (info.years || []).slice(-1)[0], prev = (info.years || []).slice(-2, -1)[0];
+      return `<div class="pnl"><h3><a href="#company/${esc(tk)}">${esc(tk)}</a> · ${esc(info.name)}</h3><div class="fig">${last ? "$" + last[1].toFixed(2) + "B" : "–"}</div><p>${last ? `FY${last[0]} obligations${prev ? ` (FY${prev[0]}: $${prev[1].toFixed(2)}B)` : ""}.` : "No fiscal year data."}</p><p class="note">UEI ${esc(info.uei)}</p></div>`;
+    }).join("")}</div>` : "";
+  const fdaHtml = D.fda?.recalls?.length ? `<div class="section-head"><h2 class="display d2">FDA drug enforcement</h2><span class="note">openFDA Drug Enforcement API · newest ${D.fda.recalls.length} reports · public domain</span></div>
+    <ul class="rows">${D.fda.recalls.slice(0, 8).map(r => `<li><span class="d">${esc(r.date)}</span><span class="t"><b>${esc(r.firm)}</b> · ${esc(r.reason)}</span><span class="note">${esc(r.cls)}</span></li>`).join("")}</ul>` : "";
+  return { title: "Data", html: html + contractsHtml + fdaHtml, stop: () => { alive = false; Web.spider.give("map"); removeEventListener("resize", go); document.removeEventListener("visibilitychange", vis); mo.disconnect(); },
     after: () => {
       if (!D.map) { $("#agents").insertAdjacentHTML("beforeend", missing("The US map file (dashboard/static/us-dots.json) is missing: run tools/us_dots.py to make it.")); }
       $$(".agent").forEach(el => { const k = +el.dataset.k, on = () => { hover = k; walk = 0; line(); go(); }, off = () => { hover = null; walk = 0; line(); go(); };
@@ -2018,8 +2025,17 @@ function centralBanksHtml() {
 }
 page("fed", "markets", () => {
   const today = daysAgo(0), meetings = D.fed?.fomc || [], next = meetings.find(m => m.d >= today);
-  const html = head(crumbOf("markets", "Fed and rates"), "Fed and rates", "What the U.S. government pays to borrow, from 1 month to 30 years; the Fed's, the ECB's and the Bank of England's policy rates and next decisions; then the Fed's meetings and newest press releases. Other central banks (the Bank of Japan…) aren't fetched.") +
-    ratesHtml() + centralBanksHtml() + `<div class="section-head"><h2 class="display d2">The Federal Reserve</h2></div>
+  const fiscalHtml = (D.fiscal || D.bls) ? `<div class="section-head"><h2 class="display d2">US fiscal &amp; BLS macro</h2><span class="note">Treasury Fiscal Data API &amp; Bureau of Labor Statistics · public domain</span></div>
+    <div class="grid3">
+      ${D.fiscal?.debt ? `<div class="pnl"><h3>US Total Public Debt</h3><div class="fig">$${D.fiscal.debt[1].toFixed(2)}T</div><p>Debt held by the public: $${D.fiscal.debt[2].toFixed(2)}T (as of ${fmt.day(D.fiscal.debt[0])}).</p><p class="note">Treasury Fiscal Data · Debt to the Penny</p></div>` : ""}
+      ${D.fiscal?.tga ? `<div class="pnl"><h3>Treasury Cash (TGA)</h3><div class="fig">$${D.fiscal.tga[1].toFixed(1)}B</div><p>Treasury General Account opening balance on ${fmt.day(D.fiscal.tga[0])}.</p><p class="note">Daily Treasury Statement</p></div>` : ""}
+      ${D.bls?.meta?.CUSR0000SA0?.latest ? `<div class="pnl"><h3>CPI-U Inflation (BLS)</h3><div class="fig">${D.bls.meta.CUSR0000SA0.latest.yoy != null ? D.bls.meta.CUSR0000SA0.latest.yoy.toFixed(2) + "%" : D.bls.meta.CUSR0000SA0.latest.value}</div><p>12-month YoY change (${D.bls.meta.CUSR0000SA0.latest.ym}; index ${D.bls.meta.CUSR0000SA0.latest.value}).</p><p class="note">BLS CUSR0000SA0</p></div>` : ""}
+      ${D.bls?.meta?.LNS14000000?.latest ? `<div class="pnl"><h3>Unemployment Rate</h3><div class="fig">${D.bls.meta.LNS14000000.latest.value.toFixed(1)}%</div><p>Official US unemployment rate for ${D.bls.meta.LNS14000000.latest.ym}.</p><p class="note">BLS LNS14000000</p></div>` : ""}
+      ${D.bls?.meta?.CES0000000001?.latest ? `<div class="pnl"><h3>Nonfarm Payrolls</h3><div class="fig">${(D.bls.meta.CES0000000001.latest.value / 1000).toFixed(2)}M</div><p>Total nonfarm employment (${D.bls.meta.CES0000000001.latest.ym}${D.bls.meta.CES0000000001.latest.yoy != null ? `, ${D.bls.meta.CES0000000001.latest.yoy >= 0 ? "+" : ""}${D.bls.meta.CES0000000001.latest.yoy}% YoY` : ""}).</p><p class="note">BLS CES0000000001</p></div>` : ""}
+      ${D.bls?.meta?.WPSFD4?.latest ? `<div class="pnl"><h3>PPI Final Demand</h3><div class="fig">${D.bls.meta.WPSFD4.latest.yoy != null ? D.bls.meta.WPSFD4.latest.yoy.toFixed(2) + "%" : D.bls.meta.WPSFD4.latest.value}</div><p>Producer Price Index YoY (${D.bls.meta.WPSFD4.latest.ym}; index ${D.bls.meta.WPSFD4.latest.value}).</p><p class="note">BLS WPSFD4</p></div>` : ""}
+    </div>` : "";
+  const html = head(crumbOf("markets", "Fed and rates"), "Fed and rates", "What the U.S. government pays to borrow, from 1 month to 30 years; US Treasury fiscal & BLS macro; the Fed's, the ECB's and the Bank of England's policy rates and next decisions; then the Fed's meetings and newest press releases.") +
+    ratesHtml() + fiscalHtml + centralBanksHtml() + `<div class="section-head"><h2 class="display d2">The Federal Reserve</h2></div>
     <div class="grid3"><div class="pnl"><h3>Next FOMC decision</h3><div class="fig">${next ? fmt.day(next.d) : "–"}</div><p>${next ? esc(next.what) + "; " + esc(next.note) : "None on the published schedule."}</p></div>
       <div class="pnl"><h3>Fed funds rate</h3><div class="fig" id="fedRate">${PRIVATE ? "…" : "–"}</div><p id="fedRateNote">${PRIVATE ? "Asking FRED…" : "Shown on your own copy only (FRED, live)."}</p></div>
       <div class="pnl"><h3>Meetings listed</h3><div class="fig">${meetings.length}</div><p>From a year back to the end of the Fed's published calendar.</p></div></div>

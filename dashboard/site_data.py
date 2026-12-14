@@ -701,6 +701,19 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
     data["rates"] = rates_summary(outside.get("treasury"))                         # Treasury: public domain
     data["fx"] = fx_summary(outside.get("fx"))                                       # ECB: free reuse, cited
     data["pos"] = positioning_summary(outside.get("cot"))                         # CFTC: public domain
+    # Official keyless US government datasets (public domain, both copies)
+    fisc = outside.get("fiscal") or {}
+    if fisc.get("debt") or fisc.get("tga"):
+        data["fiscal"] = {"debt": (fisc.get("debt") or [])[-1], "tga": (fisc.get("tga") or [])[-1], "fetched": fisc.get("fetched")}
+    bls_d = outside.get("bls") or {}
+    if bls_d.get("meta"):
+        data["bls"] = {"meta": bls_d["meta"], "fetched": bls_d.get("fetched")}
+    ct_d = outside.get("contracts") or {}
+    if ct_d.get("by_ticker"):
+        data["contracts"] = {"by_ticker": ct_d["by_ticker"], "fetched": ct_d.get("fetched")}
+    fda_d = outside.get("fda") or {}
+    if fda_d.get("recalls"):
+        data["fda"] = {"recalls": fda_d["recalls"][:12], "fetched": fda_d.get("fetched")}
     data["attn"] = attention_summary(outside.get("pageviews"), list(companies_saved))  # Wikimedia: CC0
     data["kpis"] = kpis(filings, found, data["q"], data["stories"], date.today())
     if not public:

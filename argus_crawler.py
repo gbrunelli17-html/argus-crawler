@@ -73,6 +73,10 @@ from sources import treasury   # the Treasury's daily yield curve (no key; publi
 from sources import ecb_rates   # the ECB's key interest rates, every change since 1999 (no key)
 from sources import fx   # ECB euro reference rates, daily (no key; free reuse, ECB cited)
 from sources import cot   # CFTC Commitments of Traders: who holds futures, weekly (no key; public domain)
+from sources import fiscal_data   # US Treasury Fiscal Data: public debt & TGA cash balance (no key; public domain)
+from sources import bls           # US Bureau of Labor Statistics: CPI, unemployment, payrolls, PPI (keyless v1; public domain)
+from sources import usaspending   # USAspending.gov: federal contract obligations by verified parent UEI (no key; public domain)
+from sources import openfda       # OpenFDA: recent FDA drug recall/enforcement reports (no key; public domain)
 from sources import finnhub_news   # company headlines (Finnhub, needs FINNHUB_API_KEY; personal use only)
 from sources import fed_rss   # Federal Reserve press releases and speeches (RSS)
 from sources import prices as price_source   # daily closes (Finnhub quote, needs FINNHUB_API_KEY), for the paper predictions
@@ -127,6 +131,10 @@ ECB_FILE = DATA / "ecb_rates.json"         # ECB key interest rates, every chang
 FX_FILE = DATA / "fx.json"                 # ECB euro reference rates, 29 currencies, daily since 2016
 COT_FILE = DATA / "cot.json"               # CFTC Commitments of Traders, 8 markets, weekly since 2006 (public domain)
 TREASURY_FILE = DATA / "treasury.json"     # Treasury par yield curve, each trading day since 2016 (public domain)
+FISCAL_FILE = DATA / "fiscal_data.json"    # US Treasury Fiscal Data: public debt & TGA operating cash balance (public domain)
+BLS_FILE = DATA / "bls.json"               # BLS Public Data: CPI-U, unemployment, nonfarm payrolls, PPI (public domain)
+USASPENDING_FILE = DATA / "usaspending.json"  # USAspending.gov: annual federal contract obligations by UEI (public domain)
+OPENFDA_FILE = DATA / "openfda.json"       # OpenFDA: recent drug enforcement / recall reports (public domain)
 HEADLINES_FILE = DATA / "headlines.json"   # headlines from news sources (titles and links only)
 PRICES_FILE = DATA / "prices.json"   # daily prices (Finnhub each day, Tiingo for the past), watched companies only (personal use)
 PREDICTIONS_LOG_FILE = DATA / "predictions_log.jsonl"   # append-only paper predictions (predictions.py), private
@@ -874,6 +882,18 @@ def refresh_grid_and_views(ciks):
         print(f"Wikipedia views: {added} new days saved; {views['status']['detail']}.")
     except Exception as e:
         print(f"Couldn't get Wikipedia views: {str(e)[:150]}")
+    for label, path, fn in (
+        ("Treasury Fiscal Data", FISCAL_FILE, lambda s: fiscal_data.refresh(s)),
+        ("BLS Macro", BLS_FILE, lambda s: bls.refresh(s)),
+        ("USAspending", USASPENDING_FILE, lambda s: usaspending.refresh(s, tickers=TICKERS)),
+        ("OpenFDA", OPENFDA_FILE, lambda s: openfda.refresh(s)),
+    ):
+        st_data = load_cache(path)
+        try:
+            fn(st_data)
+            path.write_text(json.dumps(st_data))
+        except Exception as e:
+            print(f"[ARGUS] {label} failed: {str(e)[:120]}")
 
 
 def refresh_predictions(found, tickers):

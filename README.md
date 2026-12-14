@@ -193,10 +193,10 @@ strength (old → new). Company names link to their notes.
 ## What it found
 
 <!-- numbers:start -->
-From the checks up to **December 13, 2026**, with 2,747 saved filings from 61 companies (including 561 Form 144s and
+From the checks up to **December 14, 2026**, with 2,747 saved filings from 61 companies (including 561 Form 144s and
 311 Schedule 13G / 13D filings):
 
-- **201 findings** stood out: 35 high, 81 medium and 85 low strength.
+- **199 findings** stood out: 33 high, 81 medium and 85 low strength.
 - In **20 companies**, several independent kinds of source had findings around the same time.
 - The crawler has read the actual documents for 1,813 saved filings. In the Form 4s, it checked
   **1,990 trade rows, and every one matched** the shares and price in the SEC's data.
@@ -458,7 +458,7 @@ argus-crawler/
 │   ├── frames.py              # one number for every company: where the watched ones sit among all large ones
 │   ├── insider_history.py     # the SEC's quarterly insider data sets: three years of Form 4s to compare with
 │   └── holdings_13f.py        # big funds' holdings from the SEC's Form 13F data sets
-├── tests/                     # 707 tests, all on made-up data
+├── tests/                     # 711 tests, all on made-up data
 ├── docs/
 │   ├── how-it-works.md        # a plain-words tour of one check through the code
 │   ├── public-site.md         # putting the dashboard online (Vercel): what's left out and why
