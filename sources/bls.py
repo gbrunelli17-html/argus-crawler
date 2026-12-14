@@ -37,7 +37,11 @@ def parse_series(payload):
             if not period.startswith("M") or period == "M13":
                 continue
             try:
-                ym = f"{int(row['year']):04d}-{int(period[1:]):02d}"
+                month = int(period[1:])
+                # Only real months 1..12; anything else (M00, M14) is not a calendar month.
+                if not 1 <= month <= 12:
+                    continue
+                ym = f"{int(row['year']):04d}-{month:02d}"
                 pts[ym] = round(float(row["value"]), 3)
             except (KeyError, TypeError, ValueError):
                 continue
