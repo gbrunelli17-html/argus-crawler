@@ -176,7 +176,7 @@ def render(data):
 
 
 CSS = r"""
-  /* ---- Argus QuantPad-Style Workspace (dashboard/workspace.py) ---- */
+  /* ---- Argus Workspace (dashboard/workspace.py) ---- */
   .ws { border:1px solid var(--rule); border-radius:10px; background:var(--bg); overflow:hidden; box-shadow:0 12px 40px rgb(0 0 0 / .45); }
   .ws-h p { max-width:70ch; }
   html[data-tab="ws"]:not([data-layout="page"]) .ws-h { display:none; }

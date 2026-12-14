@@ -68,7 +68,7 @@ header.top .tools .upd { color: var(--amber); }
 .web-tip { position: absolute; z-index: 3; pointer-events: none; }
 .co-table td .str { margin-left: var(--s2); }
 
-/* QuantPad-style full-bleed Workspace mode */
+/* Full-bleed Argus Workspace mode */
 html[data-ws-full="1"] #sky, html[data-ws-full="1"] #twinkle { display: none; }
 html[data-ws-full="1"] main.wrap { max-width: none; padding: 0 14px; }
 html[data-ws-full="1"] header.top .wrap { max-width: none; padding: 0 18px; }
