@@ -53,10 +53,14 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   `gdelt_topics.py` (GDELT oil/gas/economy/world searches), `finnhub_news.py` (needs `FINNHUB_API_KEY`; personal use only,
   never public), `prices.py` (daily closes from Finnhub's quote, same key; a close is saved only after the session ends),
   `eia.py` (oil and gas prices and stocks; needs `EIA_API_KEY`; the key is in EIA's URL, so errors are scrubbed)
+  `grid.py` (EIA grid monitor: lower-48 electricity demand, daily since 2019 + 72 hours; `normal` = same weekday, ±3 weeks,
+  5 years back; public domain, both copies), `pageviews.py` (Wikipedia views per company, CC0, both copies; articles only
+  via Wikidata's SEC CIK property P5531, never guessed; paced for Wikimedia's limits: 10/min unidentified, 200/min with
+  `WIKIMEDIA_CONTACT` in `.env`). `python3 sec_crawler.py --grid-views` fetches just these two (no SEC)
   `schedules.py` (Fed FOMC, EIA weekly and FINRA short interest dates copied from their own calendars, checked
   2026-12-12; nothing past the last published date; FINRA rows private only; add new years by hand)
 - Caches (git-ignored) in `data/`: `filings.json`, `findings.json`, `news.json`, `shorts.json`, `short_interest.json`, `frames.json`,
-  `tickers_cache.json`, `insider_history.json`, `replay_findings.json`, `event_study.json`, `study/`, `paper/`, `holdings_13f.json`, `headlines.json`, `energy.json`, `prices.json`, `predictions_log.jsonl` (append-only), `crawler.lock`, `findings_log.jsonl` (append-only, never rewritten). Paths are set once near the top of `sec_crawler.py`.
+  `tickers_cache.json`, `insider_history.json`, `replay_findings.json`, `event_study.json`, `study/`, `paper/`, `holdings_13f.json`, `headlines.json`, `energy.json`, `grid.json`, `pageviews.json`, `prices.json`, `predictions_log.jsonl` (append-only), `crawler.lock`, `findings_log.jsonl` (append-only, never rewritten). Paths are set once near the top of `sec_crawler.py`.
 The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 
 ## How the owner works

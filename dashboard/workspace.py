@@ -104,6 +104,7 @@ def payload(found, stats, companies, sector_of, prices, public=False, headlines=
             ds = sorted(days)
             px[t] = {"d": ds, "o": [r4(days[d].get("o")) for d in ds], "h": [r4(days[d].get("h")) for d in ds],
                      "l": [r4(days[d].get("l")) for d in ds], "c": [r4(days[d]["c"]) for d in ds],
+                     "v": [round(days[d]["v"]) if days[d].get("v") is not None else None for d in ds],   # shares traded
                      "pc_last": r4(days[ds[-1]].get("pc")),
                      "split": {d: days[d]["split"] for d in ds if days[d].get("split")}}
         out["px"] = px
@@ -446,8 +447,29 @@ JS = r"""
     const yRange = (u, lo, hi) => {
       if (lo == null || hi == null) return [0, 1];
       const pad = (hi - lo) * 0.08 || hi * 0.02 || 1;
-      return [lo - pad * 1.6, hi + pad];   // a little more room at the bottom for the flags
+      return [lo - (hi - lo) * 0.3 - pad, hi + pad];   // the bottom fifth or so: the volume bars and the flags
     };
+
+    // volume: thin bars along the bottom fifth of the chart, faint, teal on an up day and orange on a down one.
+    // Their own scale (the most traded day on screen fills the band); a day with no saved volume has no bar.
+    function drawVolume(u) {
+      if (!px.v) return;
+      const ctx = u.ctx, dpr = devicePixelRatio, [a, b] = [u.scales.x.min, u.scales.x.max];
+      let top = 0;
+      for (let i = 0; i < xs.length; i++) if (xs[i] >= a && xs[i] <= b && px.v[i] != null) top = Math.max(top, px.v[i]);
+      if (!top) return;
+      const vis = xs.filter(x => x >= a && x <= b).length || 1, w = Math.max(1 * dpr, Math.min(11 * dpr, u.bbox.width / vis * 0.62));
+      const band = u.bbox.height * 0.18, base = u.bbox.top + u.bbox.height, UP = upCol(), DOWN = downCol();
+      ctx.save(); ctx.globalAlpha = 0.32;
+      ctx.beginPath(); ctx.rect(u.bbox.left, u.bbox.top, u.bbox.width, u.bbox.height); ctx.clip();
+      for (let i = 0; i < xs.length; i++) {
+        if (px.v[i] == null || xs[i] < a - 86400 || xs[i] > b + 86400) continue;
+        const o = px.o[i] != null ? px.o[i] : px.c[i], hgt = Math.max(dpr, px.v[i] / top * band);
+        ctx.fillStyle = px.c[i] >= o ? UP : DOWN;
+        ctx.fillRect(u.valToPos(xs[i], "x", true) - w / 2, base - hgt, w, hgt);
+      }
+      ctx.restore();
+    }
 
     function drawCandles(u) {
       if (st.mode !== "candles") return;
@@ -528,7 +550,8 @@ JS = r"""
       if (i == null || !px) { el.innerHTML = ""; return; }
       const prev = i > 0 ? px.c[i - 1] : null, c = px.c[i];
       const ch = prev ? `<span class="${c >= prev ? "ws-up" : "ws-down"}">${c >= prev ? "+" : "−"}${Math.abs((c - prev) / prev * 100).toFixed(2)}%</span>` : "";
-      el.innerHTML = `${nice(px.d[i])} &nbsp;O <b>${money(px.o[i])}</b> H <b>${money(px.h[i])}</b> L <b>${money(px.l[i])}</b> C <b>${money(c)}</b> ${ch}`;
+      const vol = px.v && px.v[i] != null ? ` &nbsp;Vol <b>${px.v[i] >= 1e6 ? (px.v[i] / 1e6).toFixed(1) + "M" : px.v[i].toLocaleString("en-US")}</b>` : "";
+      el.innerHTML = `${nice(px.d[i])} &nbsp;O <b>${money(px.o[i])}</b> H <b>${money(px.h[i])}</b> L <b>${money(px.l[i])}</b> C <b>${money(c)}</b>${vol} ${ch}`;
     }
 
     // a split (marked on the first day at the new price) makes every earlier price look N times higher. For the
@@ -539,7 +562,7 @@ JS = r"""
       if (!splits.length) return { ...p, adjusted: [] };
       const div = p.d.map(d => splits.reduce((m, [day, f]) => d < day ? m * f : m, 1));
       const by = arr => arr.map((v, i) => v == null ? null : v / div[i]);
-      return { ...p, o: by(p.o), h: by(p.h), l: by(p.l), c: by(p.c), adjusted: splits };
+      return { ...p, o: by(p.o), h: by(p.h), l: by(p.l), c: by(p.c), v: p.v && p.v.map((v, i) => v == null ? null : v * div[i]), adjusted: splits };
     }
 
     // no prices (the public copy, or none saved yet): the findings alone, flagged on a time axis from a month before
@@ -596,7 +619,7 @@ JS = r"""
         ],
         cursor: { drag: { x: true, y: false, setScale: true }, points: { show: false }, y: false },
         legend: { show: false },
-        hooks: { draw: [drawCandles, placeFlags], setCursor: [readout], setScale: [placeFlags, () => { clearTimeout(sumTimer); sumTimer = setTimeout(summarize, 300); }] },
+        hooks: { draw: [drawVolume, drawCandles, placeFlags], setCursor: [readout], setScale: [placeFlags, () => { clearTimeout(sumTimer); sumTimer = setTimeout(summarize, 300); }] },
       };
       // for the scale only: a day with no saved low/high uses its close (nothing is drawn from these two)
       const lows = st.mode === "candles" ? px.l.map((v, i) => v != null ? v : px.c[i]) : px.c;
@@ -608,8 +631,8 @@ JS = r"""
       requestAnimationFrame(() => plot && placeFlags(plot));
       plot.over.addEventListener("dblclick", () => setTimeout(setRange, 0));   // double-click: back to the chosen range
       const adj = px.adjusted.map(([d, f]) => `prices before ${nice(d)} are divided by ${+f >= 1 ? +f : `1/${+(1 / f).toFixed(2)}`} for that day's split`).join("; ");
-      note.textContent = "Daily prices as reported (gaps are days with no saved price)" + (adj ? `, except: ${adj}, so the line compares like with like` : "")
-        + ". Drag across the chart to zoom; double-click to go back. Flags are findings on the day they're dated.";
+      note.textContent = "Daily prices as reported (gaps are days with no saved price)" + (adj ? `, except: ${adj} (and shares traded multiplied by it), so the line compares like with like` : "")
+        + ". Faint bars along the bottom: shares traded each day, on their own scale (none where no volume is saved). Drag across the chart to zoom; double-click to go back. Flags are findings on the day they're dated.";
     }
     // the chart follows the box's size, and redraws in a new theme's colours
     new ResizeObserver(() => { if (plot) plot.setSize({ width: Math.max(300, $("wsChart").clientWidth), height: $("wsChart").clientHeight || 360 }); }).observe($("wsChart"));

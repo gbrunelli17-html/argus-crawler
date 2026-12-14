@@ -266,3 +266,12 @@ table.bt .prule { font-size: 13.5px; color: var(--muted); max-width: 26ch; }
 .g-btn:hover, .g-btn:focus-visible { border-color: var(--text); } .g-btn:active { transform: scale(.97); }
 .g-res { font-size: 17px; margin-top: var(--s4); } .g-clues { padding-left: 1.1em; font-size: 17px; } .g-clues li { margin: var(--s2) 0; }
 .qchart.hl .hl-q { fill: none; stroke: var(--rule2); stroke-dasharray: 4 3; } .qchart.hl .hl-qm { fill: var(--faint); font-size: 28px; }
+
+/* dated line charts (Power, Attention): hairline grid, the main line in text colour, a dashed comparison */
+.tsl { width: 100%; height: auto; display: block; margin: var(--s4) 0 var(--s2); overflow: visible; }
+.tsl .g { stroke: var(--rule2); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.tsl .ax { fill: var(--faint); font-size: 10px; font-variant-numeric: tabular-nums; }
+.tsl .l { fill: none; stroke: var(--text); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.tsl .l2 { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+table.attn td.sp { width: 160px; } table.attn td.sp .mini { margin: 0; height: 26px; }
+table.attn td.hi { color: var(--amber); }

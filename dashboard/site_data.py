@@ -9,7 +9,7 @@ import json
 from datetime import date, timedelta
 
 import quant
-from sources import schedules
+from sources import grid as grid_source, pageviews, schedules
 from dashboard.view import RULE_TITLES
 from dashboard.workspace import KIND, KIND_NAMES
 
@@ -168,6 +168,51 @@ def stats(prices, tickers):
         out["co"][t]["ret"] = [r(rets.get(d), 5) for d in days[1:]]
         out["co"][t]["px"] = [r(closes.get(d), 2) for d in days]
     return out
+
+
+GRID_DAYS = 365     # daily demand shown, with its normal
+ATTN_DAYS = 365     # daily Wikipedia views shown per company
+
+
+def grid_summary(store):
+    """EIA grid monitor (public domain): the last year of daily US lower-48 demand in GWh with each day's normal
+    (grid.normal: the same weekday at the same time of year, five years back), the newest day against its normal,
+    and the last 72 hours of demand beside EIA's own day-ahead forecast. None when nothing is saved."""
+    daily = (store or {}).get("daily") or {}
+    if not daily:
+        return None
+    days = sorted(daily)[-GRID_DAYS:]
+    rows = []
+    for d in days:
+        n = grid_source.normal(daily, d)
+        rows.append([d, r(daily[d] / 1000, 1), r(n["normal"] / 1000, 1) if n else None])
+    newest = grid_source.normal(daily, days[-1])
+    hours = store.get("hourly") or {}
+    return {"days": rows, "newest": newest and {**newest, "mwh": r(newest["mwh"], 0), "normal": r(newest["normal"], 0), "ratio": r(newest["ratio"])},
+            "first": min(daily), "hour": grid_source.latest_hour(hours),
+            "hours": [[h, hours[h].get("D"), hours[h].get("DF")] for h in sorted(hours)],
+            "status": store.get("status"), "fetched": store.get("fetched")}
+
+
+def attention_summary(store, tickers):
+    """Wikipedia views (CC0) per company: the last year by day, the newest day against the median of the 90 before
+    (pageviews.attention), and the article it was read from. Companies without an article say why."""
+    store = store or {}
+    arts, views, out, none = store.get("articles") or {}, store.get("views") or {}, {}, {}
+    for t in tickers:
+        a = arts.get(t) or {}
+        if not a.get("article"):
+            none[t] = a.get("none") or "not looked up yet"
+            continue
+        v = views.get(t) or {}
+        if not v:
+            none[t] = "views not fetched yet"
+            continue
+        ds = sorted(v)[-ATTN_DAYS:]
+        now = pageviews.attention(v)
+        out[t] = {"article": a["article"], "s": [[d, v[d]] for d in ds],
+                  "now": now and {**now, "ratio": r(now["ratio"], 3), "normal": r(now["normal"], 1)}}
+    return {"cos": out, "none": none, "status": store.get("status")} if (out or none) else None
 
 
 def thin(rows, n=EQUITY_POINTS):
@@ -444,6 +489,18 @@ def coverage_cards(filings, companies_saved, outside, public, prices=None):
     arts = sorted(((t, a) for t, v in ok.items() for a in (v.get("articles") or []) if a.get("title")), key=lambda x: str(x[1].get("seendate", "")), reverse=True)
     cards.append(card("News counts", "GDELT", "Each check, a few companies at a time", [d for v in ok.values() for d in (v.get("daily") or {})],
                       f"{len(ok)} of {len(companies_saved)} companies", arts and f"{arts[0][0]}: \u201c{arts[0][1]['title'][:110]}\u201d", arts and arts[0][1].get("url", "")))
+    gd = (outside.get("grid") or {}).get("daily") or {}
+    last = max(gd) if gd else None
+    cards.append(card("Electricity demand", "EIA Hourly Electric Grid Monitor (Form EIA-930)", "Each check", list(gd), f"{len(gd)} days, plus the last 72 hours",
+                      last and f"US lower 48 on {last} (Eastern time): {gd[last] / 1e6:,.2f} TWh used", "https://www.eia.gov/electricity/gridmonitor/"))
+    pv = outside.get("pageviews") or {}
+    vs = {t: v for t, v in (pv.get("views") or {}).items() if v}
+    best = max(((t, d, n) for t, v in vs.items() for d, n in [(max(v), v[max(v)])]), key=lambda x: (x[1], x[2]), default=None)
+    art = best and ((pv.get("articles") or {}).get(best[0]) or {}).get("article")
+    cards.append(card("Wikipedia views", "Wikimedia pageviews, via Wikidata's SEC CIK links", "Each check", [d for v in vs.values() for d in v],
+                      f"{len(vs)} of {len(companies_saved)} companies",
+                      best and f"{best[0]}'s article on {best[1]}: {best[2]:,} views by people (bots left out)",
+                      art and f"https://en.wikipedia.org/wiki/{art}"))
     if not public:   # FINRA (personal use) and prices (Tiingo "Internal Use Only", Finnhub personal use): private only
         sh = (outside.get("shorts") or {}).get("days") or {}
         day = max(sh) if sh else None
@@ -544,6 +601,8 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
     data["insiderMonths"] = insider_months(outside.get("insider_history"), filings, date.today())   # SEC Form 4: public
     data["game"] = {"filings": filing_snippets(filings), "forms": GAME_FORMS}   # SEC: public
     data["coverage"] = coverage_cards(filings, companies_saved, outside, public, None if public else extra.get("prices"))
+    data["grid"] = grid_summary(outside.get("grid"))                                # EIA: public domain
+    data["attn"] = attention_summary(outside.get("pageviews"), list(companies_saved))  # Wikimedia: CC0
     data["kpis"] = kpis(filings, found, data["q"], data["stories"], date.today())
     if not public:
         data["names"] = {"px": "Tiingo", "news": "Finnhub",   # the providers' names: private copy only (site.js)

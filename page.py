@@ -407,6 +407,7 @@ def source_rows(public):
     every = {"SEC EDGAR filings": "Each check", "SEC insider data sets": "Quarterly (data sets), each check (Form 4s)",
              "SEC XBRL frames": "Once a day", "SEC Form 13F data sets": "Quarterly", "GDELT company news": "Each check, a few companies at a time",
              "Fed RSS": "Each check", "GDELT topics": "Each check", "Finnhub": "Each check", "EIA": "Each check (EIA updates weekly)",
+             "EIA grid monitor": "Each check (EIA updates hourly)", "Wikimedia pageviews": "Each check (a day behind)",
              "FINRA short volume": "Daily", "FINRA short interest": "Twice a month", "Tiingo prices": "Once, then gaps",
              "Finnhub quotes": "After each session ends", "FRED": "Each time the page is viewed (with --serve)"}
     def add(name, what, status, detail="", saved="", terms="", private=False):
@@ -440,6 +441,13 @@ def source_rows(public):
     en = sc.load_cache(sc.ENERGY_FILE)
     add("EIA", "Oil and gas prices and stocks", (en.get("status") or {}).get("status", "not fetched"), (en.get("status") or {}).get("detail", ""),
         "", "Public domain; the key is scrubbed from errors")
+    gr = sc.load_cache(sc.GRID_FILE)
+    add("EIA grid monitor", "How much electricity the lower 48 states use, daily and hourly", (gr.get("status") or {}).get("status", "not fetched"),
+        (gr.get("status") or {}).get("detail", ""), f"{len(gr.get('daily') or {})} days" if gr.get("daily") else "", "Public domain; the key is scrubbed from errors")
+    pv = sc.load_cache(sc.PAGEVIEWS_FILE)
+    add("Wikimedia pageviews", "Daily views of each company's English Wikipedia article (articles found by SEC CIK on Wikidata)",
+        (pv.get("status") or {}).get("status", "not fetched"), (pv.get("status") or {}).get("detail", ""),
+        f"{sum(1 for v in (pv.get('views') or {}).values() if v)} companies" if pv.get("views") else "", "CC0: free to save and show; one request at a time")
     add("FINRA short volume", "Daily off-exchange short volume", "ok" if sc.load_cache(sc.SHORTS_FILE).get("days") else "not fetched", "",
         f"{len(sc.load_cache(sc.SHORTS_FILE).get('days', {}))} days", "Personal use only", private=True)
     add("FINRA short interest", "Shares sold short, twice a month", "ok" if sc.load_cache(sc.SHORT_INTEREST_FILE).get("dates") else "not fetched", "",
@@ -674,7 +682,8 @@ def write_dashboard(filings, companies, updating=False, public=False):
                           "study": json.loads(study_file.read_text()) if study_file.exists() else None,
                           "paper_folder": sc.DATA / "paper",
                           "pred_log": sc.predictions.read_log(sc.PREDICTIONS_LOG_FILE)})   # paper predictions: private only
-        outside = {**sc.outside_data(public)}
+        # electricity demand (EIA, public domain) and Wikipedia views (CC0): on both copies; not used by any finding rule
+        outside = {**sc.outside_data(public), "grid": sc.load_cache(sc.GRID_FILE), "pageviews": sc.load_cache(sc.PAGEVIEWS_FILE)}
         site_json = site_data.to_script(site_data.build(found, fstats, filings, companies, sector_of, list(SECTORS), outside, public, extra))
     except Exception as ex:   # the old sections still show; the new pages say what's missing
         print(f"Couldn't build the site's data: {ex}")

@@ -193,6 +193,7 @@ const HUBS = {
   data: { title: "Data", line: "Where every number comes from, and how much of it is saved.", tint: "245 215 160", corner: [.1, .1], seed: 11, vals: () => filedPerDay().length > 1 ? filedPerDay() : weekly,
     note: () => filedPerDay().length > 1 ? `The line: SEC filings saved per day, the last ${D.web.days} days` : "The line: findings per week",
     subs: [["Sources", "#sources", "Each source and its terms", 20, 42], ["Coverage", "#coverage", "What each source saved", 50, 44], ["Filings", "#filings", "Everything the crawler read", 80, 41],
+      ["Power", "#data/power", "US electricity use against usual", 22, 70], ["Attention", "#data/attention", "Wikipedia readers per company", 78, 70],
       ...(PRIVATE ? [["Prices", "#data/prices", "Days saved per company", 50, 70]] : [])] },
   tools: { title: "Tools", line: "Calculators on the watchlist's own prices, and a strategy run with fake money.", tint: "170 205 245", corner: [.92, .1], seed: 13,
     vals: () => spyLine ? spyLine.slice(-200) : bigRevenue()?.vals || weekly,
@@ -802,13 +803,20 @@ function riskTab(t) {
       <p class="src">quant.py, from ${s.days} saved days. Sharpe at a 0% risk-free rate (FRED's T-bill rate is never saved). Volatility and Sharpe are yearly. Deepest fall: ${dd ? `${dd.peak} to ${dd.trough}` : "not enough days"}. How each is worked out: <a href="#method">Methodology</a>.</p>
       <p class="legal">Describes the past. Not investment advice.</p></div></div></div>`;
 }
+function attnBlock(t) {
+  const v = D.attn?.cos?.[t];
+  if (!v) return D.attn?.none?.[t] ? `<p class="src">Wikipedia views: none, because ${esc(D.attn.none[t])}.</p>` : "";
+  const nw = v.now;
+  return `<div class="block"><h3>Wikipedia readers, the last year <span class="note">${esc(decodeURIComponent(v.article).replace(/_/g, " "))}</span></h3>${tsLine([{ pts: v.s }], { W: 1240, H: 230, label: `Daily views of ${t}'s Wikipedia article` })}
+    <p class="src">${nw ? `${nw.views.toLocaleString("en-US")} people on ${fmt.day(nw.day)}, ${nw.ratio.toFixed(1)}× the median of the 90 days before. ` : ""}Wikimedia pageviews (CC0), bots left out. <a href="#data/attention">Every company →</a></p></div>`;
+}
 function newsTab(t) {
   const ss = D.stories[t] || [];
-  return ss.length ? `<ul class="rows">${ss.map(s => `<li><span class="d">${fmt.day(s.first.slice(0, 10))}</span><span class="t"><a href="${esc(s.links[0])}" target="_blank" rel="noopener">${esc(s.title)}</a>
+  return attnBlock(t) + (ss.length ? `<ul class="rows">${ss.map(s => `<li><span class="d">${fmt.day(s.first.slice(0, 10))}</span><span class="t"><a href="${esc(s.links[0])}" target="_blank" rel="noopener">${esc(s.title)}</a>
       <span class="note">${s.outlets.length ? esc(s.outlets.join(", ")) : ""}${s.links.length > 1 ? ` · ${s.links.length} copies` : ""}</span>
       ${s.near.length ? `<span class="note near">Near: ${s.near.map(n => `<a href="${esc(n.link)}" target="_blank" rel="noopener">${n.form} ${fmt.day(n.date)}</a>`).join(", ")}</span>` : ""}</span></li>`).join("")}</ul>
       <p class="src">Titles and links only, never article text. Copies of one story (same words, within 24 hours) count once. "Near" lists the company's filings and insider trades within 2 days.</p>`
-    : missing("No stories saved for this company. GDELT often refuses requests, so this can mean \"not fetched yet\" rather than \"no news\".");
+    : missing("No stories saved for this company. GDELT often refuses requests, so this can mean \"not fetched yet\" rather than \"no news\"."));
 }
 function aheadTab(t) {
   const c = coBy[t];
@@ -1298,6 +1306,8 @@ const AGENTS = [
   { n: "04", name: "XBRL", what: "quarterly numbers", cos: () => Object.keys(D.q || {}), src: "sec-xbrl-frames", go: "#coverage" },
   { n: "05", name: "News", what: "GDELT stories", cos: () => Object.keys(D.stories || {}), src: "gdelt-company-news", go: "#data/src/gdelt-company-news" },
   { n: "06", name: "Macro", what: "rates, prices, jobs (FRED)", national: true, src: "fred", go: "#data/src/fred" },
+  { n: "07", name: "Power", what: "US electricity use (EIA)", national: true, src: "eia-grid-monitor", go: "#data/power", say: () => powerLine() },
+  { n: "08", name: "Attention", what: "Wikipedia readers", cos: () => Object.keys(D.attn?.cos || {}), src: "wikimedia-pageviews", go: "#data/attention", say: () => attnLine() },
 ].map(a => {
   const tickers = a.national ? [] : a.sid ? strandCos(a.sid) : a.cos();
   const byState = {}, abroad = [];
@@ -1306,14 +1316,14 @@ const AGENTS = [
   const fresh = a.sid ? (D.web?.rows || []).some(r => r[1] === a.sid && r[2] === D.web.newest) : false;
   return { ...a, tickers, byState, abroad, status: src ? src.status : null, fresh };
 });
-const agentLine = a => a.national ? (a.status ? "The whole US: national series, fetched live when the page is served, never saved." : "Not on this copy: FRED is fetched live on your own copy only.")
+const agentLine = a => a.say ? a.say() : a.national ? (a.status ? "The whole US: national series, fetched live when the page is served, never saved." : "Not on this copy: FRED is fetched live on your own copy only.")
   : !a.tickers.length ? `No ${a.name} data saved${a.sid ? ` in the last ${D.web?.days || 30} days` : ""}.`
   : `${a.tickers.length} compan${a.tickers.length === 1 ? "y" : "ies"} in ${Object.keys(a.byState).length} state${Object.keys(a.byState).length === 1 ? "" : "s"}`
     + (a.abroad.length ? `, ${a.abroad.length} based outside the US (${a.abroad.join(", ")})` : "") + (a.sid ? `, filed in the last ${D.web.days} days` : "") + ".";
 page("data", "data", () => {
   const src = D.sources || [], tint = (a, k) => a.status === "ok" || a.status === "live" ? SRC_TINTS[k % SRC_TINTS.length] : "240 180 90";
   const html = `<div class="page-head" style="padding-bottom:0;position:relative;z-index:2"><p class="crumb">Data</p><h1 class="display d1">Data</h1>
-      <p class="lede">Where every number comes from: six agents gather it, ${src.length} sources answer them. The beams go to the states the companies give the SEC as their business address.</p></div>
+      <p class="lede">Where every number comes from: ${["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"][AGENTS.length] || AGENTS.length} agents gather it, ${src.length} sources answer them. The beams go to the states the companies give the SEC as their business address.</p></div>
     <div class="agents usmap" id="agents"><canvas id="agCv" aria-hidden="true"></canvas>${AGENTS.map((a, k) => `<a class="agent" data-k="${k}" href="${a.go}"
       aria-describedby="agLine"><span class="ag-n">AGENT ${a.n}</span><b>${esc(a.name)}</b><small>${esc(a.what)}</small></a>`).join("")}
       <p class="ag-line" id="agLine" aria-live="polite"></p></div>
@@ -1343,7 +1353,7 @@ page("data", "data", () => {
     c.globalAlpha = 1;
     // the agents sit in an arc above the map; their HTML labels are moved to match
     const spots = AGENTS.map((a, k) => small ? [W * (.17 + (k % 3) * .33), H * (.05 + Math.floor(k / 3) * .13)]
-      : [W * (.1 + .8 * k / 5), H * (.08 + .07 * Math.abs(k - 2.5) / 2.5)]);
+      : [W * (.08 + .84 * k / (AGENTS.length - 1)), H * (.08 + .07 * Math.abs(k - (AGENTS.length - 1) / 2) / ((AGENTS.length - 1) / 2))]);
     let walkPath = null;
     AGENTS.forEach((a, k) => {
       const [ax, ay] = spots[k], el = $(`.agent[data-k="${k}"]`), me = k === sel, ok = a.status === "ok" || a.status === "live";
@@ -1387,6 +1397,86 @@ page("data", "data", () => {
       mo.observe(root, { attributes: true, attributeFilter: ["data-mode"] });
       line(); go();
     } };
+});
+// ---- a dated line chart on one scale. series: [{pts: [[day, value|null], ...], cls}] (null leaves a gap);
+// opts.fmt writes the left axis, opts.xl(day) gives a bottom label or "" (default: the first day of each month)
+const MONS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+// a count for an axis: 2,604 / 18K / 366K / 1.2M
+const count = v => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + "M" : Math.abs(v) >= 1e4 ? Math.round(v / 1e3) + "K" : Math.round(v).toLocaleString("en-US");
+function tsLine(series, { W = 640, H = 250, fmt = count, label = "", xl = null } = {}) {
+  const m = { t: 12, b: 26, l: 46, r: 6 };
+  const all = series.flatMap(sr => sr.pts.map(p => p[1])).filter(v => v != null);
+  if (!all.length) return "";
+  const lo0 = Math.min(...all), hi0 = Math.max(...all), pad = (hi0 - lo0) * .08 || Math.abs(hi0) * .05 || 1, lo = lo0 - pad, hi = hi0 + pad;
+  const days = [...new Set(series.flatMap(sr => sr.pts.map(p => p[0])))].sort(), ix = Object.fromEntries(days.map((d, i) => [d, i]));
+  const x = d => m.l + (W - m.l - m.r) * (days.length > 1 ? ix[d] / (days.length - 1) : .5), y = v => m.t + (H - m.t - m.b) * (hi - v) / (hi - lo);
+  const path = pts => { let out = "", pen = false; pts.forEach(([d, v]) => { if (v == null) { pen = false; return; } out += (pen ? "L" : "M") + x(d).toFixed(1) + " " + y(v).toFixed(1); pen = true; }); return out; };
+  const grid = [lo0, (lo0 + hi0) / 2, hi0].map(v => `<line class="g" x1="${m.l}" x2="${W - m.r}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="ax" x="${m.l - 10}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${fmt(v)}</text>`).join("");
+  let prev = ""; const lab = xl || (d => { const k = d.slice(0, 7); if (k === prev) return ""; prev = k; return `${MONS[+d.slice(5, 7) - 1]} ’${d.slice(2, 4)}`; });
+  const labels = days.map(d => [d, lab(d)]).filter(([, t]) => t), step = Math.ceil(labels.length / 6);
+  const xs = labels.filter((_, i) => i % step === 0).map(([d, t]) => `<text class="ax" x="${x(d).toFixed(1)}" y="${H - 9}" text-anchor="middle">${t}</text>`).join("");
+  return `<svg class="tsl" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${grid}${xs}${series.map(sr => `<path class="${sr.cls || "l"}" d="${path(sr.pts)}"/>`).join("")}</svg>`;
+}
+const twh = v => (v / 1e6).toFixed(2) + " TWh", gwAvg = mwh => (mwh / 1000).toFixed(1) + " GW";
+const dayName = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+const hourUtc = h => `${fmt.day(h.slice(0, 10))}, ${h.slice(11, 13)}:00 UTC`;
+function powerLine() {
+  const n = D.grid?.newest;
+  if (!D.grid) return "No electricity data saved yet (it needs EIA_API_KEY).";
+  return n ? `The lower 48 used ${twh(n.mwh)} on ${fmt.day(n.day)}, ${pct(n.ratio - 1)} against the usual for a ${dayName(n.day)} at this time of year.`
+    : "Electricity use saved, but not enough past years to say what's usual.";
+}
+function attnLine() {
+  const cos = Object.entries(D.attn?.cos || {}).filter(([, v]) => v.now?.ratio != null).sort((a, b) => b[1].now.ratio - a[1].now.ratio);
+  if (!cos.length) return "No Wikipedia views saved yet.";
+  const [t, v] = cos[0];
+  return `${cos.length} companies' articles. Most read against their usual on ${fmt.day(v.now.day)}: ${t}, ${v.now.ratio.toFixed(1)}× its 90-day median.`;
+}
+page("data/power", "data", () => {
+  const G = D.grid, crumb = `<a href="#data">Data</a> / Power`, lede = "How much electricity the lower 48 states use, each day and each hour, from the grid operators' own reports to EIA.";
+  if (!G) return { title: "Power", html: head(crumb, "Power", lede) + missing("Nothing saved yet. It needs EIA_API_KEY in .env, then a check (or <code>python3 sec_crawler.py --grid-views</code>).") };
+  const n = G.newest, h = G.hour;
+  const kf = `<div class="kf">
+      <div><span>${n ? `${dayName(n.day)}, ${fmt.day(n.day)}` : "Newest day"}</span>${n ? twh(n.mwh) : "–"}</div>
+      <div><span>Usual for that weekday and season</span>${n ? twh(n.normal) : "–"}</div>
+      <div><span>Against usual</span>${n ? pct(n.ratio - 1) : "–"}</div>
+      <div><span>${h ? hourUtc(h.hour) : "Latest hour"}</span>${h ? gwAvg(h.mwh) : "–"}</div>
+      <div><span>EIA's day-ahead forecast for that hour</span>${h?.forecast != null ? gwAvg(h.forecast) : "–"}</div></div>`;
+  const daily = tsLine([{ pts: G.days.map(r => [r[0], r[2] != null ? r[2] * 1000 : null]), cls: "l2" }, { pts: G.days.map(r => [r[0], r[1] * 1000]) }],
+    { fmt: v => (v / 1e6).toFixed(1), label: "Daily electricity use in the lower 48, the last year, with the usual level dashed" });
+  let lastDay = "";
+  // only hours with reported demand: EIA's newest hours carry a forecast before every operator has reported
+  const hrs = G.hours.filter(r => r[1] != null);
+  const hourly = tsLine([{ pts: hrs.map(r => [r[0], r[2]]), cls: "l2" }, { pts: hrs.map(r => [r[0], r[1]]) }],
+    { fmt: v => (v / 1000).toFixed(0), label: "Hourly electricity use, the last three days, with EIA's day-ahead forecast dashed",
+      xl: d => { const k = d.slice(0, 10); if (d.slice(11, 13) !== "00" || k === lastDay) return ""; lastDay = k; return fmt.day(k); } });
+  const html = head(crumb, "Power", lede) +
+    `<div class="two"><div>
+      <div class="block"><h3>Each day, the last year <span class="note">TWh; dashed: the usual level</span></h3>${daily}
+        <p class="src">A day is counted in Eastern time. "Usual" is the median of the same weekday up to three weeks either side of the date, in each of the five years before (${n ? n.n : "too few"} days for the newest one), because weekends and seasons change how much is used.</p></div>
+      <div class="block"><h3>Each hour, the last three days <span class="note">GW on average; dashed: EIA's day-ahead forecast</span></h3>${hourly}
+        <p class="src">Hours in UTC. Recent hours are often revised as operators send corrections; each check takes EIA's latest.</p></div>
+    </div><div><div class="block kf-block"><h3>Key figures</h3>${kf}
+      <p class="src">Saved from ${fmt.day(G.first)} ${G.first.slice(0, 4)}. Fetched ${G.fetched ? fmt.day(G.fetched) : "–"}.</p></div></div></div>` +
+    legal(`Source: U.S. Energy Information Administration, Hourly Electric Grid Monitor (Form EIA-930), public domain. <a href="https://www.eia.gov/electricity/gridmonitor/" target="_blank" rel="noopener">EIA's own page ↗</a>`,
+      "Says how much was used, not why.");
+  return { title: "Power", html };
+});
+page("data/attention", "data", () => {
+  const A = D.attn, crumb = `<a href="#data">Data</a> / Attention`, lede = "How many people read each company's English Wikipedia article each day, bots left out, against its own usual. A count of readers, not a reason.";
+  if (!A) return { title: "Attention", html: head(crumb, "Attention", lede) + missing("Nothing saved yet: the next check (or <code>python3 sec_crawler.py --grid-views</code>) fetches it.") };
+  const rows = Object.entries(A.cos).sort((a, b) => (b[1].now?.ratio ?? -1) - (a[1].now?.ratio ?? -1));
+  const table = `<table class="attn"><thead><tr><th>Company</th><th class="n">Newest day</th><th class="n">Readers</th><th class="n">Usual</th><th class="n">Against usual</th><th>Last 90 days</th><th>Article</th></tr></thead><tbody>${rows.map(([t, v]) => {
+      const nw = v.now, vals = v.s.slice(-90).map(p => p[1]);
+      return `<tr><td class="tk"><a href="#company/${t}/news">${t}</a></td><td class="n">${nw ? fmt.day(nw.day) : "–"}</td><td class="n">${nw ? nw.views.toLocaleString("en-US") : "–"}</td>
+        <td class="n">${nw ? Math.round(nw.normal).toLocaleString("en-US") : "–"}</td><td class="n ${nw?.ratio >= 3 ? "hi" : ""}">${nw?.ratio != null ? nw.ratio.toFixed(1) + "×" : "–"}</td>
+        <td class="sp">${vals.length > 1 ? spark(vals, "l", null, 26) : ""}</td><td><a class="note" href="https://en.wikipedia.org/wiki/${v.article}" target="_blank" rel="noopener">${esc(decodeURIComponent(v.article).replace(/_/g, " "))} ↗</a></td></tr>`; }).join("")}</tbody></table>`;
+  const none = Object.entries(A.none || {});
+  const html = head(crumb, "Attention", lede) + (rows.length ? table : missing("No views saved yet.")) +
+    (none.length ? `<p class="src">Left out: ${none.map(([t, why]) => `${t} (${esc(why)})`).join("; ")}. An article is only used when Wikidata links it to the company's SEC CIK, so none is guessed from a name.</p>` : "") +
+    `<p class="src">Usual: the median of the 90 days before. 3× or more is in amber. One article per company; views of redirect pages aren't counted. Fetched one request at a time, a day behind.</p>` +
+    legal("Wikimedia pageviews (CC0), articles matched through Wikidata (CC0).", "Readers can come for any reason.");
+  return { title: "Attention", html };
 });
 // one page per source: what it gives, how often, how the last fetch went, what its terms let us show
 page("data/src", "data", id => {
@@ -1736,7 +1826,7 @@ page("method", "about", () => ({ title: "Methodology", html: head("About / Metho
 
 // ===================== search palette and keys =====================
 function palette() {
-  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask the crawler": "#ask", Workflows: "#workflows", Backtest: "#backtest", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
+  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask the crawler": "#ask", Workflows: "#workflows", Power: "#data/power", "Electricity demand": "#data/power", Attention: "#data/attention", "Wikipedia views": "#data/attention", Backtest: "#backtest", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
     Sources: "#sources", Coverage: "#coverage", Filings: "#filings", "Risk and correlation": "#lab/risk", "Drawdown and volatility": "#lab/drawdown", "Position size": "#lab/size", "Compare from 100": "#lab/compare", "Paper account": "#sim/paper", Replay: "#sim/replay", League: "#league", Crawler: "#crawler", Methodology: "#method", ...(PRIVATE ? { Prices: "#data/prices" } : {}) };
   const ITEMS = [...Object.entries(PAGES_LIST).map(([l, h]) => ({ g: "Pages", label: l, right: "", go: h })),
     ...D.cos.map(c => ({ g: "Companies", label: c.name, right: c.t, go: "#company/" + c.t })),

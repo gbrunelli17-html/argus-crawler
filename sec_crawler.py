@@ -64,6 +64,8 @@ from sources import short_interest as short_interest_source   # FINRA short inte
 from sources import headlines as headline_store   # one store for every headline, duplicates merged
 from sources import gdelt_topics   # world, economy, oil and gas headlines (GDELT)
 from sources import eia   # oil and natural gas prices and stocks (EIA, needs EIA_API_KEY)
+from sources import grid   # how much electricity the lower 48 use (EIA's grid monitor, same key)
+from sources import pageviews   # daily Wikipedia views of each company's article (Wikimedia, no key)
 from sources import finnhub_news   # company headlines (Finnhub, needs FINNHUB_API_KEY; personal use only)
 from sources import fed_rss   # Federal Reserve press releases and speeches (RSS)
 from sources import prices as price_source   # daily closes (Finnhub quote, needs FINNHUB_API_KEY), for the paper predictions
@@ -112,6 +114,8 @@ FINDINGS_LOG_FILE = DATA / "findings_log.jsonl"   # append-only: when each findi
 SHORTS_FILE = DATA / "shorts.json"      # FINRA off-exchange short volume, watched tickers only
 SHORT_INTEREST_FILE = DATA / "short_interest.json"   # FINRA short interest, watched tickers only (personal use)
 ENERGY_FILE = DATA / "energy.json"   # EIA oil and gas prices and inventories (public domain)
+GRID_FILE = DATA / "grid.json"       # EIA grid monitor: daily and hourly electricity demand (public domain)
+PAGEVIEWS_FILE = DATA / "pageviews.json"   # Wikipedia views per company (CC0)
 HEADLINES_FILE = DATA / "headlines.json"   # headlines from news sources (titles and links only)
 PRICES_FILE = DATA / "prices.json"   # daily prices (Finnhub each day, Tiingo for the past), watched companies only (personal use)
 PREDICTIONS_LOG_FILE = DATA / "predictions_log.jsonl"   # append-only paper predictions (predictions.py), private
@@ -810,7 +814,27 @@ def outside_data(public=False):
             "short_interest": load_cache(SHORT_INTEREST_FILE), "insider_history": history, "holdings_13f": funds,
             "headlines": load_cache(HEADLINES_FILE), "private": True} if not public else \
         {"news": load_news(), "frames": load_cache(FRAMES_FILE), "insider_history": history, "holdings_13f": funds,
-         "headlines": load_cache(HEADLINES_FILE), "private": False}   # private False: no Finnhub headlines in the news finder
+         "headlines": load_cache(HEADLINES_FILE), "private": False}   # private False: no Finnhub headlines in the news finder   # private False: no Finnhub headlines in the news finder
+
+
+def refresh_grid_and_views(ciks):
+    """Electricity demand (EIA's grid monitor) and Wikipedia views per company. Neither touches the SEC, so the
+    command `python3 sec_crawler.py --grid-views` can run it on its own. One failing never stops the other."""
+    store = load_cache(GRID_FILE)
+    try:
+        days = grid.refresh(store)
+        GRID_FILE.write_text(json.dumps(store))
+        print(f"Electricity demand (EIA grid monitor): {store['status']['status']}" + (f", {days} days saved." if days else f" ({store['status']['detail']})."))
+    except Exception as e:
+        print(f"Couldn't get EIA grid data: {eia.scrub(e, os.environ.get('EIA_API_KEY', ''))[:150]}")
+    views = load_cache(PAGEVIEWS_FILE)
+    try:
+        print("Wikipedia views (Wikimedia, one request at a time)...")
+        added = pageviews.refresh(views, ciks)
+        PAGEVIEWS_FILE.write_text(json.dumps(views))
+        print(f"Wikipedia views: {added} new days saved; {views['status']['detail']}.")
+    except Exception as e:
+        print(f"Couldn't get Wikipedia views: {str(e)[:150]}")
 
 
 def refresh_predictions(found, tickers):
@@ -989,6 +1013,7 @@ def run_check(ciks):
         print(f"Oil and gas (EIA): {energy['status']['status']}" + (f", {got} series" if got else f" ({energy['status']['detail']})") + ".")
     except Exception as e:
         print(f"Couldn't get EIA oil and gas data: {eia.scrub(e, os.environ.get('EIA_API_KEY', ''))[:150]}")
+    refresh_grid_and_views(ciks)
     refresh_headlines()   # first, so GDELT's four topic searches come before the company searches
     news = load_news()
     try:   # news is an outside source: if GDELT is down, the SEC part still finishes
@@ -1145,6 +1170,12 @@ def news_all():
     saved = json.loads(DATA_FILE.read_text())
     write_dashboard(saved["filings"], {t: saved["companies"][t] for t in TICKERS if t in saved["companies"]})
 
+
+if __name__ == "__main__" and "--grid-views" in sys.argv:
+    # only electricity demand and Wikipedia views; the CIKs come from the saved company records, so the SEC isn't asked
+    saved = load_cache(DATA_FILE).get("companies", {})
+    refresh_grid_and_views({t: saved[t]["cik"] for t in TICKERS if saved.get(t, {}).get("cik")})
+    sys.exit()
 
 if __name__ == "__main__" and "--news-all" in sys.argv:
     news_all()
