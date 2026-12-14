@@ -401,10 +401,22 @@ page("today", "markets", () => {
   const biggest = D.cos.map(c => ({ c, r: ttm(QS(c.t)["Revenue"]), pts: QS(c.t)["Revenue"] })).filter(x => x.r).sort((a, b) => b.r - a.r).slice(0, 8);
   const zRow = x => `<li class="click" data-go="${x.link}"><span class="d">${x.t}</span><span class="t">${esc(x.what)}</span><span class="num ${x.z > 0 ? "up" : "down"}">${x.z > 0 ? "+" : "−"}${Math.abs(x.z).toFixed(1)}σ</span></li>`;
   const cod = chartCandidates(), day = Math.floor(Date.now() / 864e5), pick = cod.length ? cod[day % cod.length] : null;
+  const hmHtml = (() => {
+    const bySec = {};
+    D.cos.forEach(c => (bySec[c.sector] = bySec[c.sector] || []).push(c));
+    return `<div class="section-head"><h2 class="display d2">Sector heatmap</h2><span class="note">Click any company to open its Argus Workspace${PRIVATE ? " · coloured by 1Y return" : " · amber dot = high finding"}</span></div>` +
+      Object.entries(bySec).map(([sec, list]) => `<div class="hm-sec"><h4>${esc(sec)} (${list.length})</h4><div class="hm-grid">${list.map(c => {
+        const ret = ST?.co?.[c.t]?.return_1y;
+        const bg = ret != null ? `background:color-mix(in srgb, var(${ret >= 0 ? "--up" : "--down"}) ${Math.round(12 + 34 * Math.min(1, Math.abs(ret) / 0.5))}%, var(--surface))` : "background:var(--surface)";
+        const val = ret != null ? `<span class="hm-v ${ret >= 0 ? "up" : "down"}">${ret >= 0 ? "+" : "−"}${Math.abs(ret * 100).toFixed(1)}%</span>` : `<span class="hm-v flat">${c.n} sig</span>`;
+        return `<a class="hm-tile" href="#company/${esc(c.t)}" style="${bg}" title="${esc(c.name)}"><span class="hm-t"><span>${esc(c.t)}</span>${c.top === "high" ? '<i class="hm-dot" title="High-strength finding"></i>' : ""}</span>${val}</a>`;
+      }).join("")}</div></div>`).join("");
+  })();
   const html = head(crumbOf("markets", "Today"), "Today", "What the rest of the site shows, on one screen. Then: new since you last looked, your pinned companies and where to look first.") +
     askBox("", "askToday") + `<div class="counts"><a href="#notes"><b>${last ? last.new.length : 0}</b><span>new in the last check${last ? `, ${fmt.day(last.day)}` : ""}</span></a>
       <a href="#library"><b>${wkHigh}</b><span>high findings this week</span></a><a href="#calendar"><b>${due}</b><span>reports due in 14 days</span></a>
       <a href="#company/${D.cos[0].t}/news"><b>${storiesWk}</b><span>news stories this week</span></a></div>
+    ${hmHtml}
     <div class="two-col" style="margin-top:var(--s7)"><div>
       <div class="block"><h3>Furthest from their own normal</h3>${far.length ? `<ul class="rows">${far.map(zRow).join("")}</ul>` : missing("Not enough quarters saved yet.")}
         <p class="note">σ: how many standard deviations the latest quarter sits from the company's own earlier quarters. Unusual, not good or bad. Companies with a margin past ±100% in any quarter are left out (their revenue is too small for the ratio to mean anything).</p></div>
@@ -2025,14 +2037,20 @@ function centralBanksHtml() {
 }
 page("fed", "markets", () => {
   const today = daysAgo(0), meetings = D.fed?.fomc || [], next = meetings.find(m => m.d >= today);
+  const macroSpark = (pts, col = "#00e5b0") => {
+    if (!pts || pts.length < 2) return "";
+    const lo = Math.min(...pts), hi = Math.max(...pts), span = hi - lo || 1;
+    const d = pts.map((v, i) => `${i ? "L" : "M"}${(i / (pts.length - 1) * 200).toFixed(1)} ${(30 - (v - lo) / span * 26).toFixed(1)}`).join("");
+    return `<svg class="mspark" viewBox="0 0 200 34" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="${col}" stroke-width="1.6"/></svg>`;
+  };
   const fiscalHtml = (D.fiscal || D.bls) ? `<div class="section-head"><h2 class="display d2">US fiscal &amp; BLS macro</h2><span class="note">Treasury Fiscal Data API &amp; Bureau of Labor Statistics · public domain</span></div>
     <div class="grid3">
-      ${D.fiscal?.debt ? `<div class="pnl"><h3>US Total Public Debt</h3><div class="fig">$${D.fiscal.debt[1].toFixed(2)}T</div><p>Debt held by the public: $${D.fiscal.debt[2].toFixed(2)}T (as of ${fmt.day(D.fiscal.debt[0])}).</p><p class="note">Treasury Fiscal Data · Debt to the Penny</p></div>` : ""}
-      ${D.fiscal?.tga ? `<div class="pnl"><h3>Treasury Cash (TGA)</h3><div class="fig">$${D.fiscal.tga[1].toFixed(1)}B</div><p>Treasury General Account opening balance on ${fmt.day(D.fiscal.tga[0])}.</p><p class="note">Daily Treasury Statement</p></div>` : ""}
-      ${D.bls?.meta?.CUSR0000SA0?.latest ? `<div class="pnl"><h3>CPI-U Inflation (BLS)</h3><div class="fig">${D.bls.meta.CUSR0000SA0.latest.yoy != null ? D.bls.meta.CUSR0000SA0.latest.yoy.toFixed(2) + "%" : D.bls.meta.CUSR0000SA0.latest.value}</div><p>12-month YoY change (${D.bls.meta.CUSR0000SA0.latest.ym}; index ${D.bls.meta.CUSR0000SA0.latest.value}).</p><p class="note">BLS CUSR0000SA0</p></div>` : ""}
-      ${D.bls?.meta?.LNS14000000?.latest ? `<div class="pnl"><h3>Unemployment Rate</h3><div class="fig">${D.bls.meta.LNS14000000.latest.value.toFixed(1)}%</div><p>Official US unemployment rate for ${D.bls.meta.LNS14000000.latest.ym}.</p><p class="note">BLS LNS14000000</p></div>` : ""}
-      ${D.bls?.meta?.CES0000000001?.latest ? `<div class="pnl"><h3>Nonfarm Payrolls</h3><div class="fig">${(D.bls.meta.CES0000000001.latest.value / 1000).toFixed(2)}M</div><p>Total nonfarm employment (${D.bls.meta.CES0000000001.latest.ym}${D.bls.meta.CES0000000001.latest.yoy != null ? `, ${D.bls.meta.CES0000000001.latest.yoy >= 0 ? "+" : ""}${D.bls.meta.CES0000000001.latest.yoy}% YoY` : ""}).</p><p class="note">BLS CES0000000001</p></div>` : ""}
-      ${D.bls?.meta?.WPSFD4?.latest ? `<div class="pnl"><h3>PPI Final Demand</h3><div class="fig">${D.bls.meta.WPSFD4.latest.yoy != null ? D.bls.meta.WPSFD4.latest.yoy.toFixed(2) + "%" : D.bls.meta.WPSFD4.latest.value}</div><p>Producer Price Index YoY (${D.bls.meta.WPSFD4.latest.ym}; index ${D.bls.meta.WPSFD4.latest.value}).</p><p class="note">BLS WPSFD4</p></div>` : ""}
+      ${D.fiscal?.debt ? `<div class="pnl"><h3>US Total Public Debt</h3><div class="fig">$${D.fiscal.debt[1].toFixed(2)}T</div>${macroSpark(D.fiscal.debt_s, "#38bdf8")}<p>Debt held by the public: $${D.fiscal.debt[2].toFixed(2)}T (as of ${fmt.day(D.fiscal.debt[0])}).</p><p class="note">Treasury Fiscal Data · Debt to the Penny</p></div>` : ""}
+      ${D.fiscal?.tga ? `<div class="pnl"><h3>Treasury Cash (TGA)</h3><div class="fig">$${D.fiscal.tga[1].toFixed(1)}B</div>${macroSpark(D.fiscal.tga_s, "#00e5b0")}<p>Treasury General Account opening balance on ${fmt.day(D.fiscal.tga[0])}.</p><p class="note">Daily Treasury Statement</p></div>` : ""}
+      ${D.bls?.meta?.CUSR0000SA0?.latest ? `<div class="pnl"><h3>CPI-U Inflation (BLS)</h3><div class="fig">${D.bls.meta.CUSR0000SA0.latest.yoy != null ? D.bls.meta.CUSR0000SA0.latest.yoy.toFixed(2) + "%" : D.bls.meta.CUSR0000SA0.latest.value}</div>${macroSpark(D.bls.series?.CUSR0000SA0, "#fbbf24")}<p>12-month YoY change (${D.bls.meta.CUSR0000SA0.latest.ym}; index ${D.bls.meta.CUSR0000SA0.latest.value}).</p><p class="note">BLS CUSR0000SA0</p></div>` : ""}
+      ${D.bls?.meta?.LNS14000000?.latest ? `<div class="pnl"><h3>Unemployment Rate</h3><div class="fig">${D.bls.meta.LNS14000000.latest.value.toFixed(1)}%</div>${macroSpark(D.bls.series?.LNS14000000, "#f0703c")}<p>Official US unemployment rate for ${D.bls.meta.LNS14000000.latest.ym}.</p><p class="note">BLS LNS14000000</p></div>` : ""}
+      ${D.bls?.meta?.CES0000000001?.latest ? `<div class="pnl"><h3>Nonfarm Payrolls</h3><div class="fig">${(D.bls.meta.CES0000000001.latest.value / 1000).toFixed(2)}M</div>${macroSpark(D.bls.series?.CES0000000001, "#2bb3a3")}<p>Total nonfarm employment (${D.bls.meta.CES0000000001.latest.ym}${D.bls.meta.CES0000000001.latest.yoy != null ? `, ${D.bls.meta.CES0000000001.latest.yoy >= 0 ? "+" : ""}${D.bls.meta.CES0000000001.latest.yoy}% YoY` : ""}).</p><p class="note">BLS CES0000000001</p></div>` : ""}
+      ${D.bls?.meta?.WPSFD4?.latest ? `<div class="pnl"><h3>PPI Final Demand</h3><div class="fig">${D.bls.meta.WPSFD4.latest.yoy != null ? D.bls.meta.WPSFD4.latest.yoy.toFixed(2) + "%" : D.bls.meta.WPSFD4.latest.value}</div>${macroSpark(D.bls.series?.WPSFD4, "#a78bfa")}<p>Producer Price Index YoY (${D.bls.meta.WPSFD4.latest.ym}; index ${D.bls.meta.WPSFD4.latest.value}).</p><p class="note">BLS WPSFD4</p></div>` : ""}
     </div>` : "";
   const html = head(crumbOf("markets", "Fed and rates"), "Fed and rates", "What the U.S. government pays to borrow, from 1 month to 30 years; US Treasury fiscal & BLS macro; the Fed's, the ECB's and the Bank of England's policy rates and next decisions; then the Fed's meetings and newest press releases.") +
     ratesHtml() + fiscalHtml + centralBanksHtml() + `<div class="section-head"><h2 class="display d2">The Federal Reserve</h2></div>
@@ -2288,8 +2306,27 @@ page("crawler", "crawler", () => {
          <div class="cortex-card"><div class="k">02 · Recent Filings</div><div class="v">${Number(docsRead).toLocaleString()}</div><div class="s">Filings scanned in the last ${D.web?.days || 30} days across ${D.cos.length} companies.</div></div>
          <div class="cortex-card"><div class="k">03 · Signals Flagged</div><div class="v">${Number(counts.all).toLocaleString()}</div><div class="s">${counts.high} high-strength findings with verified source links.</div></div>
          <div class="cortex-card"><div class="k">04 · Convergence</div><div class="v">${Number(D.findings.filter(f => f.r === "convergence").length).toLocaleString()}</div><div class="s">Independent source types aligning on the same company.</div></div>
-       </div>`;
-  return { title: "Argus Cortex", html, after: () => later(() => { stop = mountCortex(); }), stop: () => stop() };
+       </div>
+       <section class="cortex-feed" aria-label="Cortex live signal stream">
+         <div class="cortex-feed-h"><b>Cortex Signal Stream</b><div class="cortex-feed-pills" id="cortexFeedPills"><button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="high" aria-pressed="false">High</button><button type="button" data-f="insider" aria-pressed="false">Insiders</button><button type="button" data-f="filing" aria-pressed="false">Filing Text</button></div></div>
+         <ul class="cortex-feed-list" id="cortexFeedList"></ul>
+       </section>`;
+  const mountFeed = () => {
+    const ul = $("#cortexFeedList"), pills = $("#cortexFeedPills");
+    if (!ul) return;
+    const sorted = [...D.findings].sort((a, b) => String(b.d || "").localeCompare(String(a.d || "")));
+    const draw = mode => {
+      const list = sorted.filter(f => mode === "all" ? true : mode === "high" ? f.s === "high" : mode === "insider" ? /sale|buy|insider/.test(f.r) : /red_flag|risk_factor/.test(f.r)).slice(0, 30);
+      ul.innerHTML = list.length ? list.map(f => `<li><span class="cf-d">${esc(f.d || "")}</span><a href="#company/${esc(f.t)}">${esc(f.t)}</a><span>${esc(f.x || f.r)}</span><span class="cf-s ${esc(f.s || "")}">${esc(f.s || "")}</span></li>`).join("") : "<li><span class='cf-d'>—</span><span></span><span>No matching signals.</span><span></span></li>";
+    };
+    draw("all");
+    if (pills) pills.addEventListener("click", ev => {
+      const b = ev.target.closest("button"); if (!b) return;
+      pills.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+      draw(b.dataset.f);
+    });
+  };
+  return { title: "Argus Cortex", html, after: () => later(() => { stop = mountCortex(); mountFeed(); }), stop: () => stop() };
 }, ["crawl", "read", "filings"]);
 
 // ===================== Methodology =====================

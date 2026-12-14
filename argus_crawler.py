@@ -819,6 +819,14 @@ def refresh_headlines():
     return store
 
 
+def save_json(path, obj, indent=None):
+    """Write JSON atomically (temp sibling + os.replace) so concurrent readers never see partial files."""
+    path = Path(path)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(obj, indent=indent), encoding="utf-8")
+    os.replace(tmp, path)
+
+
 def load_news():
     return load_cache(NEWS_FILE)
 
@@ -891,7 +899,7 @@ def refresh_grid_and_views(ciks):
         st_data = load_cache(path)
         try:
             fn(st_data)
-            path.write_text(json.dumps(st_data))
+            save_json(path, st_data)
         except Exception as e:
             print(f"[ARGUS] {label} failed: {str(e)[:120]}")
 

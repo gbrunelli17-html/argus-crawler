@@ -158,10 +158,11 @@ def render(data):
           <div class="ws-seg" id="wsRange" role="group" aria-label="Range"><button data-r="1M">1M</button><button data-r="3M">3M</button>
             <button data-r="6M">6M</button><button data-r="1Y">1Y</button><button data-r="All">All</button></div>
           <div class="ws-seg" id="wsMode" role="group" aria-label="Chart type"><button data-m="candles">Candles</button><button data-m="line">Line</button></div>
-          <div class="ws-seg" id="wsOv" role="group" aria-label="Overlays"><button data-ov="ma20" aria-pressed="true">MA20</button><button data-ov="ma50" aria-pressed="true">MA50</button></div>
+          <div class="ws-seg" id="wsOv" role="group" aria-label="Indicators"><button data-ov="ma20" aria-pressed="true">MA20</button><button data-ov="ma50" aria-pressed="true">MA50</button><button data-ov="ema9" aria-pressed="false">EMA9</button><button data-ov="bb" aria-pressed="false">BB</button><button data-ov="rsi" aria-pressed="false">RSI</button><button data-ov="spy" aria-pressed="false">+SPY</button><button data-ov="log" aria-pressed="false">Log</button></div>
           <div class="ws-read" id="wsRead" aria-live="off"></div>
         </div>
         <div class="ws-chart" id="wsChart"></div>
+        <div class="ws-rsi" id="wsRsi" hidden></div>
         <p class="ws-sr" id="wsSum" aria-live="polite"></p>
         <p class="ws-note" id="wsNote"></p>
         <div class="ws-tabs" id="wsTabs" role="tablist" aria-label="About this company"></div>
@@ -240,9 +241,11 @@ CSS = r"""
   .ws-seg button[aria-pressed="true"] { background:color-mix(in srgb, var(--brand) 16%, var(--surface2)); color:var(--brand); }
   .ws-read { margin-left:auto; color:var(--muted); font:12px var(--mono); font-variant-numeric:tabular-nums; white-space:nowrap; }
   .ws-read b { color:var(--text); font-weight:600; }
-  .ws-chart { position:relative; height:430px; }
+  .ws-chart { position:relative; height:410px; }
   .ws-chart .u-over { cursor:crosshair; }
   .ws-chart.ws-chart-tl { height:140px; }
+  .ws-rsi { position:relative; height:110px; margin-top:6px; border-top:1px solid var(--rule); padding-top:4px; }
+  .ws-rsi[hidden] { display:none; }
   .ws-none { color:var(--muted); padding:30px 6px; margin:0; }
   .ws-sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
   .ws-note { color:var(--faint); font-size:11.5px; margin:6px 0 0; }
@@ -317,7 +320,7 @@ JS = r"""
 
     // what you chose last time (this browser only)
     const SAVE = "crawler.workspace";
-    const st = Object.assign({ t: null, range: "6M", mode: "candles", tab: "overview", ma20: true, ma50: true }, (() => { try { return JSON.parse(localStorage.getItem(SAVE) || "{}"); } catch (e) { return {}; } })());
+    const st = Object.assign({ t: null, range: "6M", mode: "candles", tab: "overview", ma20: true, ma50: true, ema9: false, bb: false, rsi: false, spy: false, log: false }, (() => { try { return JSON.parse(localStorage.getItem(SAVE) || "{}"); } catch (e) { return {}; } })());
     const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(st)); } catch (e) {} };
     const byT = Object.fromEntries(D.cos.map(c => [c.t, c]));
     const fromHash = () => { const m = location.hash.match(/^#(?:ws|company)\/([^/]+)/); return m && byT[decodeURIComponent(m[1])] ? decodeURIComponent(m[1]) : null; };
@@ -434,7 +437,7 @@ JS = r"""
       const stCo = sd?.stats?.co?.[t], fs = D.fd[t] || [], hi = c.high || 0;
       const fmtPct = v => v == null ? "—" : `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(1)}%`;
       const cls = v => v == null ? "" : v >= 0 ? "up" : "down";
-      const dd = stCo?.drawdown_1y?.drawdown ?? stCo?.dd_1y;
+      const dd = stCo?.drawdown_1y?.dd ?? stCo?.drawdown_1y?.drawdown ?? stCo?.dd_1y;
       el.innerHTML = [
         ["1D Change", ch && ch.pct != null ? `${ch.diff >= 0 ? "+" : "−"}${Math.abs(ch.pct).toFixed(2)}%` : "—", ch && ch.diff != null ? (ch.diff >= 0 ? "up" : "down") : ""],
         ["1Y Return", fmtPct(stCo?.return_1y), cls(stCo?.return_1y)],
@@ -514,16 +517,17 @@ JS = r"""
     });
 
     // ---- the price chart (TradingView Lightweight Charts, with uPlot fallback) ----
-    let plot = null, tvChart = null, px = null, xs = [], flagEls = [], tip = null, sumTimer = null;
+    let plot = null, tvChart = null, tvRsi = null, px = null, xs = [], flagEls = [], tip = null, sumTimer = null;
     const RANGE_DAYS = { "1M": 31, "3M": 92, "6M": 183, "1Y": 366 };
     function setTvRange() {
       document.querySelectorAll("#wsRange button").forEach(b => b.setAttribute("aria-pressed", b.dataset.r === st.range));
       if (!tvChart || !px || !px.d.length) return;
       const span = RANGE_DAYS[st.range];
-      if (!span) { tvChart.timeScale().fitContent(); return; }
+      if (!span) { tvChart.timeScale().fitContent(); if (tvRsi) tvRsi.timeScale().fitContent(); return; }
       const endTs = tsOf(px.d[px.d.length - 1]), startDay = dayOf(endTs - span * 86400);
       const from = px.d.find(d => d >= startDay) || px.d[0];
-      try { tvChart.timeScale().setVisibleRange({ from, to: px.d[px.d.length - 1] }); } catch { tvChart.timeScale().fitContent(); }
+      const rng = { from, to: px.d[px.d.length - 1] };
+      try { tvChart.timeScale().setVisibleRange(rng); if (tvRsi) tvRsi.timeScale().setVisibleRange(rng); } catch { tvChart.timeScale().fitContent(); }
     }
     // the chart in words, for screen readers: the visible days' first and last close, change, low, high, flags
     function summarize() {
@@ -700,7 +704,9 @@ JS = r"""
     }
 
     function chart(t) {
-      const box = $("wsChart"), note = $("wsNote");
+      const box = $("wsChart"), rsiBox = $("wsRsi"), note = $("wsNote");
+      if (tvRsi) { tvRsi.remove(); tvRsi = null; }
+      if (rsiBox) { rsiBox.innerHTML = ""; rsiBox.hidden = true; }
       if (tvChart) { tvChart.remove(); tvChart = null; }
       if (plot) { plot.destroy(); plot = null; }
       box.innerHTML = ""; hideTip(); flagEls = []; box.classList.remove("ws-chart-tl"); $("wsMode").hidden = false;
@@ -723,22 +729,55 @@ JS = r"""
         for (let j = i - n + 1; j <= i; j++) if (arr[j] != null) { s += arr[j]; cnt++; }
         return cnt === n ? s / n : null;
       });
+      const ema = (arr, n) => {
+        const k = 2 / (n + 1), out = []; let prev = null;
+        for (let i = 0; i < arr.length; i++) {
+          const v = arr[i];
+          if (v == null) { out.push(null); continue; }
+          prev = prev == null ? v : v * k + prev * (1 - k);
+          out.push(i >= n - 1 ? prev : null);
+        }
+        return out;
+      };
+      const bb20 = arr => {
+        const up = [], lo = [];
+        for (let i = 0; i < arr.length; i++) {
+          if (i < 19) { up.push(null); lo.push(null); continue; }
+          const sl = arr.slice(i - 19, i + 1).filter(v => v != null);
+          if (sl.length < 20) { up.push(null); lo.push(null); continue; }
+          const m = sl.reduce((a, b) => a + b, 0) / 20;
+          const sd = Math.sqrt(sl.reduce((a, b) => a + (b - m) ** 2, 0) / 20);
+          up.push(m + 2 * sd); lo.push(m - 2 * sd);
+        }
+        return [up, lo];
+      };
+      const rsi14 = arr => {
+        const out = arr.map(() => null); let ag = 0, al = 0;
+        for (let i = 1; i < arr.length; i++) {
+          if (arr[i] == null || arr[i - 1] == null) continue;
+          const diff = arr[i] - arr[i - 1], g = diff > 0 ? diff : 0, l = diff < 0 ? -diff : 0;
+          if (i <= 14) { ag += g / 14; al += l / 14; if (i === 14) out[i] = al === 0 ? 100 : 100 - 100 / (1 + ag / al); }
+          else { ag = (ag * 13 + g) / 14; al = (al * 13 + l) / 14; out[i] = al === 0 ? 100 : 100 - 100 / (1 + ag / al); }
+        }
+        return out;
+      };
       const ma20 = st.ma20 ? sma(px.c, 20) : px.c.map(() => null);
       const ma50 = st.ma50 ? sma(px.c, 50) : px.c.map(() => null);
 
       if (typeof LightweightCharts !== "undefined") {
         const UP = upCol(), DOWN = downCol();
+        const scaleMode = st.spy ? 2 : (st.log ? 1 : 0);   // 2 = Percentage when +SPY is on, 1 = Log, 0 = Normal
         tvChart = LightweightCharts.createChart(box, {
-          width: Math.max(300, box.clientWidth), height: box.clientHeight || 430,
+          width: Math.max(300, box.clientWidth), height: box.clientHeight || 410,
           layout: { background: { type: "solid", color: cssVar("--bg") || "#080b10" }, textColor: cssVar("--muted") || "#94a3b8", fontFamily: cssVar("--mono") || "monospace", fontSize: 11 },
           grid: { vertLines: { color: "#131922" }, horzLines: { color: "#131922" } },
           crosshair: { mode: 0, vertLine: { color: "#38bdf8", width: 1, style: 2, labelBackgroundColor: "#161d27" }, horzLine: { color: "#38bdf8", width: 1, style: 2, labelBackgroundColor: "#161d27" } },
-          rightPriceScale: { borderColor: "#252e3b", scaleMargins: { top: 0.08, bottom: 0.22 } },
+          rightPriceScale: { borderColor: "#252e3b", mode: scaleMode, scaleMargins: { top: 0.08, bottom: 0.22 } },
           timeScale: { borderColor: "#252e3b", rightOffset: 6, barSpacing: 7 },
         });
         let mainSeries;
         const byDay = {};
-        if (st.mode === "candles") {
+        if (st.mode === "candles" && !st.spy) {
           mainSeries = tvChart.addCandlestickSeries({ upColor: UP, downColor: DOWN, borderUpColor: UP, borderDownColor: DOWN, wickUpColor: UP, wickDownColor: DOWN });
           const cData = px.d.map((d, i) => {
             const c = px.c[i], o = px.o[i] != null ? px.o[i] : c, h = px.h[i] != null ? px.h[i] : Math.max(o, c), l = px.l[i] != null ? px.l[i] : Math.min(o, c);
@@ -747,7 +786,7 @@ JS = r"""
           });
           mainSeries.setData(cData);
         } else {
-          mainSeries = tvChart.addAreaSeries({ lineColor: "#00e5b0", topColor: "rgba(0, 229, 176, 0.22)", bottomColor: "rgba(0, 229, 176, 0.0)", lineWidth: 2 });
+          mainSeries = tvChart.addAreaSeries({ lineColor: "#00e5b0", topColor: "rgba(0, 229, 176, 0.20)", bottomColor: "rgba(0, 229, 176, 0.0)", lineWidth: 2 });
           const lData = px.d.map((d, i) => { byDay[d] = { i, o: px.o[i], h: px.h[i], l: px.l[i], c: px.c[i], v: px.v?.[i] }; return { time: d, value: px.c[i] }; });
           mainSeries.setData(lData);
         }
@@ -761,14 +800,21 @@ JS = r"""
             return { time: d, value: v, color: up ? "rgba(43, 179, 163, 0.28)" : "rgba(240, 112, 60, 0.28)" };
           }).filter(Boolean));
         }
-        // MA20 & MA50 overlays
-        if (st.ma20) {
-          const s20 = tvChart.addLineSeries({ color: "#38bdf8", lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
-          s20.setData(px.d.map((d, i) => ma20[i] != null ? { time: d, value: ma20[i] } : null).filter(Boolean));
-        }
-        if (st.ma50) {
-          const s50 = tvChart.addLineSeries({ color: "#fbbf24", lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
-          s50.setData(px.d.map((d, i) => ma50[i] != null ? { time: d, value: ma50[i] } : null).filter(Boolean));
+        // Technical Overlays
+        const addOv = (vals, color, width = 1.4, lineStyle = 0) => {
+          const sr = tvChart.addLineSeries({ color, lineWidth: width, lineStyle, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+          sr.setData(px.d.map((d, i) => vals[i] != null ? { time: d, value: vals[i] } : null).filter(Boolean));
+        };
+        if (st.ma20 && !st.spy) addOv(ma20, "#38bdf8", 1.4);
+        if (st.ma50 && !st.spy) addOv(ma50, "#fbbf24", 1.4);
+        if (st.ema9 && !st.spy) addOv(ema(px.c, 9), "#a78bfa", 1.3);
+        if (st.bb && !st.spy) { const [upB, loB] = bb20(px.c); addOv(upB, "#64748b", 1, 2); addOv(loB, "#64748b", 1, 2); }
+        if (st.spy) {
+          const sd = getSiteData();
+          if (sd?.stats?.days && sd?.stats?.spy) {
+            const spySr = tvChart.addLineSeries({ color: "#94a3b8", lineWidth: 1.6, lineStyle: 2, priceLineVisible: false, lastValueVisible: true });
+            spySr.setData(sd.stats.days.map((d, i) => sd.stats.spy[i] != null ? { time: d, value: sd.stats.spy[i] } : null).filter(Boolean));
+          }
         }
         // Argus Finding markers on exact trading dates
         const fs = D.fd[t] || [], daySet = new Set(px.d), fByDay = {};
@@ -778,6 +824,24 @@ JS = r"""
           return { time: d, position: "belowBar", color: hi ? "#fbbf24" : "#38bdf8", shape: hi ? "arrowUp" : "circle", text: items.length > 1 ? `${items.length}` : items[0].k };
         });
         if (markers.length) mainSeries.setMarkers(markers);
+
+        // Optional RSI (14) synchronized sub-pane
+        if (st.rsi && rsiBox) {
+          rsiBox.hidden = false;
+          const rVals = rsi14(px.c);
+          tvRsi = LightweightCharts.createChart(rsiBox, {
+            width: Math.max(300, rsiBox.clientWidth), height: 104,
+            layout: { background: { type: "solid", color: cssVar("--bg") || "#080b10" }, textColor: cssVar("--muted") || "#94a3b8", fontFamily: cssVar("--mono") || "monospace", fontSize: 10 },
+            grid: { vertLines: { color: "#131922" }, horzLines: { color: "#131922" } },
+            rightPriceScale: { borderColor: "#252e3b", scaleMargins: { top: 0.1, bottom: 0.1 } },
+            timeScale: { borderColor: "#252e3b", visible: false, rightOffset: 6, barSpacing: 7 },
+          });
+          const rSr = tvRsi.addLineSeries({ color: "#00e5b0", lineWidth: 1.5, priceLineVisible: false });
+          rSr.setData(px.d.map((d, i) => rVals[i] != null ? { time: d, value: rVals[i] } : null).filter(Boolean));
+          rSr.createPriceLine({ price: 70, color: "rgba(240,112,60,0.45)", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "70" });
+          rSr.createPriceLine({ price: 30, color: "rgba(43,179,163,0.45)", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "30" });
+          tvChart.timeScale().subscribeVisibleLogicalRangeChange(r => { if (r && tvRsi) tvRsi.timeScale().setVisibleLogicalRange(r); });
+        }
 
         tvChart.subscribeCrosshairMove(param => {
           const el = $("wsRead"); if (!el) return;
@@ -792,7 +856,8 @@ JS = r"""
         box.addEventListener("dblclick", () => setTvRange());
         setTvRange();
         const adj = px.adjusted.map(([d, f]) => `split-adjusted prior to ${nice(d)} (${+f >= 1 ? `${+f}:1` : `1:${+(1 / f).toFixed(2)}`})`).join("; ");
-        note.textContent = (adj ? `${adj} · ` : "") + "TradingView Lightweight Charts · Scroll to zoom, drag to pan, double-click to reset · MA20 (sky) · MA50 (amber)";
+        const activeOv = [st.ma20 && "MA20", st.ma50 && "MA50", st.ema9 && "EMA9", st.bb && "BB(20,2)", st.rsi && "RSI(14)", st.spy && "+SPY (%)", st.log && "Log"].filter(Boolean).join(" · ");
+        note.textContent = (adj ? `${adj} · ` : "") + `TradingView Lightweight Charts${activeOv ? ` · ${activeOv}` : ""} · Scroll to zoom, drag to pan, double-click to reset`;
         return;
       }
       const grid = "#161d27", axis = cssVar("--muted") || "#94a3b8", mono = cssVar("--mono") || "monospace";
@@ -829,8 +894,9 @@ JS = r"""
     }
     // the chart follows the box's size, and redraws in a new theme's colours
     new ResizeObserver(() => {
-      const w = Math.max(300, $("wsChart").clientWidth), h = $("wsChart").clientHeight || 430;
+      const w = Math.max(300, $("wsChart").clientWidth), h = $("wsChart").clientHeight || 410;
       if (tvChart) tvChart.applyOptions({ width: w, height: h });
+      if (tvRsi) tvRsi.applyOptions({ width: w, height: 104 });
       if (plot) plot.setSize({ width: w, height: h });
     }).observe($("wsChart"));
     let themeTimer = null;

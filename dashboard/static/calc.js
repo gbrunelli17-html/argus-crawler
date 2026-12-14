@@ -44,8 +44,9 @@ const Calc = (() => {
       rows.push({ year: y, fcf: flow, pv }); today += pv;
     }
     const terminal = flow * (1 + terminalGrowth) / (discount - terminalGrowth), terminal_pv = terminal / (1 + discount) ** Math.floor(years);
-    const equity = today + terminal_pv + cash - debt;
-    return { rows, explicit: today, terminal, terminal_pv, equity, per_share: shares ? equity / shares : null };
+    const enterprise = today + terminal_pv;
+    const equity = (cash == null || debt == null) ? null : enterprise + cash - debt;
+    return { rows, explicit: today, terminal, terminal_pv, enterprise, equity, per_share: (equity != null && shares) ? equity / shares : null };
   }
 
   function compound(start, rate, years, add = 0) {

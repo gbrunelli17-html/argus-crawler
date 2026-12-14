@@ -176,6 +176,7 @@ def show(title, summary):
 def main():
     ap = argparse.ArgumentParser(description="Event study: excess returns after each kind of finding (docs/event-study-rules.md).")
     ap.add_argument("--held-out", action="store_true", help="add the held-out year (run once, after the development write-up)")
+    ap.add_argument("--force-held-out", action="store_true", help="explicitly replace an existing held-out result (kept as successor)")
     args = ap.parse_args()
     live = (argus_crawler.load_cache(argus_crawler.FINDINGS_FILE) or {}).get("findings", [])
     if any("public_at" not in f for f in live):   # saved before findings carried public_at: work it out the same way
@@ -196,8 +197,13 @@ def main():
     result = {"made": date.today().isoformat(), "windows": list(WINDOWS), "min_events": MIN_EVENTS,
               "prices_from": spy_days[0], "prices_to": spy_days[-1], "development": dev,
               "events": len(measured), "no_entry": sum(1 for r in measured if not r["entry"]),
-              "sources": {"live": len(live), "replayed": len(replay)}}
+              "sources": {"live": len(live), "replayed": len(replay)},
+              "manifest": {"rules_version": 2, "entry_dividend_entitlement": "post_entry_only", "ran_at": date.today().isoformat()}}
     if args.held_out:
+        if OUT.exists() and not args.force_held_out:
+            old = json.loads(OUT.read_text())
+            if "held_out" in old:
+                sys.exit(f"[ARGUS] Refusing to overwrite existing held-out result from {old.get('held_out_made', old.get('made'))}. Pass --force-held-out to write a new successor.")
         held = summarize(measured, spy_days, held_out=True)
         show(f"Held-out (entries from {HELD_OUT_FROM}), excess return vs SPY", held)
         result["held_out"] = held

@@ -704,10 +704,21 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
     # Official keyless US government datasets (public domain, both copies)
     fisc = outside.get("fiscal") or {}
     if fisc.get("debt") or fisc.get("tga"):
-        data["fiscal"] = {"debt": (fisc.get("debt") or [])[-1], "tga": (fisc.get("tga") or [])[-1], "fetched": fisc.get("fetched")}
+        debt_all, tga_all = fisc.get("debt") or [], fisc.get("tga") or []
+        data["fiscal"] = {
+            "debt": debt_all[-1] if debt_all else None,
+            "tga": tga_all[-1] if tga_all else None,
+            "debt_s": [p[1] for p in debt_all[::max(1, len(debt_all) // 60)]],
+            "tga_s": [p[1] for p in tga_all[::max(1, len(tga_all) // 60)]],
+            "fetched": fisc.get("fetched"),
+        }
     bls_d = outside.get("bls") or {}
     if bls_d.get("meta"):
-        data["bls"] = {"meta": bls_d["meta"], "fetched": bls_d.get("fetched")}
+        data["bls"] = {
+            "meta": bls_d["meta"],
+            "series": {k: [p[1] for p in v[-36:]] for k, v in (bls_d.get("series") or {}).items()},
+            "fetched": bls_d.get("fetched"),
+        }
     ct_d = outside.get("contracts") or {}
     if ct_d.get("by_ticker"):
         data["contracts"] = {"by_ticker": ct_d["by_ticker"], "fetched": ct_d.get("fetched")}

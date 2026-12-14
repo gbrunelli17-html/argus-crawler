@@ -80,6 +80,32 @@ def release_dates():
                                                                say=lambda msg: print(msg)))
 
 
+def sec_full_text_search(query):
+    """Live SEC EDGAR Full-Text Search (efts.sec.gov/LATEST/search-index). Read-only, uses SEC_USER_AGENT."""
+    q = str(query or "").strip()[:160]
+    if not q:
+        return {"status": "empty", "hits": []}
+    ua = (os.environ.get("ARGUS_SEC_USER_AGENT") or os.environ.get("SEC_USER_AGENT") or "").strip()
+    if not ua:
+        return {"status": "no_agent", "hits": []}
+    try:
+        import requests
+        r = requests.get("https://efts.sec.gov/LATEST/search-index",
+                         params={"q": q, "forms": "10-K,10-Q,8-K,4"},
+                         headers={"User-Agent": ua}, timeout=12)
+        if r.status_code != 200:
+            return {"status": f"http_{r.status_code}", "hits": []}
+        hits = []
+        for h in ((r.json().get("hits") or {}).get("hits") or [])[:15]:
+            s = h.get("_source") or {}
+            hits.append({"entity": (s.get("display_names") or [""])[0], "form": s.get("form", ""),
+                         "date": s.get("file_date", ""), "adsh": s.get("adsh", ""),
+                         "ciks": s.get("ciks") or []})
+        return {"status": "ok", "query": q, "hits": hits}
+    except Exception as e:
+        return {"status": "error", "detail": str(e)[:100], "hits": []}
+
+
 # ---------------- the Run buttons ----------------
 
 HERE = Path(__file__).resolve().parent
@@ -298,6 +324,11 @@ def make_handler(dashboard, port, runner=None):
                 return self.send(200, json.dumps(rates()).encode(), "application/json")
             if path == "/api/release-dates":
                 return self.send(200, json.dumps(release_dates()).encode(), "application/json")
+            if path == "/api/sec-search":
+                qs = self.path.partition("?")[2]
+                params = dict(p.split("=", 1) for p in qs.split("&") if "=" in p)
+                from urllib.parse import unquote_plus
+                return self.send(200, json.dumps(sec_full_text_search(unquote_plus(params.get("q", "")))).encode(), "application/json")
             if path == "/api/schedule" and runner:
                 return self.send(200, json.dumps(schedule_state()).encode(), "application/json")
             if path == "/api/watchlist" and runner:

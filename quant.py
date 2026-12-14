@@ -220,9 +220,12 @@ def dcf(fcf, growth, years, terminal_growth, discount, cash=0.0, debt=0.0, share
         today += pv
     terminal = flow * (1 + terminal_growth) / (discount - terminal_growth)
     terminal_pv = terminal / (1 + discount) ** int(years)
-    equity = today + terminal_pv + cash - debt
-    return {"rows": rows, "explicit": today, "terminal": terminal, "terminal_pv": terminal_pv, "equity": equity,
-            "per_share": equity / shares if shares else None}
+    enterprise = today + terminal_pv
+    # Never silently treat missing (None) cash/debt as zero when bridging Enterprise Value -> Equity Value
+    equity = None if (cash is None or debt is None) else enterprise + cash - debt
+    return {"rows": rows, "explicit": today, "terminal": terminal, "terminal_pv": terminal_pv,
+            "enterprise": enterprise, "equity": equity,
+            "per_share": equity / shares if (equity is not None and shares) else None}
 
 
 def compound(start, rate, years, add_each_year=0.0):

@@ -108,6 +108,20 @@ class QuantAndTiingoAndMcpTests(unittest.TestCase):
             os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
             self.assertEqual(len(store.findings()), 2)
 
+    def test_dcf_withholds_equity_when_cash_or_debt_is_missing(self):
+        out = quant.dcf(100.0, 0.05, 5, 0.02, 0.10, cash=None, debt=50.0, shares=10.0)
+        self.assertIsNotNone(out["enterprise"])
+        self.assertIsNone(out["equity"])
+        self.assertIsNone(out["per_share"])
+
+    def test_atomic_save_json_replaces_cleanly(self):
+        import argus_crawler
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "cache.json"
+            argus_crawler.save_json(p, {"ok": True, "n": 42})
+            self.assertEqual(json.loads(p.read_text()), {"ok": True, "n": 42})
+            self.assertEqual(list(Path(d).glob("*.tmp")), [])
+
 
 if __name__ == "__main__":
     unittest.main()
