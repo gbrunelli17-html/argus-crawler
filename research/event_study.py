@@ -22,7 +22,11 @@ import quant   # noqa: E402
 import sec_crawler   # noqa: E402
 import timing   # noqa: E402
 
-WINDOWS = (1, 5, 20)       # trading days, the entry day counting as day 1
+WINDOWS = (1, 5, 20, 60)   # trading days, the entry day counting as day 1
+# 60 days was registered on 2026-12-13, after the 2026 held-out run of the others (docs/event-study-rules.md,
+# "Changes after freezing"): development years only for now; 2026 entries are left out of it, and its held-out
+# year is 2027, run once from 2028-04-01
+DEV_ONLY = (60,)
 MIN_EVENTS = 30            # under this: "sample too small"
 DRAWS, SEED = 2000, 2026   # the company-clustered bootstrap, as in research/rule_test.py
 HELD_OUT_FROM = "2026-01-01"
@@ -135,6 +139,8 @@ def summarize(measured, trading_days, held_out):
         mine = [r for r in mine if (r["entry"] >= HELD_OUT_FROM) == held_out]
         out[rule] = {}
         for w in WINDOWS:
+            if held_out and w in DEV_ONLY:   # no held-out 2026 for the 60-day window (see DEV_ONLY above)
+                continue
             ok = drop_overlaps([r for r in mine if w in r["excess"]], w, trading_days)
             xs = [r["excess"][w] for r in ok]
             n = len(xs)
