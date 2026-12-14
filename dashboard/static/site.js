@@ -461,7 +461,7 @@ page("calendar", "markets", (wk) => {
   const today = daysAgo(0), until = daysAgo(-56);
   const filings = D.cos.filter(c => c.due && c.due >= today && c.due <= until).map(c => ({ d: c.due, time: null, kind: c.dueForm, t: c.t,
     what: `${esc(coBy[c.t]?.name || c.t)}: ${c.dueForm} expected`, note: `for the period ending ${c.duePeriod ? fmt.day(c.duePeriod) : "?"}; the SEC deadline, by the end of the day`, label: c.sector }));
-  const sched = (D.sched || []).filter(e => e.d >= today).map(e => ({ ...e, what: esc(e.what), label: { fed: "Federal Reserve", eia: "EIA", finra: "FINRA" }[e.kind] }));
+  const sched = (D.sched || []).filter(e => e.d >= today).map(e => ({ ...e, what: esc(e.what), label: { fed: "Federal Reserve", ecb: "ECB", boe: "Bank of England", eia: "EIA", finra: "FINRA" }[e.kind] }));
   const fred = (fredDates?.rows || []).filter(r => r.date >= today && r.date <= until).map(r => ({ d: r.date, time: null, kind: "fred", what: esc(r.name),
     note: "the day FRED lists for it (dates come from each agency and can move; no time listed)", label: "FRED", src: `https://fred.stlouisfed.org/release?rid=${r.id}` }));
   const items = [...filings, ...sched, ...fred].sort((a, b) => a.d.localeCompare(b.d) || (a.time || "99").localeCompare(b.time || "99"));
@@ -1866,10 +1866,34 @@ page("fx", "markets", () => {
     legal(`Source: European Central Bank, euro foreign exchange reference rates (ECB Data Portal). Rates against the US dollar are calculated here from them. The ECB publishes them "for information purposes only".`, "Rates as published; no forecast.");
   return { title: "FX", html };
 });
+// a rate that changes on set dates, drawn as steps: flat until the next change, then up or down, out to today
+const steps = (changes, end) => changes.flatMap((c, i) => { const nx = changes[i + 1]; return [[c[0], c[1]], [nx ? nx[0] : end, c[1]]]; });
+function centralBanksHtml() {
+  const C = D.cb || {}, today = daysAgo(0), dfr = C.ecb?.DFR, n = dfr?.now;
+  const pp = v => (v >= 0 ? "+" : "\u2212") + Math.abs(v).toFixed(2) + " pts";
+  const fed = `<div class="pnl"><h3>Federal Reserve</h3><div class="fig" id="cbFed">${PRIVATE ? "…" : "–"}</div>
+      <p id="cbFedNote">${PRIVATE ? "Federal funds effective rate, asking FRED…" : "The fed funds rate shows on your own copy only (FRED, live)."}</p>
+      <p class="note">Next decision: ${(() => { const m = (D.fed?.fomc || []).find(x => x.d >= today); return m ? fmt.day(m.d) + " " + m.d.slice(0, 4) : "none on the published schedule"; })()}</p></div>`;
+  const ecb = `<div class="pnl"><h3>European Central Bank</h3><div class="fig">${n ? n.rate.toFixed(2) + "%" : "–"}</div>
+      <p>${n ? `Deposit facility rate since ${fmt.day(n.since)} ${n.since.slice(0, 4)}${n.before != null ? `, ${pp(n.rate - n.before)} from ${n.before.toFixed(2)}%` : ""}.` : "Not fetched yet."}${C.ecb?.MRR_FR?.now ? ` Main refinancing ${C.ecb.MRR_FR.now.rate.toFixed(2)}%, marginal lending ${C.ecb.MLFR?.now?.rate.toFixed(2) ?? "–"}%.` : ""}</p>
+      <p class="note">Next decision: ${C.ecbNext ? fmt.day(C.ecbNext.d) + " " + C.ecbNext.d.slice(0, 4) : "none on the ECB's calendar"}</p></div>`;
+  const b = C.boe;
+  const boe = `<div class="pnl"><h3>Bank of England</h3><div class="fig">${b ? b.rate.toFixed(2) + "%" : "–"}</div>
+      <p>${b ? `Bank Rate since ${fmt.day(b.since)} ${b.since.slice(0, 4)}, ${pp(b.change)}, as the Bank's own page gave it on ${fmt.day(b.checked)}. Copied by hand: the Bank's database refuses automated requests.` : "Shown on your own copy only: the Bank's terms allow its website material for personal use."}</p>
+      ${b ? `<p class="note">Next announcement: ${C.boeNext ? fmt.day(C.boeNext.d) + " " + C.boeNext.d.slice(0, 4) : "none on the Bank's calendar"} · <a href="${esc(b.src)}" target="_blank" rel="noopener">the Bank's page ↗</a></p>` : ""}</div>`;
+  const chart = dfr?.s?.length > 1 ? `<div class="block"><h3>The ECB's deposit facility rate, every change since ${dfr.s[0][0].slice(0, 4)} <span class="note">percent</span></h3>
+      ${tsLine([{ pts: steps(dfr.s, today) }], { W: 1240, H: 220, fmt: v => v.toFixed(1), zero: true, label: "The ECB deposit facility rate since 1999, as steps", xl: (() => { let py = ""; return d => { const y = d.slice(0, 4); if (y === py || +y % 3) return ""; py = y; return y; }; })() })}
+      <p class="src">One step per change, dated the day it took effect (${dfr.s.length} of them). ECB Data Portal, free reuse with the ECB cited.</p></div>` : "";
+  const meets = (C.meetings || []).slice(0, 12);
+  const list = meets.length ? `<ul class="rows">${meets.map(m => `<li><span class="d">${fmt.day(m.d)} ${m.d.slice(0, 4)}</span><span class="t">${esc(m.what)}</span><span class="note">${esc(m.note)}</span></li>`).join("")}</ul>` : "";
+  return `<div class="section-head"><h2 class="display d2">Three central banks</h2><span class="note">Each one's policy rate and next decision</span></div>
+    <div class="grid3">${fed}${ecb}${boe}</div>${chart}
+    ${list ? `<div class="section-head"><h2 class="display d2">Next decisions</h2><span class="note">From each bank's own calendar${PRIVATE ? "" : "; the Bank of England's on your own copy only"}</span></div>${list}` : ""}`;
+}
 page("fed", "markets", () => {
   const today = daysAgo(0), meetings = D.fed?.fomc || [], next = meetings.find(m => m.d >= today);
-  const html = head(crumbOf("markets", "Fed and rates"), "Fed and rates", "What the U.S. government pays to borrow, from 1 month to 30 years, then the Federal Reserve: its meetings, its rate and its newest press releases. Other central banks (the ECB, the Bank of England, the Bank of Japan…) aren't fetched yet.") +
-    ratesHtml() + `<div class="section-head"><h2 class="display d2">The Federal Reserve</h2></div>
+  const html = head(crumbOf("markets", "Fed and rates"), "Fed and rates", "What the U.S. government pays to borrow, from 1 month to 30 years; the Fed's, the ECB's and the Bank of England's policy rates and next decisions; then the Fed's meetings and newest press releases. Other central banks (the Bank of Japan…) aren't fetched.") +
+    ratesHtml() + centralBanksHtml() + `<div class="section-head"><h2 class="display d2">The Federal Reserve</h2></div>
     <div class="grid3"><div class="pnl"><h3>Next FOMC decision</h3><div class="fig">${next ? fmt.day(next.d) : "–"}</div><p>${next ? esc(next.what) + "; " + esc(next.note) : "None on the published schedule."}</p></div>
       <div class="pnl"><h3>Fed funds rate</h3><div class="fig" id="fedRate">${PRIVATE ? "…" : "–"}</div><p id="fedRateNote">${PRIVATE ? "Asking FRED…" : "Shown on your own copy only (FRED, live)."}</p></div>
       <div class="pnl"><h3>Meetings listed</h3><div class="fig">${meetings.length}</div><p>From a year back to the end of the Fed's published calendar.</p></div></div>
@@ -1877,12 +1901,12 @@ page("fed", "markets", () => {
     <ul class="rows">${meetings.map(m => `<li${m.d < today ? ' class="past"' : ""}><span class="d">${fmt.day(m.d)} ${m.d.slice(0, 4)}</span><span class="t">${esc(m.what)}</span><span class="note">${m.d < today ? "held" : esc(m.note)}</span></li>`).join("")}</ul>
     <div class="section-head"><h2 class="display d2">Newest press releases</h2><span class="note">The Fed's own RSS feeds, titles and links only</span></div>
     ${(D.fed?.news || []).length ? `<ul class="rows">${D.fed.news.map(n => `<li><span class="d">${n.d ? fmt.day(n.d) : ""}</span><a class="t" href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a><span class="note">${esc(n.topics.join(", "))}</span></li>`).join("")}</ul>`
-      : missing("No Fed press releases saved yet: the next check fetches them.")}` + legal("U.S. Treasury: Daily Par Yield Curve Rates. Federal Reserve Board: FOMC calendar (copied by hand, checked 2026-12-12) and press-release RSS feeds." + (PRIVATE ? " Fed funds rate: FRED, live, not saved." : ""), "Describes rates as published; no forecast.");
+      : missing("No Fed press releases saved yet: the next check fetches them.")}` + legal("U.S. Treasury: Daily Par Yield Curve Rates. European Central Bank: key interest rates (ECB Data Portal) and the Governing Council's calendar (copied by hand, checked 2026-12-13)." + (PRIVATE ? " Bank of England: Bank Rate and MPC dates copied by hand from its website (checked 2026-12-13), personal use." : "") + " Federal Reserve Board: FOMC calendar (copied by hand, checked 2026-12-12) and press-release RSS feeds." + (PRIVATE ? " Fed funds rate: FRED, live, not saved." : ""), "Describes rates as published; no forecast.");
   return { title: "Fed and rates", html, after: () => {
     if (!PRIVATE) return;
     const show = d => { const s = d.series?.DFF?.summary;
-      if (d.status === "ok" && s) { $("#fedRate").textContent = s.value.toFixed(2) + "%"; $("#fedRateNote").textContent = `The effective rate on ${fmt.day(s.date)}${s.year_ago != null ? `; ${s.year_ago.toFixed(2)}% a year before` : ""}. ${FRED_NOTICE}`; }
-      else { $("#fedRate").textContent = "no data"; $("#fedRateNote").textContent = liveWhy(d) + "."; } };
+      if (d.status === "ok" && s) { $("#fedRate").textContent = s.value.toFixed(2) + "%"; if ($("#cbFed")) { $("#cbFed").textContent = s.value.toFixed(2) + "%"; $("#cbFedNote").textContent = `Federal funds effective rate on ${fmt.day(s.date)} (FRED, live).`; } $("#fedRateNote").textContent = `The effective rate on ${fmt.day(s.date)}${s.year_ago != null ? `; ${s.year_ago.toFixed(2)}% a year before` : ""}. ${FRED_NOTICE}`; }
+      else { $("#fedRate").textContent = "no data"; $("#fedRateNote").textContent = liveWhy(d) + "."; if ($("#cbFed")) { $("#cbFed").textContent = "no data"; $("#cbFedNote").textContent = liveWhy(d) + "."; } } };
     if (fedRate) show(fedRate); else live("/api/economy").then(d => { fedRate = d; if ($("#fedRate")) show(d); });
   } };
 });

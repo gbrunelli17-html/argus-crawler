@@ -7,6 +7,14 @@ When a new year's schedule is published, add its rows here and move the *_THROUG
 - FOMC meetings: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (page updated Dec 9, 2026).
   The decision comes on the meeting's last day; the page gives no time for the statement, so none is shown.
   "Each meeting date is tentative until confirmed at the meeting immediately preceding it" (the 2027 note).
+- ECB Governing Council monetary policy meetings: https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+  (checked 2026-12-13). Each is two days in Frankfurt; the decisions come on day 2, so day 2 is listed. The page lists
+  meetings from now on only, so no past ECB meetings are shown. Non-monetary-policy meetings are left out.
+- Bank of England MPC announcements: https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates ("2026 confirmed
+  dates", "2027 confirmed dates", checked 2026-12-13), and Bank Rate from
+  https://www.bankofengland.co.uk/monetary-policy/the-interest-rate-bank-rate. The Bank's terms allow its website
+  material for personal, non-commercial use (https://www.bankofengland.co.uk/legal), and its open-licensed database
+  refuses automated requests, so these are copied by hand and shown on the private copy only.
 - FINRA short interest: https://www.finra.org/filing-reporting/regulatory-filing-systems/short-interest
   (settlement date -> publication date). FINRA: private copy only, as all FINRA material.
 - EIA: Weekly Petroleum Status Report, Wednesdays 10:30 ET (https://www.eia.gov/petroleum/supply/weekly/schedule.php),
@@ -25,6 +33,22 @@ FOMC = [("2026-01-27", "2026-01-28", False), ("2026-03-17", "2026-03-18", True),
         ("2027-01-26", "2027-01-27", False), ("2027-03-16", "2027-03-17", True), ("2027-04-27", "2027-04-28", False),
         ("2027-06-08", "2027-06-09", True), ("2027-07-27", "2027-07-28", False), ("2027-09-14", "2027-09-15", True),
         ("2027-10-26", "2027-10-27", False), ("2027-11-16", "2027-11-17", True)]
+
+ECB_URL = "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
+# decision days (day 2 of each monetary policy meeting)
+ECB = ["2026-12-17", "2027-02-04", "2027-03-18", "2027-04-29", "2027-06-10", "2027-07-22", "2027-09-09", "2027-10-28",
+       "2027-12-16", "2028-02-03", "2028-03-23", "2028-05-04", "2028-06-08", "2028-07-20", "2028-09-07", "2028-10-12",
+       "2028-12-07"]
+
+BOE_URL = "https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates"
+BOE_RATE_URL = "https://www.bankofengland.co.uk/monetary-policy/the-interest-rate-bank-rate"
+# announcement day -> with a Monetary Policy Report
+BOE = {"2026-02-05": True, "2026-03-19": False, "2026-04-30": True, "2026-06-18": False, "2026-07-30": True,
+       "2026-09-17": False, "2026-11-05": True, "2026-12-17": False,
+       "2027-02-04": True, "2027-03-18": False, "2027-04-29": True, "2027-06-17": False, "2027-07-29": True,
+       "2027-09-16": False, "2027-11-04": True, "2027-12-16": False}
+# Bank Rate as the Bank's page gave it on the day checked: "Bank Rate raised to 4%", "Published on 5 November 2026"
+BOE_RATE = {"rate": 4.0, "since": "2026-11-05", "change": 0.25, "checked": "2026-12-13"}
 
 FINRA_URL = "https://www.finra.org/filing-reporting/regulatory-filing-systems/short-interest"
 # settlement date -> the date FINRA publishes the short interest for it
@@ -68,6 +92,17 @@ def fomc(start, end):
     return out
 
 
+def ecb(start, end):
+    return [{"d": d, "time": None, "kind": "ecb", "what": "ECB Governing Council: the monetary policy decision",
+             "note": "day 2 of the meeting in Frankfurt", "src": ECB_URL} for d in ECB if iso(start) <= d <= iso(end)]
+
+
+def boe(start, end):
+    return [{"d": d, "time": None, "kind": "boe", "what": "Bank of England MPC: Bank Rate announcement",
+             "note": "with the Monetary Policy Report" if mpr else "with the MPC summary and minutes", "src": BOE_URL}
+            for d, mpr in BOE.items() if iso(start) <= d <= iso(end)]
+
+
 def finra(start, end):
     return [{"d": pub, "time": None, "kind": "finra", "what": f"FINRA publishes short interest for the {short(settle)} settlement date",
              "note": "short interest as of that date", "src": FINRA_URL}
@@ -98,6 +133,6 @@ def eia(start, end):
 
 
 def events(start, end, private):
-    """Every scheduled release between start and end, by date. FINRA only on the private copy."""
-    ev = fomc(start, end) + eia(start, end) + (finra(start, end) if private else [])
+    """Every scheduled release between start and end, by date. FINRA and the Bank of England only on the private copy."""
+    ev = fomc(start, end) + ecb(start, end) + eia(start, end) + ((finra(start, end) + boe(start, end)) if private else [])
     return sorted(ev, key=lambda e: (e["d"], e["time"] or "99"))

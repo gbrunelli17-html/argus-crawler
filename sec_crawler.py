@@ -67,6 +67,7 @@ from sources import eia   # oil and natural gas prices and stocks (EIA, needs EI
 from sources import grid   # how much electricity the lower 48 use (EIA's grid monitor, same key)
 from sources import pageviews   # daily Wikipedia views of each company's article (Wikimedia, no key)
 from sources import treasury   # the Treasury's daily yield curve (no key; public domain)
+from sources import ecb_rates   # the ECB's key interest rates, every change since 1999 (no key)
 from sources import fx   # ECB euro reference rates, daily (no key; free reuse, ECB cited)
 from sources import cot   # CFTC Commitments of Traders: who holds futures, weekly (no key; public domain)
 from sources import finnhub_news   # company headlines (Finnhub, needs FINNHUB_API_KEY; personal use only)
@@ -119,6 +120,7 @@ SHORT_INTEREST_FILE = DATA / "short_interest.json"   # FINRA short interest, wat
 ENERGY_FILE = DATA / "energy.json"   # EIA oil and gas prices and inventories (public domain)
 GRID_FILE = DATA / "grid.json"       # EIA grid monitor: daily and hourly electricity demand (public domain)
 PAGEVIEWS_FILE = DATA / "pageviews.json"   # Wikipedia views per company (CC0)
+ECB_FILE = DATA / "ecb_rates.json"         # ECB key interest rates, every change since 1999
 FX_FILE = DATA / "fx.json"                 # ECB euro reference rates, 29 currencies, daily since 2016
 COT_FILE = DATA / "cot.json"               # CFTC Commitments of Traders, 8 markets, weekly since 2006 (public domain)
 TREASURY_FILE = DATA / "treasury.json"     # Treasury par yield curve, each trading day since 2016 (public domain)
@@ -826,6 +828,13 @@ def outside_data(public=False):
 def refresh_grid_and_views(ciks):
     """Electricity demand (EIA's grid monitor), the Treasury yield curve and Wikipedia views per company. None of
     them touches the SEC, so `python3 sec_crawler.py --grid-views` can run them on their own. One failing never stops the others."""
+    keyrates = load_cache(ECB_FILE)
+    try:
+        ecb_rates.refresh(keyrates)
+        ECB_FILE.write_text(json.dumps(keyrates))
+        print(f"ECB key interest rates: {keyrates['status']['detail']}.")
+    except Exception as e:
+        print(f"Couldn't get the ECB key interest rates: {str(e)[:150]}")
     rates = load_cache(FX_FILE)
     try:
         new = fx.refresh(rates)

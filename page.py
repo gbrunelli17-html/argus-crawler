@@ -407,7 +407,7 @@ def source_rows(public):
     every = {"SEC EDGAR filings": "Each check", "SEC insider data sets": "Quarterly (data sets), each check (Form 4s)",
              "SEC XBRL frames": "Once a day", "SEC Form 13F data sets": "Quarterly", "GDELT company news": "Each check, a few companies at a time",
              "Fed RSS": "Each check", "GDELT topics": "Each check", "Finnhub": "Each check", "EIA": "Each check (EIA updates weekly)",
-             "EIA grid monitor": "Each check (EIA updates hourly)", "Treasury yield curve": "Each check (Treasury publishes by 6 PM ET)", "ECB reference rates": "Each check (the ECB publishes around 16:00 CET)", "CFTC Commitments of Traders": "Weekly (Tuesday's positions, out Friday 3:30 PM ET)", "Wikimedia pageviews": "Each check (a day behind)",
+             "EIA grid monitor": "Each check (EIA updates hourly)", "Treasury yield curve": "Each check (Treasury publishes by 6 PM ET)", "ECB key interest rates": "Each check (changes after Governing Council decisions)", "ECB reference rates": "Each check (the ECB publishes around 16:00 CET)", "CFTC Commitments of Traders": "Weekly (Tuesday's positions, out Friday 3:30 PM ET)", "Wikimedia pageviews": "Each check (a day behind)",
              "FINRA short volume": "Daily", "FINRA short interest": "Twice a month", "Tiingo prices": "Once, then gaps",
              "Finnhub quotes": "After each session ends", "FRED": "Each time the page is viewed (with --serve)"}
     def add(name, what, status, detail="", saved="", terms="", private=False):
@@ -444,6 +444,10 @@ def source_rows(public):
     gr = sc.load_cache(sc.GRID_FILE)
     add("EIA grid monitor", "How much electricity the lower 48 states use, daily and hourly", (gr.get("status") or {}).get("status", "not fetched"),
         (gr.get("status") or {}).get("detail", ""), f"{len(gr.get('daily') or {})} days" if gr.get("daily") else "", "Public domain; the key is scrubbed from errors")
+    ek = sc.load_cache(sc.ECB_FILE)
+    add("ECB key interest rates", "The ECB's deposit facility, main refinancing and marginal lending rates, every change since 1999",
+        (ek.get("status") or {}).get("status", "not fetched"), (ek.get("status") or {}).get("detail", ""),
+        f"{sum(len(v) for v in (ek.get('rates') or {}).values())} changes" if ek.get("rates") else "", "Free reuse with the ECB cited as the source")
     fr = sc.load_cache(sc.FX_FILE)
     add("ECB reference rates", "How much of 29 currencies one euro bought, each working day since 2016",
         (fr.get("status") or {}).get("status", "not fetched"), (fr.get("status") or {}).get("detail", ""),
@@ -697,7 +701,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
         # electricity demand (EIA, public domain) and Wikipedia views (CC0): on both copies; not used by any finding rule
         outside = {**sc.outside_data(public), "grid": sc.load_cache(sc.GRID_FILE), "pageviews": sc.load_cache(sc.PAGEVIEWS_FILE),
                    "treasury": sc.load_cache(sc.TREASURY_FILE), "cot": sc.load_cache(sc.COT_FILE),
-                   "fx": sc.load_cache(sc.FX_FILE)}   # ECB: free reuse, ECB cited   # CFTC: public domain   # Treasury yield curve: public domain, both copies
+                   "fx": sc.load_cache(sc.FX_FILE), "ecb": sc.load_cache(sc.ECB_FILE)}   # ECB: free reuse, ECB cited   # CFTC: public domain   # Treasury yield curve: public domain, both copies
         site_json = site_data.to_script(site_data.build(found, fstats, filings, companies, sector_of, list(SECTORS), outside, public, extra))
     except Exception as ex:   # the old sections still show; the new pages say what's missing
         print(f"Couldn't build the site's data: {ex}")

@@ -9,7 +9,7 @@ import json
 from datetime import date, timedelta
 
 import quant
-from sources import cot, fx as fx_source, grid as grid_source, pageviews, schedules, treasury
+from sources import cot, ecb_rates, fx as fx_source, grid as grid_source, pageviews, schedules, treasury
 from dashboard.view import RULE_TITLES
 from dashboard.workspace import KIND, KIND_NAMES
 
@@ -202,6 +202,20 @@ def fx_summary(store):
                      "d1": fx_source.change(days, cur, 1), "m1": fx_source.change(days, cur, 30), "y1": fx_source.change(days, cur, 365), "s": spark})
     return {"newest": newest, "first": ds[0], "rows": rows, "eurusd": [[d, days[d]["USD"]] for d in ds if "USD" in days[d]],
             "status": store.get("status")}
+
+
+def central_banks(outside, public, today=None):
+    """The three central banks' policy rates and next decisions. ECB: its own data portal (free reuse, cited), both
+    copies. Bank of England: copied by hand from its website (personal use), so on the private copy only."""
+    today = today or date.today()
+    ecb = (outside.get("ecb") or {}).get("rates") or {}
+    later = today + timedelta(days=800)
+    return {"ecb": {k: {"name": ecb_rates.NAMES[k], "now": ecb_rates.latest(v, today), "s": v} for k, v in ecb.items()} or None,
+            "ecbNext": next(iter(schedules.ecb(today, later)), None),
+            **({} if public else {"boe": {**schedules.BOE_RATE, "src": schedules.BOE_RATE_URL},
+                                  "boeNext": next(iter(schedules.boe(today, later)), None)}),
+            "meetings": [e for e in schedules.events(today, today + timedelta(days=400), private=not public)
+                         if e["kind"] in ("fed", "ecb", "boe")]}
 
 
 def positioning_summary(store):
@@ -675,6 +689,7 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
         "web": web_filings(filings, date.today()),
     }
     data["map"] = us_map()
+    data["cb"] = central_banks(outside, public)
     data["fed"] = {"news": fed_news(outside.get("headlines")),
                    # every FOMC meeting from a year back to the end of the published schedule (sources/schedules.py)
                    "fomc": [e for e in schedules.events(date.today() - timedelta(days=365), date.today() + timedelta(days=800), private=False)

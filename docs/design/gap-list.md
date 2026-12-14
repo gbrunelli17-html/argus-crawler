@@ -28,7 +28,7 @@ an MCP server for AI apps.
 | 7 | **More games** | 10 simulators | Guess the Fed (real FOMC decisions), Recession call (private, FRED), Lump sum or drip and Panic test (private prices), Name the crash (long index history) | Fed's published decisions; Tiingo (private); a long monthly index series if its terms allow | M |
 | 8 | **Every large company** | 3,000 companies | a browsable list of the ~780 large companies we already have from SEC frames (fundamentals only, no prices) | SEC frames (saved already) | M |
 | 9 | **FX page** | FX | the euro against the main currencies, daily | ECB reference rates (free, reusable); built 2026-12-13 (`sources/fx.py`, `#fx`) | done |
-| 10 | **Central banks beyond the Fed** | Central banks | ECB and Bank of England rates and meeting dates beside the Fed's | ECB data portal, Bank of England database | M |
+| 10 | **Central banks beyond the Fed** | Central banks | ECB and Bank of England rates and meeting dates beside the Fed's | ECB data portal, Bank of England database; built 2026-12-13: ECB from its data portal (both copies); Bank of England copied by hand, private only (its database blocks bots, its site is personal-use) | done |
 | 11 | **Candlestick chart with volume** | their charts | the candles already existed (company Overview, private); volume bars added 2026-12-13 | Tiingo, saved already | done |
 | 12 | **Market history** | Market history | big past falls and recoveries, measured from real data | needs a long index series with usable terms (to check) | M |
 

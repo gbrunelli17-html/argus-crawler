@@ -61,11 +61,14 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   no key: 8 futures markets by contract code, weekly since 2006, only new weeks after the first fill; public domain, credit
   the CFTC; `#data/positioning`, agent 09), `fx.py` (ECB euro reference rates via data-api.ecb.europa.eu, no key, 29 currencies daily
   since 2016; free reuse with the ECB cited; per-dollar rates are calculated and labelled so; `#fx` on Markets).
-  `python3 sec_crawler.py --grid-views` fetches these five (no SEC)
-  `schedules.py` (Fed FOMC, EIA weekly and FINRA short interest dates copied from their own calendars, checked
-  2026-12-12; nothing past the last published date; FINRA rows private only; add new years by hand)
+  `ecb_rates.py` (the ECB's three key rates, every change since 1999, same portal; both copies).
+  `python3 sec_crawler.py --grid-views` fetches these six (no SEC)
+  `schedules.py` (Fed FOMC, ECB Governing Council, Bank of England MPC, EIA weekly and FINRA short interest dates copied
+  from their own calendars, checked 2026-12-12/13; nothing past the last published date; FINRA and Bank of England rows
+  (and its hand-copied Bank Rate, `BOE_RATE`) private only: the Bank's site is personal-use and its database blocks bots;
+  add new years and rate changes by hand)
 - Caches (git-ignored) in `data/`: `filings.json`, `findings.json`, `news.json`, `shorts.json`, `short_interest.json`, `frames.json`,
-  `tickers_cache.json`, `insider_history.json`, `replay_findings.json`, `event_study.json`, `study/`, `paper/`, `holdings_13f.json`, `headlines.json`, `energy.json`, `grid.json`, `pageviews.json`, `treasury.json`, `cot.json`, `fx.json`, `prices.json`, `predictions_log.jsonl` (append-only), `crawler.lock`, `findings_log.jsonl` (append-only, never rewritten). Paths are set once near the top of `sec_crawler.py`.
+  `tickers_cache.json`, `insider_history.json`, `replay_findings.json`, `event_study.json`, `study/`, `paper/`, `holdings_13f.json`, `headlines.json`, `energy.json`, `grid.json`, `pageviews.json`, `treasury.json`, `cot.json`, `fx.json`, `ecb_rates.json`, `prices.json`, `predictions_log.jsonl` (append-only), `crawler.lock`, `findings_log.jsonl` (append-only, never rewritten). Paths are set once near the top of `sec_crawler.py`.
 The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 
 ## How the owner works
