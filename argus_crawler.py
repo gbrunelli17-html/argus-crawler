@@ -136,6 +136,7 @@ BLS_FILE = DATA / "bls.json"               # BLS Public Data: CPI-U, unemploymen
 USASPENDING_FILE = DATA / "usaspending.json"  # USAspending.gov: annual federal contract obligations by UEI (public domain)
 OPENFDA_FILE = DATA / "openfda.json"       # OpenFDA: recent drug enforcement / recall reports (public domain)
 HEADLINES_FILE = DATA / "headlines.json"   # headlines from news sources (titles and links only)
+ARENA_DIR = DATA / "paper" / "arena"
 PRICES_FILE = DATA / "prices.json"   # daily prices (Finnhub each day, Tiingo for the past), watched companies only (personal use)
 PREDICTIONS_LOG_FILE = DATA / "predictions_log.jsonl"   # append-only paper predictions (predictions.py), private
 HOLDINGS_13F_FILE = DATA / "holdings_13f.json"   # big funds holding each company (SEC 13F data sets), a small summary

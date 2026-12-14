@@ -38,6 +38,7 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   (rules on the past, point in time), `research/event_study.py` (frozen rules: `docs/event-study-rules.md`; held-out
   2026 run once on 2026-12-12), `paper/` (simulated trading: `strategy.py` rules, `engine.py`, `weekly.py`;
   `python3 -m paper [--backtest]`), `findings/news_flags.py` (stories, 8-K without news, news without 8-K)
+- `paper/bots/` defines simulated bots. `paper/arena.py` keeps backtests and live logs separate in `data/paper/arena/`.
 - `research/rule_test.py` checks how often gross margin falls after inventory growth outpaces revenue growth.
 - Lab calculators: maths in `quant.py`, the page's copy in `dashboard/static/calc.js` (`tests/test_calc.py` checks
   they agree via node); pages `#lab`, `#lab/options|dcf|growth|real|var|pair|bond|ytm|payoff|frontier` (frontier private); `#recession` (private, FRED live),

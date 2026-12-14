@@ -159,6 +159,11 @@ def daily(say=print):
     except Exception as e:
         say(f"Paper (simulated) didn't run: {str(e)[:150]}")
     try:
+        from paper import arena
+        arena.live(say=say)
+    except Exception as e:
+        say(f"Arena (simulated) didn't run: {str(e)[:150]}")
+    try:
         state_file = FOLDER / "state.json"
         if state_file.exists():
             path = weekly.write_week(FOLDER, read_lines(FOLDER / "trades.jsonl"), read_lines(FOLDER / "equity.jsonl"),
@@ -171,7 +176,12 @@ def daily(say=print):
 def main():
     ap = argparse.ArgumentParser(description="Simulated paper trading (fake money, no brokerage, no real orders).")
     ap.add_argument("--backtest", action="store_true", help="run the rules on past findings into data/paper/backtest/")
+    ap.add_argument("--arena", action="store_true", help="backtest all simulated arena bots")
     args = ap.parse_args()
+    if args.arena:
+        from paper import arena
+        arena.backtest()
+        return
     if args.backtest:
         s = backtest()
         if s and s.get("days", 0) >= 2:
