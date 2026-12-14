@@ -73,4 +73,17 @@ before the entry makes the study stop with an error (`timing.LookAhead`).
 
 ## Changes after freezing
 
-(none yet)
+### 2026-12-13: a 60-trading-day window, registered before any 60-day result
+
+Written and committed before any 60-day number was computed. **Results already seen when this was written:** the
+1, 5 and 20-day development numbers and the held-out 2026 run (2026-12-12). Because the 2026 short-window results
+have been seen, 2026 can't be a clean held-out year for this window.
+
+- **Window:** 60 trading days, counted exactly like the others (entry day = day 1, from the entry day's open to
+  the close of day 60, excess return vs SPY over the same days, the same overlap rule, the same per-kind figures,
+  the same bootstrap, the same "under 30 events: sample too small").
+- **Development:** entries before 2026-01-01, like the other windows. Computed by `python3 research/event_study.py`.
+- **2026 entries are left out of the 60-day window** (not development, not held-out), for the reason above.
+- **Held-out:** entries in 2027, run once, when every 2027 entry's 60 days are saved (from 2028-04-01). Written
+  down whatever it says.
+- Nothing else changes: same findings, same rules, same thresholds. The 1, 5 and 20-day numbers stay as they are.
