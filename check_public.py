@@ -9,7 +9,7 @@ check_public.py: build the public copy of the dashboard and check it for anythin
      a personal email address, a /Users/... path, FINRA or FRED content, the Run panel. It says what it found, by
      name only, never the secret itself.
 
-The page stays in public/ (git-ignored). Nothing is uploaded, pushed or hosted: the dashboard is kept private.
+The page stays in public/ (git-ignored). This check never uploads anything.
 No SEC requests are made here: it uses what the last check saved.
 """
 import os
@@ -40,8 +40,8 @@ EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 PERSONAL_MAIL = re.compile(r"@(gmail|icloud|me|mac|yahoo|outlook|hotmail|proton|protonmail)\.", re.I)
 
 
-def env_values(env_file):
-    """The values in .env worth looking for (long enough to be a secret), keyed by their name. Never printed."""
+def env_values(env_file, *, all_values=False):
+    """By default skip short settings and switches. Publishing checks every nonempty value."""
     found = {}
     if not env_file.exists():
         return found
@@ -50,10 +50,10 @@ def env_values(env_file):
         if not m:
             continue
         value = m.group(2).strip().strip("\"'")
-        if len(value) >= 6 and value.lower() not in ("on", "off", "true", "false", "yes", "no"):
+        if value and (all_values or len(value) >= 6):
             found[m.group(1)] = value
         for word in value.split():   # a contact line like "Name you@x.com": the email alone counts too
-            if "@" in word and len(word) >= 6:
+            if "@" in word and (all_values or len(word) >= 6):
                 found[m.group(1) + " (its email)"] = word
     return found
 
@@ -64,7 +64,7 @@ def problems(page, secrets):
     out += [what for pattern, what in NEVER if re.search(pattern, page, re.I)]
     personal = sorted({m.group(0).split("@")[1].lower() for m in EMAIL.finditer(page) if PERSONAL_MAIL.search(m.group(0))})
     if personal:
-        out.append("a personal email address (" + ", ".join(personal) + ")")
+        out.append("a personal email address")
     size = len(page.encode()) / 1e6
     if size > MAX_MB:
         out.append(f"the page is {size:.0f} MB, over GitHub's {MAX_MB} MB comfort limit")
@@ -79,7 +79,7 @@ def main():
     page = PAGE.read_text()
     found = problems(page, env_values(HERE / ".env"))
     if found:
-        raise SystemExit("[ARGUS] Stopped. The page contains:\n- " + "\n- ".join(found))
+        raise SystemExit("[ARGUS] Stopped. public/index.html contains:\n- " + "\n- ".join(found))
     print(f"[ARGUS] Checked: nothing private in it ({len(page.encode()) / 1e6:.1f} MB). It stays at public/index.html, on this Mac only.")
 
 if __name__ == "__main__":

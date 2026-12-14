@@ -294,7 +294,10 @@ const HUBS = {
     subs: [["Daily note", "#notes", "Each check's new findings", 20, 42], ["Findings library", "#library", `All ${D.findings.length} findings`, 50, 44], ["Past-data research", "#research/past", "Event study, backtest, replay", 80, 41],
       ["Filing reader", "#reader", "Drop a filing, the spider reads it", 23, 66], ["Chart of the day", "#chart", "One chart, one sentence", 50, 76], ["Insider history", "#insiders", "Every saved buy and sale", 78, 66],
       ["Ask Argus", "#ask", "A question in plain words", PRIVATE ? 22 : 35, 92], ["Workflows", "#workflows", "Three ready-made questions", PRIVATE ? 50 : 65, 92],
-      ...(PRIVATE ? [["Live simulated", "#research/live", "Paper account, predictions and the Bot Arena", 78, 92]] : [])],
+      // PRIVATE BEGIN
+      ...(PRIVATE ? [["Live simulated", "#research/live", "Paper account, predictions and the Bot Arena", 78, 92]] : [])
+      // PRIVATE END
+    ],
     note: () => "The line: findings per week" },
   data: { title: "Data", line: "Where every number comes from, and how much of it is saved.", tint: "245 215 160", corner: [.1, .1], seed: 11, vals: () => filedPerDay().length > 1 ? filedPerDay() : weekly,
     note: () => filedPerDay().length > 1 ? `The line: SEC filings saved per day, the last ${D.web.days} days` : "The line: findings per week",
@@ -544,14 +547,16 @@ page("dashboards", "markets", () => {
     panel("Insider trades, 12 months", `${buys} <small class="up">buys</small> · ${sales} <small class="down">sales</small>`, "", "Open-market Form 4 lines saved across the watchlist. Saved Form 4s are capped per company, so not a complete history.", `<div class="split" role="img" aria-label="${buys} buys and ${sales} sales"><span class="up-bg" style="flex:${buys}"></span><span class="down-bg" style="flex:${sales}"></span></div><p class="note">Buys ${(100 * buys / ((buys + sales) || 1)).toFixed(1)}% of the trades, sales ${(100 * sales / ((buys + sales) || 1)).toFixed(1)}%.</p>`, "SEC Form 4."),
     panel("Reports due in 14 days", due.length, "", due.length ? due.slice(0, 6).map(c => c.t).join(", ") + (due.length > 6 ? " …" : "") : "No 10-Q or 10-K is expected in the next two weeks.", "", "Estimated from each company's last report and its filer category."),
     panel("Kinds of finding", ks.length, "", ks.slice(0, 4).map(([k, n]) => `${esc(k)} ${n}`).join(" · "), bars(ks.map(k => k[1]), false, 40), "Findings, grouped by the source they read."),
-    panel("News stories this week", storiesWk, "", "Headlines about watched companies, copies of one story counted once. Titles and links only.", "", "GDELT" + (NEWS2 ? ` and ${NEWS2} (private)` : "") + "."),
+    panel("News stories this week", storiesWk, "", "Headlines about watched companies, copies of one story counted once. Titles and links only.", "", sourceCredit("GDELT") + (NEWS2 ? ` and ${NEWS2} (private)` : "") + "."),
   ];
   if (ST) {
     const spy = ST.spy.filter(v => v != null), r1 = spy.length > 1 ? spy[spy.length - 1] / spy[0] - 1 : null;
     ps.push(panel("SPY, 1 year", pct(r1), "", "The benchmark every return here is measured against.", spark(spy), `${PX} daily closes (private copy only).`));
   }
+  // PRIVATE BEGIN
   if (D.paper?.backtest?.summary?.days > 1) { const s = D.paper.backtest.summary;
     ps.push(panel('Paper backtest <span class="sim bt">Simulated, past data</span>', pct(s.return), `SPY ${pct(s.spy_return)}`, `${s.opened} simulated positions over ${s.first} to ${s.last}, by written rules.`, spark(D.paper.backtest.equity.map(e => e.equity)), "data/paper/backtest (private copy only).")); }
+  // PRIVATE END
   if (D.study?.development) { const ok = Object.values(D.study.development).filter(w => w[5] && !w[5].too_small).length;
     ps.push(panel("Event study", ok, `of ${Object.keys(D.study.development).length} kinds`, "Kinds of finding with 30+ events in the development years (5-day window).", "", "research/event_study.py (private copy only).")); }
   return { title: "Dashboards", html: `<div class="page-head center"><p class="crumb">${crumbOf("markets", "Dashboards")}</p><h1 class="display d1">Dashboards</h1><p class="lede">${ps.length} panels. Each one shows one figure, says what happened, and names its source.</p></div>
@@ -959,6 +964,7 @@ function filingsTab(t) {
 }
 function paperTab(t) {
   if (!PRIVATE) return privateOnly("Simulated paper trading stays on the private copy.");
+  // PRIVATE BEGIN
   const live = D.paper?.live, pos = live?.state?.positions?.[t];
   const trades = (live?.trades || []).filter(x => x.ticker === t && x.kind !== "decided").slice().reverse();
   const posHtml = pos
@@ -977,6 +983,7 @@ function paperTab(t) {
   return `<div class="section-head"><h2 class="display d2">Paper (simulated)</h2><span class="sim">Simulated</span></div>`
     + posHtml + trHtml + callsBox
     + `<p class="legal">Simulated research with fake money. No brokerage, no real orders, ever. Not investment advice.</p>`;
+// PRIVATE END
 }
 function aheadTab(t) {
   const c = coBy[t];
@@ -1113,7 +1120,7 @@ function researchGroup(groupKey, lede) {
   const group = Routes.GROUPS[groupKey];
   return (sub, ...rest) => {
     if (group.private && !PRIVATE) {
-      return { title: group.title, html: head(crumbOf("research", group.title), group.title, "") + privateOnly("Simulated paper trading, predictions and the Bot Arena stay on the private copy."), blocks: [] };
+      return { title: group.title, html: head(crumbOf("research", group.title), group.title, "") + privateOnly("Simulated paper trading, predictions and the arena stay on the private copy."), blocks: [] };
     }
     const activeSub = group.subs.some(([k]) => k === sub) ? sub : group.subs[0][0];
     const innerName = Routes.INNER[activeSub];
@@ -1453,9 +1460,12 @@ page("workflows", "research", (k) => {
 });
 // ===================== Data =====================
 const statusWord = s => ({ ok: "ok", partly: "partly", failed: "failed", "key missing": "key missing", "not fetched": "not fetched" }[s] || s || "unknown");
+function sourceCredit(name) {
+  return esc(name).replace("GDELT", '<a href="https://www.gdeltproject.org/">The GDELT Project</a>');
+}
 function sourcesTable() {
   return `<table class="src-table"><thead><tr><th>Source</th><th>What it gives</th><th>Status</th><th>Saved</th><th>Terms</th></tr></thead><tbody>${D.sources.map(s =>
-    `<tr><td><b>${esc(s.name)}</b>${s.private ? ' <span class="private">Private copy only</span>' : ""}</td><td>${esc(s.what)}</td><td class="${s.status === "ok" ? "" : "warn"}">${esc(statusWord(s.status))}${s.detail ? `<span class="sub">${esc(s.detail)}</span>` : ""}</td><td>${esc(s.saved || "")}</td><td class="note">${esc(s.terms || "")}</td></tr>`).join("")}</tbody></table>`;
+    `<tr><td><b>${sourceCredit(s.name)}</b>${s.private ? ' <span class="private">Private copy only</span>' : ""}</td><td>${esc(s.what)}</td><td class="${s.status === "ok" ? "" : "warn"}">${esc(statusWord(s.status))}${s.detail ? `<span class="sub">${esc(s.detail)}</span>` : ""}</td><td>${esc(s.saved || "")}</td><td class="note">${esc(s.terms || "")}</td></tr>`).join("")}</tbody></table>`;
 }
 page("sources", "data", () => ({ title: "Sources", html: head(crumbOf("data", "Sources"), "Sources", "Every outside source, what it gives, how the last fetch went, and the terms it comes with.") + sourcesTable() +
   `<p class="src">Official APIs and public data files only. No scraping, no paywalls, no article text saved.</p>` }));
@@ -1466,7 +1476,7 @@ function coverageCard(c) {
   const span = c.first ? (c.first.slice(0, 7) === c.last.slice(0, 7) ? monthYear(c.first) : `${monthYear(c.first)} – ${monthYear(c.last)}`) : "no dates";
   const months = c.first ? (+c.last.slice(0, 4) - +c.first.slice(0, 4)) * 12 + (+c.last.slice(5, 7) - +c.first.slice(5, 7)) + 1 : null;
   const long = months == null ? "" : months >= 24 ? `${Math.floor(months / 12)} years` : `${months} month${months === 1 ? "" : "s"}`;
-  return `<div class="pnl covc"><p class="cap">${esc(c.source)}${c.private ? ' <span class="private">Private copy only</span>' : ""}</p><h3>${esc(c.name)}</h3>
+  return `<div class="pnl covc"><p class="cap">${sourceCredit(c.source)}${c.private ? ' <span class="private">Private copy only</span>' : ""}</p><h3>${esc(c.name)}</h3>
     <div class="fig">${esc(span)}</div><p class="note">${long ? long + " saved" : "Saved as quarters, not days"}</p>
     ${kfs([["Refreshed", esc(c.every)], ["Saved", esc(c.n)]])}
     ${c.sample ? `<p class="covs"><span class="cap">Newest row</span>${esc(c.sample)}${c.link ? ` <a href="${esc(c.link)}" target="_blank" rel="noopener">source ↗</a>` : ""}</p>`
@@ -1744,7 +1754,7 @@ page("data/src", "data", id => {
       <div class="pnl"><h3>What's saved</h3><div class="fig">${esc(a.saved || "–")}</div><p>${a.saved ? "As of this page's build." : "Nothing is saved from this source, or the count isn't recorded."}</p></div>
       <div class="pnl"><h3>How often</h3><div class="fig">${esc(a.every || "–")}</div><p>${esc(a.terms || "")}</p></div></div>
     <div class="section-head"><h2 class="display d2">What its terms allow</h2></div><p>${esc(a.terms || "Public data.")}${a.private ? " It is shown on your private copy only and never reaches the public one." : " It appears on both copies."}</p>
-    <p class="note"><a href="#coverage">See what it saved on the coverage page →</a></p>` + legal(a.name + ".");
+    <p class="note"><a href="#coverage">See what it saved on the coverage page →</a></p>` + legal(sourceCredit(a.name) + ".");
   return { title: a.name, html };
 });
 
@@ -2238,6 +2248,7 @@ page("fed", "markets", () => {
   } };
 });
 
+// PRIVATE BEGIN
 // ===================== Tools: simulated paper trading =====================
 function paperView(part, label, cls) {
   const s = part.summary || part.state?.summary || {};
@@ -2686,6 +2697,7 @@ page("sim/arena", "research", botId => {
   };
 });
 
+// PRIVATE END
 // ===================== Crawler =====================
 function mountCortex() {
   const cv = $("#cortexCv"), ro = $("#cortexReadout"), sel = $("#cortexTicker"), insp = $("#cortexInsp");
@@ -2910,13 +2922,17 @@ page("method", "about", () => ({ title: "Methodology", html: head("About / Metho
   <h4>Event study</h4><p>Rules frozen before any result (docs/event-study-rules.md). Insider and accounting rules are replayed on the past point in time; returns are measured against SPY over 1, 5 and 20 trading days from the first open after a finding was public. Under 30 events: "sample too small".</p>
   <h4>Simulated paper trading</h4><p>Fake money only, no brokerage, no real orders, ever. Written rules in paper/strategy.py; live paper and the backtest are kept apart.</p>
   <h4>News</h4><p>Titles and links only, never article text. Copies of one story count once. An 8-K "with no news" is said only when the news source's coverage of those days is known to be complete.</p>
-  <h4>Held back</h4><p>FINRA short data, licensed prices and headlines, FRED numbers, predictions and paper trading never reach the public copy. FRED numbers are never saved at all.</p></div>
+  <h4>Held back</h4><p>FINRA data, licensed prices and headlines, FRED numbers, predictions and paper trading never reach the public copy. FRED numbers are never saved at all.</p></div>
   <p class="legal">Says what happened, never why or what to do. Not investment advice.</p>` }));
 
 // ===================== search palette and keys =====================
 function palette() {
   const PAGES_LIST = { Home: "#home", Workspace: "#ws", Cortex: "#crawler", "Argus Cortex": "#crawler", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask Argus": "#ask", Workflows: "#workflows", Power: "#data/power", "Bond price": "#lab/bond", Duration: "#lab/bond", "Yield to maturity": "#lab/ytm", "Options payoff": "#lab/payoff", "Efficient frontier": "#lab/frontier", FX: "#fx", "Exchange rates": "#fx", Currencies: "#fx", Positioning: "#data/positioning", "Commitments of Traders": "#data/positioning", "Futures positions": "#data/positioning", "Fed and rates": "#fed", "Yield curve": "#fed", "Treasury yields": "#fed", "Central banks": "#fed", "Electricity demand": "#data/power", Attention: "#data/attention", "Wikipedia views": "#data/attention", "Past-data research": "#research/past", Backtest: "#research/past/backtest", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#research/past/study", Replay: "#research/past/replay", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
-    Sources: "#sources", Coverage: "#coverage", Filings: "#filings", "Risk and correlation": "#lab/risk", "Drawdown and volatility": "#lab/drawdown", "Position size": "#lab/size", "Compare from 100": "#lab/compare", Crawler: "#crawler", Methodology: "#method", ...(PRIVATE ? { Prices: "#data/prices", "Live simulated": "#research/live", "Paper account": "#research/live/paper", Predictions: "#research/live/predictions", "Bot Arena": "#research/live/arena" } : {}) };
+    Sources: "#sources", Coverage: "#coverage", Filings: "#filings", "Risk and correlation": "#lab/risk", "Drawdown and volatility": "#lab/drawdown", "Position size": "#lab/size", "Compare from 100": "#lab/compare", Crawler: "#crawler", Methodology: "#method", ...(PRIVATE ? { Prices: "#data/prices", "Live simulated": "#research/live", "Paper account": "#research/live/paper", Predictions: "#research/live/predictions",
+      // PRIVATE BEGIN
+      "Bot Arena": "#research/live/arena"
+      // PRIVATE END
+    } : {}) };
   const ITEMS = [...Object.entries(PAGES_LIST).map(([l, h]) => ({ g: "Pages", label: l, right: "", go: h })),
     ...D.cos.map(c => ({ g: "Companies", label: c.name, right: c.t, go: "#company/" + c.t })),
     ...D.findings.map(f => ({ g: "Findings", label: f.text.slice(0, 110), right: f.t, go: "#company/" + f.t + "/findings" }))];

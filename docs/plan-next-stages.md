@@ -107,9 +107,9 @@ Coverage is uneven: banks and conglomerates don't report most of these tags. Eve
 ## Stage E: Off-exchange short volume (FINRA) and economy (FRED)
 
 **FINRA, checked:**
-- The CNMS file for 2026-12-04 downloaded fine: `https://cdn.finra.org/equity/regsho/daily/CNMSshvol<YYYYMMDD>.txt`, about 550 KB, 12,368 rows.
+- CNMS file: `https://cdn.finra.org/equity/regsho/daily/CNMSshvol<YYYYMMDD>.txt`.
 - Header: `Date|Symbol|ShortVolume|ShortExemptVolume|TotalVolume|Market`. The last line is a record count.
-- **Two things the 2011 spec doesn't say:** volumes have decimals (e.g. `4818188.411926`), and Market can list several facilities (`B,Q,N`).
+- **Two things the 2011 spec doesn't say:** volumes have decimals, and Market can list several facilities (`B,Q,N`).
 - BRK-B appears as `BRK/B`.
 - `TotalVolume` is only volume reported to FINRA's facilities (off-exchange), not all trading.
 - Published by 6pm ET each trade date. Files go back to Aug 2018.
@@ -187,19 +187,16 @@ to see it.
 
 ## Stage I: Short interest from FINRA (twice a month)
 
-**FINRA, checked on 2026-12-07** (the files at cdn.finra.org/equity/otcmarket/biweekly/shrt<YYYYMMDD>.csv, and a
-real one: 2026-11-13, 22,538 rows):
+**FINRA, checked on 2026-12-07** (the files at cdn.finra.org/equity/otcmarket/biweekly/shrt<YYYYMMDD>.csv):
 - Pipe-separated, quoted. Columns used: symbolCode, currentShortPositionQuantity, previousShortPositionQuantity,
   averageDailyVolumeQuantity, daysToCoverQuantity, revisionFlag. Exchange-listed stocks are in it, not only OTC.
-  Share classes have no separator (BRKB). All 61 watched tickers were in each of the 6 latest files.
+  Share classes have no separator (BRKB).
 - Settlement dates: the 15th and the last business day of the month; files come out about 7 business days later.
   A missing file (holiday) is tried up to 3 days earlier.
 - FINRA's terms: personal, non-commercial use; no redistribution. So only watched rows are saved, locally, and no
   short-interest number goes into the README, screenshots or a public site.
 
-**Thresholds, from the real data:** the spread of report-to-report changes across the watched companies was
-looked at locally (the numbers stay off this repo, per FINRA's terms). A 30% change was about the top 1%, so
-30% = low, 50% = medium, 100% = high: a finding is rare.
+**Rule thresholds:** 30% = low, 50% = medium, 100% = high.
 
 **Build:** `sources/short_interest.py`; findings rule `short_interest`; in convergence it shares the "Short
 selling" kind with short volume, so the two FINRA numbers never count twice. Each company panel shows shares

@@ -5,7 +5,7 @@ Short interest is the number of shares sold short and not yet bought back, as br
 date. It's a different number from short VOLUME (sources/shorts.py: how much of one day's trading was short sales).
 
 File: https://cdn.finra.org/equity/otcmarket/biweekly/shrt<YYYYMMDD>.csv, one per settlement date.
-Checked on 2026-12-07 (the 2026-11-13 file, 22,538 rows): pipe-separated with quoted fields; columns include
+Checked on 2026-12-07: pipe-separated with quoted fields; columns include
 symbolCode, currentShortPositionQuantity, previousShortPositionQuantity, averageDailyVolumeQuantity,
 daysToCoverQuantity, changePercent, revisionFlag and settlementDate. It covers exchange-listed stocks (NYSE, Nasdaq)
 as well as OTC ones. Share classes have no separator: Berkshire B is BRKB.

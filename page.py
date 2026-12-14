@@ -759,6 +759,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
     top_strength = lambda x: max([findings.STRENGTH_RANK[n["strength"]] for n in x["findings"]] or [0])
     rank = lambda x: (not x["new"], -top_strength(x), 0 if x.get("sec") and x["form"] != "8-K" else 1 if x.get("sec") else 2 if x["kind"] == "fin" else 3)
     stage = sorted(stage, key=rank)[:12]
+    gdelt = '<a href="https://www.gdeltproject.org/">The GDELT Project</a>'
     page = site.render({
         "REFRESH": refresh_tag(20) if updating else refresh_tag(CHECK_EVERY_MINUTES * 60) if looping else "",
         "FAVICON": FAVICON,
@@ -789,7 +790,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
                                           f'<p>Logged before the result was known, scored against two plain guesses.</p></div>{paper_html}</div>',
         "PRICES_LINK": "" if public else '<a href="#data/prices">Prices</a>',
         "SIM_LINKS": "" if public else '<a href="#sim/paper">Paper account</a><a href="#sim/replay">Replay</a><a href="#backtest">Backtest</a>',
-        "FOOT_SOURCES": "Data from SEC EDGAR and GDELT" if public else "Data from SEC EDGAR, FINRA, GDELT, EIA, Tiingo and Finnhub (personal use)",
+        "FOOT_SOURCES": f"Data from SEC EDGAR and {gdelt}" if public else f"Data from SEC EDGAR, FINRA, {gdelt}, EIA, Tiingo and Finnhub (personal use)",
         "SETTINGS_PANEL": dashboard_settings.PANEL_HTML.replace("__PAPER_TOGGLE__", ""),
         "RUN_PANEL": "" if public else controls.PANEL_HTML,
         "CRAWLER_JS": crawler_view.JS.replace("__STAGE__", json.dumps([pack_stage_item(x) for x in stage], separators=(",", ":")).replace("</", "<\\/"))
@@ -799,7 +800,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
                                + ("" if public else controls.JS + workspace_view.PAPER_JS) + workspace_view.JS),
         "SETTINGS_JS": dashboard_settings.JS,
         "SITE_DATA": "__SITE_DATA__",   # filled last, below, so nothing inside the data is mistaken for a placeholder
-    })
+    }, public=public)
     try:   # the new site's own pages: one JSON object (dashboard/site_data.py)
         extra = {"sources": source_rows(public), "checks": [] if public else check_rows(findings_log.read_log(sc.FINDINGS_LOG_FILE))}
         if not public:
@@ -830,8 +831,6 @@ def write_dashboard(filings, companies, updating=False, public=False):
     page = page.replace("__VENDOR__", workspace_view.vendor(), 1)
     page = page.replace("__SITE_DATA__", site_json, 1)
     if public:
-        page = page.replace("Data from SEC EDGAR, FINRA and GDELT.", 'Data from <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces">SEC EDGAR</a> and '
-                            'news counts from <a href="https://www.gdeltproject.org/">The GDELT Project</a>.')
         # a last check: FINRA's data must never go online. Filings can name FINRA (it regulates brokers), so this
         # looks for the crawler's own FINRA parts: links to FINRA's files and the short volume/interest labels
         leaks = [m for m in PUBLIC_NEVER if m in page]

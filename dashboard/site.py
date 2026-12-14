@@ -14,6 +14,7 @@ Two kinds of page live in it:
     without being rewritten, and everything they did still works.
 The page fills its placeholders in page.py's write_dashboard().
 """
+import re
 from pathlib import Path
 
 from dashboard import design
@@ -40,8 +41,12 @@ def css():
     return _read("site.css")
 
 
-def js():
-    return _read("site.js")
+def js(public=False):
+    script = _read("site.js")
+    # Leave private views out of the bundle, even when their routes are hidden.
+    if public:
+        script = re.sub(r"// PRIVATE BEGIN.*?// PRIVATE END", "", script, flags=re.S)
+    return script
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -126,10 +131,10 @@ __SITE_JS__
 </body></html>"""
 
 
-def render(parts):
+def render(parts, *, public=False):
     """parts: placeholder name (without the underscores) -> text. Missing ones become empty."""
     page = TEMPLATE
     for k, v in {"DESIGN_CSS": design.css(), "LEGACY_TOKENS": LEGACY_TOKENS, "SITE_CSS": css(),
-                 "DESIGN_JS": design.js(), "SITE_JS": js(), **parts}.items():
+                 "DESIGN_JS": design.js(), "SITE_JS": js(public), **parts}.items():
         page = page.replace(f"__{k}__", v if v is not None else "", 1)
     return page

@@ -354,7 +354,7 @@ table.legs input, table.legs select { font: inherit; font-size: 16px; color: var
 table.legs input:focus, table.legs select:focus { border-bottom-color: var(--text); }
 table.legs select option { background: var(--bg); color: var(--text); }
 
-/* Bot Arena (private, simulated only): dark-only obsidian surfaces and hairlines */
+/* Arena (private, simulated only): dark-only obsidian surfaces and hairlines */
 .arena-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 0; border-bottom: 1px solid var(--rule); margin-bottom: var(--s5); font-size: 13.5px; color: var(--muted); }
 .arena-banner strong { color: var(--text); font-weight: 500; }
 .arena-surv { border-left: 2px solid var(--amber); padding: 8px 14px; margin: var(--s3) 0 var(--s4); font-size: 13.5px; color: var(--muted); background: color-mix(in srgb, var(--amber) 6%, var(--surface)); max-width: 78ch; }

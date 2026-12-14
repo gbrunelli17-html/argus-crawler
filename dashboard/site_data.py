@@ -673,7 +673,7 @@ def filing_snippets(filings, items=None, per_form=30):
 def build(found, fstats, filings, companies_saved, sector_of, sector_order, outside, public, extra):
     """The whole object. extra: {"prices", "study", "paper_folder", "price_coverage", "sources", "checks"}."""
     data = {
-        "public": public, "made": date.today().isoformat(),
+        "public": public, "made": date.today().isoformat(), "filingCount": len(filings),
         "sectors": sector_order,
         "cos": companies(found, companies_saved, sector_of, filings),
         "findings": findings_list(found, filings),

@@ -270,8 +270,7 @@ For example, for an insider sale it finds:
 - profit margins below the year before for several quarters in a row;
 - risk-factor wording that changed between reports;
 - a company far from the rest of its sector;
-- shares sold short rising or falling 30% or more between two FINRA reports (about the top 1% of changes
-  across the watched companies in the latest three months);
+- shares sold short rising or falling 30% or more between two FINRA reports;
 - a company in the top or bottom 2% of **all** large companies (revenue of $1B+ in the quarter) on revenue
   growth, operating margin or profit margin. Banks are measured on revenue net of interest expense, the way they
   report it. 58 of the 61 companies are placed; each company panel says why the other three aren't.
@@ -371,8 +370,8 @@ without FINRA data, FRED numbers or auto-refresh. Before saving, it checks for a
 it finds any.
 
 **`check_public.py`** builds that copy and checks it again for anything private (a `.env` value, a personal
-email, a `/Users/` path, FINRA, FRED, the Run panel). It never uploads anything: the dashboard isn't hosted
-anywhere, on purpose. [docs/public-site.md](docs/public-site.md) says what the copy leaves out.
+email, a `/Users/` path, FINRA, FRED, the Run panel). It never uploads anything. `python3 publish.py --build`
+assembles the public site locally. See [docs/public-site.md](docs/public-site.md) for the publication rules.
 
 **`readme_numbers.py`** rewrites only the counts at the top of "What it found" (between two hidden markers in this
 README), from the saved data. The example tables are picked by hand.

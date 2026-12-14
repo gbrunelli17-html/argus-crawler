@@ -216,7 +216,8 @@ def source_line(store, public):
         if public and "finnhub" in name.lower():
             continue
         st = s.get("status", "")
-        bits.append(f'{e(name)}: {e(st)}' + (f' ({e(s.get("detail", ""))})' if st not in ("ok",) and s.get("detail") else ""))
+        source = e(name).replace("GDELT", '<a href="https://www.gdeltproject.org/">The GDELT Project</a>')
+        bits.append(f'{source}: {e(st)}' + (f' ({e(s.get("detail", ""))})' if st not in ("ok",) and s.get("detail") else ""))
     return f'<p class="bp-more">Last check, by source: {"; ".join(bits)}.</p>' if bits else ""
 
 

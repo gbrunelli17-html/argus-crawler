@@ -1,10 +1,14 @@
 # Argus source audit, 2026-12-14
 
-## Problems
+## Publication follow-up, 2026-12-14
 
-1. **Tracked FINRA example.** `docs/plan-next-stages.md:110–112` gives a decimal volume example in notes on a real CNMS download. Treat it as source data unless independently shown to be synthetic. Lines 110 and 190–194 also give file row counts and coverage. The example is absent from this report. Review before making the repository public.
-2. **Standalone distribution lacks licence texts.** Only `index.html` is in `public/`. Both builds include library headers, but neither contains the MIT permission grant or Apache 2.0 text. Inter points to a repo file outside the distribution. I could not establish whether the font binary itself provides an easily viewable OFL copy. See vendor rows below.
-3. **GDELT credit is incomplete.** Both pages name GDELT but neither contains `gdeltproject.org`. The footer link claimed in `docs/public-site.md:47` is missing.
+Removed the daily volume example, download sizes, row counts, observed coverage and percentile from tracked
+text, including the short-interest module header. Rule thresholds and synthetic test cases remain.
+Both dashboard footers and source credits now link to the GDELT Project. The distribution is the whole
+`site/` directory. Its credits page carries all three vendor licences and the versioned TradingView notice.
+The dashboard alone still lacks those licence texts. The public bundle now omits the private account and arena views.
+
+## Original offline snapshot before those changes
 
 ## Evidence
 
@@ -66,6 +70,13 @@ Private means `dashboard.html`, public means `public/index.html`. Keys below ref
 - No public email-shaped address, /Users/ or /home/ path, NOTES_FOLDER, bearer credential or exposed API key found. Three API_KEY occurrences were a FRED placeholder and two EIA setting names. No private settings file was inspected or compared. Pattern checks cannot exclude every possible unlabelled secret.
 - README and docs Markdown review found no published account performance or bot results and no ticker-specific FINRA positions. README:273 and docs/plan-next-stages.md:200–202 give a threshold and approximate percentile derived from real observations. Those are aggregate calibration details. The starting balances and sample move in docs/bot-arena-plan.md:5–51 are examples. This check excludes image pixels, historical commits and ignored local reports.
 
-## Gaps in the record
+## Gaps in the record — official terms checked 2026-12-14
 
-Treasury yield curves have no named site licence in treasury.py. Separate terms for Wikidata matching and the Fed, ECB and EIA calendar pages are **not recorded in repo**. No separate licence is recorded for local transformations or simulations. SEC coverage relies on the broad EDGAR description, without a separate grant for issuer-authored excerpts. P explicitly says GDELT's terms do not name the news API and publishers own headlines and links. A separate TradingView attribution-link requirement is **not recorded in repo**. The bundled default link is implementation evidence only. No external terms were consulted.
+- [GDELT terms](https://gdeltproject.org/about.html) require “a citation to the GDELT Project and a link to this website” ([The GDELT Project](https://www.gdeltproject.org/)). The dataset terms do not specifically identify the news API or grant rights to third-party articles.
+- [Wikidata licensing](https://www.wikidata.org/wiki/Wikidata:Licensing) says structured data “is released into the public domain under Creative Commons Zero.” This covers the identifier matching. [Wikimedia Analytics access policy](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/documentation/access-policy.html) says “Data provided by the API is available under the CC0 1.0 license”.
+- [Treasury interest rates](https://home.treasury.gov/resource-center/data-chart-center/interest-rates) and [site notices](https://home.treasury.gov/legal-notices) — **not checked**, pages inaccessible. [17 USC §105(a)](https://uscode.house.gov/us/usc/119-118/t17/s105/) says “Copyright protection under this title is not available for any work of the United States Government”. This is the basis for government-produced figures, without assuming a Treasury-specific licence or rights to third-party material.
+- [SEC webmaster FAQ](https://www.sec.gov/about/webmaster-frequently-asked-questions) says “All Government-created content on sec.gov and EDGAR public filing content are free to access and reuse.” Link excerpts to their original filings. This statement does not establish ownership of every embedded third-party work.
+- [TradingView attribution](https://tradingview.github.io/lightweight-charts/docs) calls for the “Attribution notice from the `NOTICE` file” and a link to TradingView. The [v4.2.3 NOTICE](https://raw.githubusercontent.com/tradingview/lightweight-charts/v4.2.3/NOTICE) reads “TradingView Lightweight Charts™” followed by “Copyright (с) 2024 TradingView, Inc. https://www.tradingview.com/”. Keep the bundled 2025 header too. The credits page includes the notice, a working link and Apache 2.0.
+- [FOMC calendar](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm) — [Board disclaimer](https://www.federalreserve.gov/disclaimer.htm) says “Unless otherwise indicated, information on Board's website is in the public domain and may be copied and distributed without permission.” Credit the Board of Governors of the Federal Reserve System.
+- [ECB calendar](https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html) — [ECB copyright](https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html) says “it must appear accurately and the ECB must be cited as the source.” Identify calculations and changes explicitly.
+- EIA [petroleum](https://www.eia.gov/petroleum/supply/weekly/schedule.php) and [gas](https://ir.eia.gov/ngs/schedule.html) schedules link to [Copyrights and Reuse](https://www.eia.gov/about/copyrights_reuse.php). EIA asks for “an acknowledgment, which includes the publication date” and gives “Source: U.S. Energy Information Administration (Oct 2008).” Use actual publication dates when available. Observation, fetch and build dates are not publication dates. The current caches do not establish all publication dates.

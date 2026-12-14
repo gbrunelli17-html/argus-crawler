@@ -28,3 +28,4 @@ docs/quant-report.md
 
 # the agents map's dot grid (public-domain geography, made by tools/us_dots.py): the one JSON file that is code, not data
 !dashboard/static/us-dots.json
+site/

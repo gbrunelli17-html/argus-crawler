@@ -82,7 +82,8 @@ def coverage(filings, companies, outside, public=False, keep=None, today=None):
             when = f'{long_day(a)} – {long_day(b)}'
         else:
             bar, when = '<span class="cov-none">no dates to show</span>', "—"
-        body.append(f'<tr><td><b>{e(r["name"])}</b><small>{e(r["what"])}</small></td><td class="num">{e(r["n"])}</td>'
+        source = e(r["what"]).replace("GDELT", '<a href="https://www.gdeltproject.org/">The GDELT Project</a>')
+        body.append(f'<tr><td><b>{e(r["name"])}</b><small>{source}</small></td><td class="num">{e(r["n"])}</td>'
                     f'<td class="cov-bar">{bar}</td><td class="num tp-dim">{e(when)}</td><td class="tp-dim">{e(r["note"])}</td></tr>')
     axis = f'{start:%b %Y} → today'
     return f'''<div class="tp-wrap"><table class="tape cov">

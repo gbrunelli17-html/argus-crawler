@@ -1148,10 +1148,10 @@ def render(found, stats, filings, sector_of, sector_order, watchable):
           reported to FINRA, minus each company's own 20-day average (points). Top 15; amber ones are findings. Short volume is not short interest.</span></figcaption>{sh_svg}
           <details><summary>Show as a table</summary>{sh_table}</details></figure>''' if sh_svg else "")
     newscard = (f'''<figure class="vcard"><figcaption><b>News vs normal</b><span>English-language headlines naming each company over the last
-          3 full days, as a multiple of its own normal (the 11 days before). Top 15; amber ones are findings. Source: GDELT.</span></figcaption>{nw_svg}
+          3 full days, as a multiple of its own normal (the 11 days before). Top 15; amber ones are findings. Source: <a href="https://www.gdeltproject.org/">The GDELT Project</a>.</span></figcaption>{nw_svg}
           {f'<p class="vnote">No news yet for: {e(", ".join(nw_missing))} (GDELT refused or hasn\'t been asked yet).</p>' if nw_missing else ""}
           <details><summary>Show as a table</summary>{nw_table}</details></figure>''' if nw_svg else
-        '''<figure class="vcard"><figcaption><b>News vs normal</b><span>Source: GDELT.</span></figcaption>
+        '''<figure class="vcard"><figcaption><b>News vs normal</b><span>Source: <a href="https://www.gdeltproject.org/">The GDELT Project</a>.</span></figcaption>
           <p class="vnote">No news counted yet: GDELT refused requests (HTTP 429, too many requests) on the last check.
           The crawler tries again on its next check, at most once every 6 hours per company.</p></figure>''' if nw_missing else "")
     accounting = (f'''<figure class="vcard"><figcaption><b>Accounting checks</b><span>Each square is a company: <i class="sw" style="background:{HL}"></i>flagged,
@@ -1313,7 +1313,7 @@ def deep_dive(t, company, found, stats, filings, news, sector_of):
         from sources import news as ns
         sp = ns.spike(n["daily"])
         heads = sorted(n.get("articles", []), key=lambda a: a["date"], reverse=True)[:5]
-        blocks.append('<div class="dd-b"><h4>News <small>headlines naming the company per day (GDELT)</small></h4>'
+        blocks.append('<div class="dd-b"><h4>News <small>headlines naming the company per day (<a href="https://www.gdeltproject.org/">The GDELT Project</a>)</small></h4>'
                       + chart_news({"daily": n["daily"], "normal": sp["normal_avg"] if sp else 0, "recent_days": sp["recent_days"] if sp else [],
                                     "headlines": heads}) + "</div>")
     else:

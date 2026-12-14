@@ -49,6 +49,7 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
 - `mcp_server.py`: stdio MCP server, standard library only, read-only tools over `data/*.json` (findings, company,
   insider trades, filings); never imports `sec_crawler` or reads `.env`; FINRA and prices only with `--private`.
   Speaks MCP 2026-07-28 (no handshake, `_meta` version) and 2025-11-25 and earlier (`initialize`); spec checked 2026-12-13
+- `publish.py` builds the public site, checks every text file and handles approved uploads to gh-pages.
 - `tools/page_weight.py` reports page sizes before and after gzip and shows which parts take up space.
 - `tools/us_dots.py`: run by hand; turns Natural Earth's public-domain state outlines into `dashboard/static/us-dots.json`
   (the Data page's agents map; the one committed JSON). Companies' states: `state`/`city` from the SEC submissions
@@ -119,8 +120,8 @@ The plan and what was checked about each API are in `docs/plan-next-stages.md`.
   by `server.py` when the page is viewed, kept in memory only. Keep FRED's notice on the page; the key never reaches it.
 - Insider history is the SEC data sets' last 12 quarters plus every Form 4 since; saved Form 4s (tape, charts) are
   fewer before that. Never describe either as a complete history.
-- The dashboard is private: nothing goes online (no GitHub Pages, no hosting) unless the owner asks, and then only
-  visible to the owner.
+- The PUBLIC copy may be published by `publish.py` (owner's decision 2026-12-14). Upload only after the privacy gate
+  passes and only when the owner runs `--upload` or says "go live". The private dashboard never goes online.
 - Secrets live in `.env` only (git-ignored). Never put the owner's email or keys in code, commands or commits.
 
 ## Commands
@@ -128,6 +129,7 @@ The plan and what was checked about each API are in `docs/plan-next-stages.md`.
   `argus --serve` (dashboard at http://127.0.0.1:8000 with fresh FRED numbers; add `--loop` to keep checking)
 - `python3 -m findings` (print findings from saved data, no internet)
 - `argus --public` (public/index.html for a website: no FINRA, no FRED; it refuses to save if FINRA gets in)
+- `python3 publish.py --build` (local site), `python3 publish.py --upload --yes` (approved publication only)
 - `python3 check_public.py` (builds the public copy and checks it for anything private; never uploads)
 - `python3 readme_numbers.py` (refresh the README's "What it found" counts; counts only, never FINRA/FRED values)
 - `python3 -m paper` (live paper, simulated), `python3 -m paper --backtest`, `python3 research/event_study.py`
