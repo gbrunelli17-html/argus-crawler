@@ -23,6 +23,7 @@ from dashboard import workspace as workspace_view
 from dashboard import (big_picture, compare as compare_view, controls, coverage as coverage_view, crawler as crawler_view,
                        headlines_view, heatmap as heatmap_view, predictions_view, settings as dashboard_settings, site, site_data,
                        tape as tape_view, themes, view as findings_view)
+from sources import eia
 from findings import log as findings_log, rules as findings
 
 
@@ -541,10 +542,10 @@ def source_rows(public):
             "", "Personal use only" if name == "Finnhub" else "Titles and links only", private=name == "Finnhub")
     en = sc.load_cache(sc.ENERGY_FILE)
     add("EIA", "Oil and gas prices and stocks", (en.get("status") or {}).get("status", "not fetched"), (en.get("status") or {}).get("detail", ""),
-        "", "Public domain; the key is scrubbed from errors")
+        "", eia.credit() + ". Public domain; the key is scrubbed from errors")
     gr = sc.load_cache(sc.GRID_FILE)
     add("EIA grid monitor", "How much electricity the lower 48 states use, daily and hourly", (gr.get("status") or {}).get("status", "not fetched"),
-        (gr.get("status") or {}).get("detail", ""), f"{len(gr.get('daily') or {})} days" if gr.get("daily") else "", "Public domain; the key is scrubbed from errors")
+        (gr.get("status") or {}).get("detail", ""), f"{len(gr.get('daily') or {})} days" if gr.get("daily") else "", eia.credit() + ". Public domain; the key is scrubbed from errors")
     ek = sc.load_cache(sc.ECB_FILE)
     add("ECB key interest rates", "The ECB's deposit facility, main refinancing and marginal lending rates, every change since 1999",
         (ek.get("status") or {}).get("status", "not fetched"), (ek.get("status") or {}).get("detail", ""),

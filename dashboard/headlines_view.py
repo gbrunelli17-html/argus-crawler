@@ -17,7 +17,7 @@ import re
 from datetime import date, datetime, timedelta, timezone
 
 from dashboard.view import HL, OTHER, mark, scale, svg, text
-from sources import headlines   # is_finnhub: Finnhub copies stay off the public copy
+from sources import eia, headlines   # is_finnhub: Finnhub copies stay off the public copy
 
 e = html.escape
 SHOW = 60          # newest headlines put on the page from EACH source (Finnhub alone sends ~1,000 a day)
@@ -142,7 +142,7 @@ def energy_panel(energy):
     if status.get("status") in ("partly", "failed"):
         note = f'<p class="bp-more">Last try: {e(status.get("detail", ""))}. The numbers shown are the newest saved.</p>'
     return (f'<div class="hl-tiles">{"".join(tiles)}</div>{note}'
-            '<p class="bp-more">Source: U.S. Energy Information Administration (EIA). Spot prices are daily, stocks weekly; '
+            f'<p class="bp-more">{eia.credit()}. Spot prices are daily, stocks weekly; '
             'EIA publishes with a delay of a few days. Prices and stocks are shown as reported, with no reason given for any move.</p>')
 
 

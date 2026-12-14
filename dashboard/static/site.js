@@ -596,7 +596,7 @@ page("calendar", "markets", (wk) => {
   const today = daysAgo(0), until = daysAgo(-56);
   const filings = D.cos.filter(c => c.due && c.due >= today && c.due <= until).map(c => ({ d: c.due, time: null, kind: c.dueForm, t: c.t,
     what: `${esc(coBy[c.t]?.name || c.t)}: ${c.dueForm} expected`, note: `for the period ending ${c.duePeriod ? fmt.day(c.duePeriod) : "?"}; the SEC deadline, by the end of the day`, label: c.sector }));
-  const sched = (D.sched || []).filter(e => e.d >= today).map(e => ({ ...e, what: esc(e.what), label: { fed: "Federal Reserve", ecb: "ECB", boe: "Bank of England", eia: "EIA", finra: "FINRA" }[e.kind] }));
+  const sched = (D.sched || []).filter(e => e.d >= today).map(e => ({ ...e, what: esc(e.what), label: { fed: "Federal Reserve", ecb: "ECB", boe: "Bank of England", eia: D.eiaCredit, finra: "FINRA" }[e.kind] }));
   const fred = (fredDates?.rows || []).filter(r => r.date >= today && r.date <= until).map(r => ({ d: r.date, time: null, kind: "fred", what: esc(r.name),
     note: "the day FRED lists for it (dates come from each agency and can move; no time listed)", label: "FRED", src: `https://fred.stlouisfed.org/release?rid=${r.id}` }));
   const items = [...filings, ...sched, ...fred].sort((a, b) => a.d.localeCompare(b.d) || (a.time || "99").localeCompare(b.time || "99"));
@@ -1549,6 +1549,7 @@ page("data", "data", () => {
     <div class="agents usmap" id="agents"><canvas id="agCv" aria-hidden="true"></canvas>${AGENTS.map((a, k) => `<a class="agent" data-k="${k}" href="${a.go}"
       aria-describedby="agLine"><span class="ag-n">AGENT ${a.n}</span><b>${esc(a.name)}</b><small>${esc(a.what)}</small></a>`).join("")}
       <p class="ag-line" id="agLine" aria-live="polite"></p></div>
+    <p class="src">Power · ${esc(D.eiaCredit)}</p>
     <div class="srcstrip">${src.map((a, k) => `<a href="#data/src/${a.id}"><span class="lab"><i style="background:rgb(${tint(a, k)})"></i>${esc(a.name)}${a.private ? " · private" : ""}</span>
       <b class="${a.status === "ok" || a.status === "live" ? "" : "warn"}">${esc(statusWord(a.status))}</b><small>${esc(a.saved || a.detail || a.every)}</small></a>`).join("")}</div>
     <div class="section-head"><h2 class="display d2">Every source</h2><span class="note"><a href="#coverage">What each one has saved, on one time axis →</a></span></div>${sourcesTable()}` +
@@ -1698,7 +1699,7 @@ page("data/power", "data", () => {
         <p class="src">Hours in UTC. Recent hours are often revised as operators send corrections; each check takes EIA's latest.</p></div>
     </div><div><div class="block kf-block"><h3>Key figures</h3>${kf}
       <p class="src">Saved from ${fmt.day(G.first)} ${G.first.slice(0, 4)}. Fetched ${G.fetched ? fmt.day(G.fetched) : "–"}.</p></div></div></div>` +
-    legal(`Source: U.S. Energy Information Administration, Hourly Electric Grid Monitor (Form EIA-930), public domain. <a href="https://www.eia.gov/electricity/gridmonitor/" target="_blank" rel="noopener">EIA's own page ↗</a>`,
+    legal(`${esc(D.eiaCredit)}. Hourly Electric Grid Monitor (Form EIA-930), public domain. <a href="https://www.eia.gov/electricity/gridmonitor/" target="_blank" rel="noopener">EIA's own page ↗</a>`,
       "Says how much was used, not why.");
   return { title: "Power", html };
 });

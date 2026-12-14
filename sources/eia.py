@@ -14,6 +14,7 @@ history-page links; RWTC and RBRTE follow the same naming. The first real run co
 know shows as "series not found", never as a number.
 """
 
+from datetime import date
 import os
 import re
 
@@ -28,6 +29,17 @@ SERIES = {   # our name -> (APIv1 series id, what it is, commodity)
     "gas_storage": ("NG.NW2_EPG0_SWO_R48_BCF.W", "Working gas in underground storage, Lower 48, weekly", "natural gas"),
 }
 KEEP = 400   # newest points kept per series (over a year of daily prices)
+
+
+def credit(publication_date=None):
+    """Only use an explicit publication date. API v2 periods describe observations."""
+    source = "Source: U.S. Energy Information Administration"
+    try:
+        day = date.fromisoformat(publication_date)
+    except (TypeError, ValueError):
+        return source + " (EIA), data as published on eia.gov; publication date not recorded"
+    months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+    return f"{source} ({months[day.month - 1]} {day.year})"
 
 
 def scrub(text, key):

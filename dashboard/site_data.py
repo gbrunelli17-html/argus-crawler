@@ -9,7 +9,7 @@ import json
 from datetime import date, timedelta
 
 import quant
-from sources import cot, ecb_rates, fx as fx_source, grid as grid_source, pageviews, schedules, treasury
+from sources import cot, ecb_rates, eia, fx as fx_source, grid as grid_source, pageviews, schedules, treasury
 from dashboard.view import RULE_TITLES
 from dashboard.workspace import KIND, KIND_NAMES
 
@@ -583,7 +583,7 @@ def coverage_cards(filings, companies_saved, outside, public, prices=None):
                       f"{len(cw)} markets, {sum(len(w) for w in cw.values())} market-weeks",
                       wk and f"WTI crude, week of {wk}: Managed Money {wti[wk][1]:,} contracts long, {wti[wk][2]:,} short, of {wti[wk][0]:,} open",
                       "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm"))
-    cards.append(card("Electricity demand", "EIA Hourly Electric Grid Monitor (Form EIA-930)", "Each check", list(gd), f"{len(gd)} days, plus the last 72 hours",
+    cards.append(card("Electricity demand", "Hourly Electric Grid Monitor (Form EIA-930). " + eia.credit(), "Each check", list(gd), f"{len(gd)} days, plus the last 72 hours",
                       last and f"US lower 48 on {last} (Eastern time): {gd[last] / 1e6:,.2f} TWh used", "https://www.eia.gov/electricity/gridmonitor/"))
     td = (outside.get("treasury") or {}).get("days") or {}
     last = max(td) if td else None
@@ -684,6 +684,7 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
         "place": placement(outside.get("frames"), companies_saved),
         "trades": trades(filings, (date.today() - timedelta(days=365)).isoformat()),   # SEC Form 4: public
         "owners": owners(outside.get("holdings_13f")),                                  # SEC Form 13F: public
+        "eiaCredit": eia.credit(),
         "sources": extra.get("sources") or [],
         # official release calendars (Fed, EIA; FINRA on the private copy), the next eight weeks
         "sched": schedules.events(date.today(), date.today() + timedelta(days=56), private=not public),

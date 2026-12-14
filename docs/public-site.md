@@ -1,6 +1,8 @@
 # Publishing the public copy
 
 The owner approved public hosting of the filtered copy on 2026-12-14. The private dashboard never goes online.
+The dashboard, landing page and credits say “publication date not recorded” for EIA. Its API examples give observation dates, and the calendar lists upcoming releases. Neither tells us when EIA published the source. See the [source audit](source-audit.md).
+
 Nothing runs on a schedule. Review the local build before going live.
 
 ```bash

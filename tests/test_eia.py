@@ -21,6 +21,22 @@ ROWS = {"response": {"data": [{"period": "2026-12-01", "value": "70.5", "series-
 
 
 class EiaTests(unittest.TestCase):
+    def test_publication_credit(self):
+        source = "Source: U.S. Energy Information Administration"
+        self.assertEqual(eia.credit("2026-12-10"), source + " (Dec 2026)")
+        for missing in (None, "", "2026-02-31"):
+            self.assertEqual(eia.credit(missing), source + " (EIA), data as published on eia.gov; publication date not recorded")
+
+    def test_period_and_fetch_time_are_not_publication_dates(self):
+        from dashboard.headlines_view import energy_panel
+
+        store = {}
+        response = dict(ROWS["response"], frequency="daily", dateFormat="YYYY-MM-DD", total="3")
+        eia.refresh(store, key="test", get=lambda *args: Reply(200, {"response": response}))
+        store["fetched"] = "2026-12-10"
+        self.assertIn(eia.credit(), energy_panel(store))
+        self.assertNotIn(eia.credit("2026-12-10"), energy_panel(store))
+
     def test_parse_newest_first_and_skips_empty(self):
         self.assertEqual(eia.parse(ROWS), ("$/BBL", [["2026-12-02", 71.25], ["2026-12-01", 70.5]]))
 

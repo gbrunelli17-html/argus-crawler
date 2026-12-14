@@ -11,6 +11,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 import check_public
+from sources import eia
 
 ROOT = Path(__file__).resolve().parent
 SITE = ROOT / "site"
@@ -33,7 +34,7 @@ SOURCES = [
     source("Federal Reserve", "Press releases, speeches and FOMC calendar", "Board of Governors of the Federal Reserve System",
            "https://www.federalreserve.gov/", "Public domain unless otherwise indicated"),
     source("EIA", "Oil and gas prices, stocks, electricity demand and release dates",
-           "Source: U.S. Energy Information Administration (EIA)", "https://www.eia.gov/", "Public domain"),
+           eia.credit(), "https://www.eia.gov/", "Public domain"),
     source("Treasury", "Daily Par Yield Curve Rates", "U.S. Department of the Treasury, Daily Par Yield Curve Rates",
            "https://home.treasury.gov/resource-center/data-chart-center/interest-rates"),
     source("Fiscal Data", "Public debt and Treasury cash balance", "U.S. Department of the Treasury, Fiscal Data",
