@@ -630,16 +630,47 @@ function shortsTab(t) {
 const QS = t => D.q?.[t]?.s || {};
 const big = v => v == null ? "–" : (v < 0 ? "−" : "") + "$" + (Math.abs(v) >= 1e9 ? (Math.abs(v) / 1e9).toFixed(Math.abs(v) >= 1e11 ? 0 : 1) + "B" : (Math.abs(v) / 1e6).toFixed(0) + "M");
 const qLabel = e => { const d = new Date(e + "T12:00:00Z"); return d.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }) + " ’" + String(d.getUTCFullYear()).slice(2); };
-function qBars(pts, title, note = "") {
-  if (!pts || pts.length < 2) return `<div class="block"><h3>${title}</h3>${missing("Not in the company's XBRL data.")}</div>`;
-  const W = 560, H = 170, m = { t: 18, b: 26, l: 4, r: 4 }, vals = pts.map(p => p[1]), hi = Math.max(0, ...vals), lo = Math.min(0, ...vals);
+// the quarterly bars as one SVG. opts.hi: share a top with another chart; opts.line: points [[end, value]] drawn as a
+// silver line over the bars, matched to the bars by quarter end (a quarter without a value leaves a gap)
+function qSvg(pts, label, opts = {}) {
+  const W = 560, H = 170, m = { t: 18, b: 26, l: 4, r: 4 }, vals = pts.map(p => p[1]), hi = Math.max(0, opts.hi ?? 0, ...vals), lo = Math.min(0, ...vals);
   const y = v => m.t + (H - m.t - m.b) * (hi - v) / ((hi - lo) || 1), bw = (W - m.l - m.r) / pts.length;
   const bars = pts.map((p, i) => { const x = m.l + i * bw + bw * .18, w = bw * .64, y0 = y(0), y1 = y(p[1]), last = i === pts.length - 1;
     const cls = p[1] < 0 ? "neg" : last ? "last" : "";
     return `<rect class="qb ${cls} ${p[2] ? "der" : ""}" x="${x.toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1, Math.abs(y1 - y0)).toFixed(1)}"><title>${qLabel(p[0])}: ${big(p[1])}${p[2] ? " (year minus nine months)" : ""}</title></rect>` +
       (i % 2 === pts.length % 2 || last ? `<text class="axis" x="${(x + w / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle">${qLabel(p[0])}</text>` : "") +
-      (last ? `<text class="vlab" x="${(x + w / 2).toFixed(1)}" y="${(Math.min(y0, y1) - 5).toFixed(1)}" text-anchor="middle">${big(p[1])}</text>` : ""); }).join("");
-  return `<div class="block"><h3>${title}</h3><svg class="qchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)} by quarter"><line class="zero" x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}"/>${bars}</svg>${note ? `<p class="note">${note}</p>` : ""}</div>`;
+      (last && !opts.line ? `<text class="vlab" x="${(x + w / 2).toFixed(1)}" y="${(Math.min(y0, y1) - 5).toFixed(1)}" text-anchor="middle">${big(p[1])}</text>` : ""); }).join("");
+  let line = "";
+  if (opts.line) {
+    const at = Object.fromEntries(opts.line.map(p => [p[0], p[1]]));
+    const segs = []; let cur = [];
+    pts.forEach((p, i) => { const v = at[p[0]], x = m.l + (i + .5) * bw;
+      if (v == null) { if (cur.length) segs.push(cur); cur = []; } else cur.push([x, y(v), p[0], v]); });
+    if (cur.length) segs.push(cur);
+    line = segs.map(sg => `<polyline class="invl" points="${sg.map(q => q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" ")}"/>` +
+      sg.map(q => `<circle class="invd" cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="3"><title>${qLabel(q[2])}: inventory ${big(q[3])}</title></circle>`).join("")).join("");
+  }
+  return `<svg class="qchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}"><line class="zero" x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}"/>${bars}${line}</svg>`;
+}
+function qBars(pts, title, note = "") {
+  if (!pts || pts.length < 2) return `<div class="block"><h3>${title}</h3>${missing("Not in the company's XBRL data.")}</div>`;
+  return `<div class="block"><h3>${title}</h3>${qSvg(pts, title + " by quarter")}${note ? `<p class="note">${note}</p>` : ""}</div>`;
+}
+// Revenue with a divider: left of it, revenue alone; right of it, the same bars with inventory as a line, on one
+// shared scale. The divider is a native range input stretched over the chart, so mouse, touch and arrow keys all move it
+function revenueSplit(rev, inv, note) {
+  if (!rev || rev.length < 2) return qBars(rev, "Revenue", note);
+  const matched = (inv || []).filter(p => rev.some(r => r[0] === p[0]));
+  if (matched.length < 2) return qBars(rev, "Revenue", (note ? note + " " : "") + "No quarterly inventory in the company's XBRL data, so there's no split view.");
+  const hi = Math.max(...rev.map(p => p[1]), ...matched.map(p => p[1]));
+  return `<div class="block"><h3>Revenue, and revenue with inventory</h3>
+    <div class="split-view" style="--cut:50%">
+      <div class="sv-a">${qSvg(rev, "Revenue by quarter", { hi })}</div>
+      <div class="sv-b" aria-hidden="true">${qSvg(rev, "Revenue by quarter with inventory", { hi, line: matched })}</div>
+      <span class="sv-line" aria-hidden="true"></span><span class="sv-tag a" aria-hidden="true">Revenue alone</span><span class="sv-tag b" aria-hidden="true">With inventory</span>
+      <input class="sv-range" type="range" min="0" max="100" value="50" aria-label="Move the divider: left shows revenue alone, right adds inventory">
+    </div>
+    <p class="note">Bars: revenue each quarter. Line: inventory at each quarter's end, on the same dollar scale. Drag the divider, or use the arrow keys.${note ? " " + note : ""}</p></div>`;
 }
 // trailing twelve months: the last four quarters added up (flows only), and the four before them
 const ttm = (pts, back = 0) => { if (!pts || pts.length < 4 + back) return null; const xs = pts.slice(pts.length - 4 - back, pts.length - back); return xs.reduce((a, p) => a + p[1], 0); };
@@ -652,7 +683,7 @@ function incomeTab(t) {
   const q = QS(t), rev = q["Revenue"];
   if (!rev) return missing("The SEC's XBRL data has no quarterly revenue for this company (banks and some others report it under other names).");
   const r4 = ttm(rev), r4b = ttm(rev, 4), gp = ttm(q["Gross profit"]), op = ttm(q["Operating income"]), ni = ttm(q["Net income"]);
-  const left = qBars(rev, "Revenue", derivedNote(t)) + qBars(q["Operating income"], "Operating income") + qBars(q["Net income"], "Net income");
+  const left = revenueSplit(rev, q["Inventory"], derivedNote(t)) + qBars(q["Operating income"], "Operating income") + qBars(q["Net income"], "Net income");
   const right = `<h3>Key figures</h3>` + kf([["Revenue, last 4 quarters", big(r4)], ["A year earlier", big(r4b)], ["Change", pct(ratio(r4, r4b) == null ? null : r4 / r4b - 1)],
     ["Gross margin", size(ratio(gp, r4))], ["Operating margin", r4 && op != null ? pct(op / r4) : "–"], ["Net margin", r4 && ni != null ? pct(ni / r4) : "–"]]) +
     `<p class="note">Margins over the last four quarters added up. A dash means the company doesn't report that line in a form the SEC's data can read.</p>`;
@@ -947,6 +978,8 @@ page("ask", "research", (...parts) => {
     + legal("Saved findings and SEC Form 4 trades only; a trade's value is shares × price as filed. Matching is by written rules, word by word.");
   return { title: "Ask the crawler", html };
 });
+// the split-view divider: the range input's value becomes the cut, a CSS variable the overlay is clipped by
+document.addEventListener("input", e => { const r = e.target.closest?.(".sv-range"); if (r) r.parentElement.style.setProperty("--cut", r.value + "%"); });
 // ===================== Workflows: three ready-made questions, each answered from saved data =====================
 // Each one says how it was worked out and what it can't say. Timing lining up is never read as one thing causing another.
 const dayDiff = (a, b) => Math.round((Date.parse(a + "T12:00:00Z") - Date.parse(b + "T12:00:00Z")) / 864e5);

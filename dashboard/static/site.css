@@ -238,3 +238,14 @@ form.ask .note a { color: var(--link); }
 .covg .covc .kf { margin-top: var(--s3); }
 .covg .covs { font-size: 13.5px; color: var(--muted); border-top: 1px solid var(--rule); padding-top: var(--s3); margin: var(--s3) 0 0; overflow-wrap: anywhere; }
 .covg .covs .cap { display: block; margin-bottom: var(--s1); font-size: 11px; }
+/* split view (Income tab): the overlay shows only right of the divider; the range input on top takes the drag */
+.split-view { position: relative; }
+.split-view .sv-b { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--cut)); pointer-events: none; }
+.split-view .sv-b .qchart, .split-view .sv-a .qchart { display: block; }
+.split-view .invl { fill: none; stroke: var(--silver); stroke-width: 1.8; } .split-view .invd { fill: var(--silver); }
+.split-view .sv-line { position: absolute; top: 0; bottom: 18px; left: var(--cut); width: 1px; background: var(--rule2); pointer-events: none; }
+.split-view .sv-line::after { content: ""; position: absolute; top: 50%; left: -6px; width: 11px; height: 22px; margin-top: -11px; border: 1px solid var(--rule2); border-radius: 6px; background: var(--bg); }
+.split-view .sv-tag { position: absolute; top: -2px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); pointer-events: none; }
+.split-view .sv-tag.a { right: calc(100% - var(--cut) + 10px); } .split-view .sv-tag.b { left: calc(var(--cut) + 10px); }
+.split-view .sv-range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+.split-view:has(.sv-range:focus-visible) .sv-line::after { border-color: var(--text); }
