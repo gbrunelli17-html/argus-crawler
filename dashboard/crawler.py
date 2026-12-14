@@ -829,6 +829,9 @@ JS = r"""
   function fly(t) {
     if (popup) { const it = item; setTimeout(() => { if (item === it) addRow(t); }, 300); return; }   // can't fly between windows
     const from = t.now.getBoundingClientRect(), to = document.getElementById("rpRows").getBoundingClientRect();
+    // The crawl keeps reading while its block is hidden (another page is open). Hidden things measure 0 by 0
+    // at the corner, so a chip would flash in the top-left of whatever page is showing: skip the flight then.
+    if (!from.width || !to.width) { addRow(t); return; }
     const chip = document.createElement("div"); chip.className = "chip-fly"; chip.textContent = t.now.textContent.length > 30 ? t.now.textContent.slice(0, 28) + "…" : t.now.textContent;
     chip.style.background = C.leg; chip.style.transform = `translate(${from.left}px, ${from.top}px)`;
     document.body.appendChild(chip);
