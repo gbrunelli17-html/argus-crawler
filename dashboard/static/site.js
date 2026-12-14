@@ -230,8 +230,12 @@ const ALIAS = { "": "home", cortex: "crawler", bigPicture: "today", bigpicture: 
 const FILTERED = ["library", "insiders", "filings", "crawler", "companies"];   // pages where the sector filter applies
 let current = null, lastCo = null;
 function route() {
-  const parts = decodeURIComponent(location.hash.slice(1)).split("/"); let path = ALIAS[parts[0]] ?? parts[0], arg = parts.slice(1);
-  if (["lab", "sim", "data"].includes(path) && arg[0] && PAGES[path + "/" + arg[0]]) { path = path + "/" + arg[0]; arg = arg.slice(1); }
+  // Old research bookmarks (#study/20, #league, ...) redirect via replaceState so the Back button never loops.
+  const redir = Routes.redirect(location.hash);
+  if (redir) { try { history.replaceState(null, "", redir); } catch {} }
+  const hash = redir || location.hash;
+  const parts = decodeURIComponent(hash.slice(1)).split("/"); let path = ALIAS[parts[0]] ?? parts[0], arg = parts.slice(1);
+  if (["lab", "sim", "data", "research"].includes(path) && arg[0] && PAGES[path + "/" + arg[0]]) { path = path + "/" + arg[0]; arg = arg.slice(1); }
   if (!PAGES[path]) path = "home";
   if (path !== "company") lastCo = null;   // a tab switch on one company keeps the place on the page; anything else starts at the top
   if (current?.stop) current.stop();
@@ -251,7 +255,8 @@ function route() {
   dispatchEvent(new Event("resize"));   // charts in a section just shown measure their width again
 }
 const later = fn => requestAnimationFrame(() => requestAnimationFrame(fn));
-const head = (crumb, title, lede, extra = "") => `<div class="page-head">${crumb ? `<p class="crumb">${crumb}</p>` : ""}<h1 class="display d1">${esc(title)}</h1>${lede ? `<p class="lede">${lede}</p>` : ""}${extra}</div>`;
+let wrapHead = false;   // true while a research group wraps an existing inner page, suppressing its own .page-head
+const head = (crumb, title, lede, extra = "") => wrapHead ? "" : `<div class="page-head">${crumb ? `<p class="crumb">${crumb}</p>` : ""}<h1 class="display d1">${esc(title)}</h1>${lede ? `<p class="lede">${lede}</p>` : ""}${extra}</div>`;
 const crumbOf = (hub, name) => `<a href="#${hub}">${hub[0].toUpperCase() + hub.slice(1)}</a> / ${name}`;
 
 // ===================== hubs =====================
@@ -262,19 +267,21 @@ const HUBS = {
       ["Fed and rates", "#fed", "The yield curve, the Fed's meetings and releases", PRIVATE ? 35 : 50, 84], ...(PRIVATE ? [["Recession watch", "#recession", "Four measures against their own past", 65, 84]] : [])],
     note: () => spyLine ? `The line: SPY's last ${Math.min(160, spyLine.length)} closes` : "The line: findings per week" },
   research: { title: "Research", line: "What each check found, and what came after.", tint: "200 190 245", corner: [.08, .95], seed: 8, vals: () => weekly,
-    subs: [["Daily note", "#notes", "Each check's new findings", 20, 42], ["Findings library", "#library", `All ${D.findings.length} findings`, 50, 44], ["Event study", "#study", "What followed each kind", 80, 41],
-      ["Filing reader", "#reader", "Drop a filing, the spider reads it", 23, 66], ["Chart of the day", "#chart", "One chart, one sentence", 50, 76], ["Insider history", "#insiders", "Every saved buy and sale", 78, 66], ["Ask Argus", "#ask", "A question in plain words", 35, 92], ["Workflows", "#workflows", "Three ready-made questions", 65, 92]],
+    subs: [["Daily note", "#notes", "Each check's new findings", 20, 42], ["Findings library", "#library", `All ${D.findings.length} findings`, 50, 44], ["Past-data research", "#research/past", "Event study, backtest, replay", 80, 41],
+      ["Filing reader", "#reader", "Drop a filing, the spider reads it", 23, 66], ["Chart of the day", "#chart", "One chart, one sentence", 50, 76], ["Insider history", "#insiders", "Every saved buy and sale", 78, 66],
+      ["Ask Argus", "#ask", "A question in plain words", PRIVATE ? 22 : 35, 92], ["Workflows", "#workflows", "Three ready-made questions", PRIVATE ? 50 : 65, 92],
+      ...(PRIVATE ? [["Live simulated", "#research/live", "Paper account and predictions", 78, 92]] : [])],
     note: () => "The line: findings per week" },
   data: { title: "Data", line: "Where every number comes from, and how much of it is saved.", tint: "245 215 160", corner: [.1, .1], seed: 11, vals: () => filedPerDay().length > 1 ? filedPerDay() : weekly,
     note: () => filedPerDay().length > 1 ? `The line: SEC filings saved per day, the last ${D.web.days} days` : "The line: findings per week",
     subs: [["Sources", "#sources", "Each source and its terms", 20, 42], ["Coverage", "#coverage", "What each source saved", 50, 44], ["Filings", "#filings", "Everything the crawler read", 80, 41],
       ["Power", "#data/power", "US electricity use against usual", 22, 70], ["Attention", "#data/attention", "Wikipedia readers per company", 78, 70], ["Positioning", "#data/positioning", "Who holds futures, weekly", PRIVATE ? 36 : 50, 84],
       ...(PRIVATE ? [["Prices", "#data/prices", "Days saved per company", 64, 84]] : [])] },
-  tools: { title: "Tools", line: "Calculators on the watchlist's own prices, and a strategy run with fake money.", tint: "170 205 245", corner: [.92, .1], seed: 13,
+  tools: { title: "Tools", line: "Calculators on the watchlist's own prices, and quizzes on real filings.", tint: "170 205 245", corner: [.92, .1], seed: 13,
     vals: () => spyLine ? spyLine.slice(-200) : bigRevenue()?.vals || weekly,
     note: () => spyLine ? `The line: SPY's last ${Math.min(200, spyLine.length)} closes` : bigRevenue() ? `The line: ${bigRevenue().t}'s quarterly revenue (SEC XBRL)` : "The line: findings per week",
-    subs: [["Risk and correlation", "#lab/risk", "Which companies move together", 21, 40], ["Drawdown and volatility", "#lab/drawdown", "How far and how often it fell", 52, 46], ["Position size", "#lab/size", "How the paper strategy sizes", 81, 40],
-      ["Calculators", "#lab", "Options, DCF, growth, real return", PRIVATE ? 22 : 35, 92], ["Games", "#games", "Higher or lower, name the filing", PRIVATE ? 50 : 65, 92], ...(PRIVATE ? [["Backtest", "#backtest", "Every kind against SPY", 78, 92]] : []), ["Paper account", "#sim/paper", "The rules-run simulated account", 19, 66], ["Replay", "#sim/replay", "The backtest, day by day", 48, 77], ["League", "#league", "Each rule against plain guesses", 78, 66]] },
+    subs: [["Risk and correlation", "#lab/risk", "Which companies move together", 20, 44], ["Drawdown and volatility", "#lab/drawdown", "How far and how often it fell", 50, 46], ["Position size", "#lab/size", "How the paper strategy sizes", 80, 44],
+      ["Calculators", "#lab", "Options, DCF, growth, real return", 34, 74], ["Games", "#games", "Higher or lower, name the filing", 66, 74]] },
 };
 // FRED, asked from this Mac's own server (python3 argus_crawler.py --serve): the private copy only, kept in memory.
 // Any failure (a file:// page, no server, no key) comes back as a status, never an error on the page
@@ -326,7 +333,7 @@ const SCENES = [
   { id: "research", kicker: "Research", h: "What each check found",
     p: fresh ? `The last check, on ${fmt.day(fresh.day)}, saw ${fresh.new.length} finding${fresh.new.length === 1 ? "" : "s"} for the first time. The event study measures what usually came after each kind.`
              : "Every finding in one library, and an event study of what usually came after each kind.",
-    go: [["Daily note", "#notes"], ["Findings library", "#library"], ["Event study", "#study"]],
+    go: [["Daily note", "#notes"], ["Findings library", "#library"], ["Past-data research", "#research/past"]],
     web: { cx: .72, cy: .6, R: .42, rot: 1.6, tilt: .55, tint: "200 190 245", drops: 0, line: 1, agents: 0 } },
   { id: "data", kicker: "Data", h: "Every source, one web",
     p: `${(D.sources || []).length} sources: the SEC's filings and data sets, news, energy and more. ${okSources} answered on the last fetch. Official APIs and public files only.`,
@@ -1034,15 +1041,43 @@ function studyTable(sum, w) {
       <td>${s.range95 ? `${pct(s.range95[0], 2)} to ${pct(s.range95[1], 2)}` : "–"}</td></tr>`; }).join("")}</tbody></table>`;
 }
 const TITLE = Object.fromEntries(D.findings.map(f => [f.rule, f.title]));
+function researchGroup(groupKey, lede) {
+  const group = Routes.GROUPS[groupKey];
+  return (sub, ...rest) => {
+    if (group.private && !PRIVATE) {
+      return { title: group.title, html: head(crumbOf("research", group.title), group.title, "") + privateOnly("Simulated paper trading and predictions stay on the private copy."), blocks: [] };
+    }
+    const activeSub = group.subs.some(([k]) => k === sub) ? sub : group.subs[0][0];
+    const innerName = Routes.INNER[activeSub];
+    const tabs = `<nav class="tabs qp-tabs" role="tablist">${group.subs.map(([k, n]) =>
+      `<a href="#research/${groupKey}/${k}" role="tab" aria-selected="${k === activeSub}">${n}</a>`).join("")}</nav>`;
+    // Suppress the inner page's own head() while wrapping it so the group header + sub-tabs sit once at the top.
+    let innerOut;
+    wrapHead = true;
+    try { innerOut = PAGES[innerName](...rest) || {}; } finally { wrapHead = false; }
+    const subLabel = group.subs.find(([k]) => k === activeSub)[1];
+    return {
+      title: `${group.title} · ${subLabel}`,
+      html: head(crumbOf("research", group.title), group.title, lede) + tabs + (innerOut.html || ""),
+      after: innerOut.after,
+      stop: innerOut.stop,
+      blocks: innerOut.blocks || BLOCKS_OF[innerName] || [],
+    };
+  };
+}
+page("research/past", "research", researchGroup("past",
+  "What followed each kind of finding on past data, by rules written down before any result. Historical and hypothetical."));
+page("research/live", "research", researchGroup("live",
+  "Simulated only: fake money and predictions logged before the result was known. No real orders, ever."));
 page("study", "research", (w = "5") => {
   const S = D.study;
   let body;
   if (!PRIVATE) body = privateOnly("The event study measures returns from licensed prices (internal use only), so it shows on the private copy only.");
   else if (!S || !S.development) body = missing("Not run yet. Run <code>python3 research/replay.py --accounting</code>, then <code>python3 research/event_study.py</code>.");
-  else body = `<div class="filters" role="group" aria-label="Window">${[1, 5, 20, 60].map(k => `<button aria-pressed="${String(k) === String(w)}" data-go="#study/${k}">${W_LABEL[k]}</button>`).join("")}</div>
+  else body = `<div class="filters" role="group" aria-label="Window">${[1, 5, 20, 60].map(k => `<button aria-pressed="${String(k) === String(w)}" data-go="#research/past/study/${k}">${W_LABEL[k]}</button>`).join("")}</div>
     <div class="section-head"><h2 class="display d2">Development years</h2><span class="note">Entries before 2026. Excess return = the stock minus SPY over the same days, from the first open after the finding was public.</span></div>
     ${studyTable(S.development, w)}
-    ${String(w) === "60" ? `<p class="note">The 60-day window was registered on 2026-12-13, after the held-out 2026 run of the others, so it has no 2026 held-out: its held-out year is 2027, run once from 2028-04-01. <a href="#backtest/60">All kinds at once ↗</a></p>` : S.held_out ? `<div class="section-head"><h2 class="display d2">Held-out year</h2><span class="note">Entries in 2026, run once (${S.held_out_made}).</span></div>${studyTable(S.held_out, w)}` : `<p class="note">The held-out year (2026) hasn't been run yet; it's run once, after the development numbers are written down.</p>`}
+    ${String(w) === "60" ? `<p class="note">The 60-day window was registered on 2026-12-13, after the held-out 2026 run of the others, so it has no 2026 held-out: its held-out year is 2027, run once from 2028-04-01. <a href="#research/past/backtest/60">All kinds at once ↗</a></p>` : S.held_out ? `<div class="section-head"><h2 class="display d2">Held-out year</h2><span class="note">Entries in 2026, run once (${S.held_out_made}).</span></div>${studyTable(S.held_out, w)}` : `<p class="note">The held-out year (2026) hasn't been run yet; it's run once, after the development numbers are written down.</p>`}
     <p class="src">${S.events} findings measured (${S.sources.live} live, ${S.sources.replayed} replayed on past data, point in time). Prices ${S.prices_from} to ${S.prices_to}. Under ${S.min_events} events: "sample too small", and the average is not a conclusion. If the 95% range includes 0, the average could easily be chance.
       The universe is today's watched companies (survivorship bias). Rules frozen before any result: docs/event-study-rules.md.</p>
     <p class="legal">Says what happened after each kind of finding. A difference doesn't show the finding caused it. Not investment advice.</p>`;
@@ -1109,14 +1144,14 @@ page("backtest", "tools", (w = "20") => {
   const lim = Math.min(.3, Math.max(.05, Math.ceil(Math.max(...rows.flatMap(([, s]) => (s.range95 || [s.mean || 0]).map(Math.abs))) * 20) / 20));
   const pr = rule => { const p = rules[rule]; if (!p) return `<span class="note">no paper rule</span>`;
     const scored = p.right + p.wrong;
-    return `${esc(p.guess)}<span class="sub">${p.calls ? `${p.calls} call${p.calls === 1 ? "" : "s"} logged; ${scored ? `${p.right} of ${scored} right at 5 days` : "none scored yet"}` : "no calls logged yet"} · <a href="#league">League</a></span>`; };
+    return `${esc(p.guess)}<span class="sub">${p.calls ? `${p.calls} call${p.calls === 1 ? "" : "s"} logged; ${scored ? `${p.right} of ${scored} right at 5 days` : "none scored yet"}` : "no calls logged yet"} · <a href="#research/live/predictions">Predictions</a></span>`; };
   const table = `<table class="bt"><thead><tr><th>Kind of finding</th><th class="n">Events</th><th class="n">Average</th><th class="n">Beat SPY</th>
     <th class="rcol"><span class="ax3"><i>−${Math.round(lim * 100)}%</i><i>0</i><i>+${Math.round(lim * 100)}%</i></span></th><th>Its paper-prediction rule</th></tr></thead><tbody>${rows.map(([rule, s]) => {
       const h = held?.[rule]?.[w];
       return `<tr class="${s.too_small ? "too-small" : ""}"><td><a href="#library">${esc(TITLE[rule] || rule)}</a>${s.too_small ? '<span class="sub">sample too small</span>' : s.range95 && s.range95[0] <= 0 && 0 <= s.range95[1] ? '<span class="sub">range includes 0</span>' : ""}</td>
         <td class="n">${s.n}<span class="sub">${s.companies} co.</span></td><td class="n ${s.too_small ? "" : dirc(s.mean)}">${pct(s.mean, 2)}</td><td class="n">${s.hit == null ? "–" : Math.round(s.hit * 100) + "%"}</td>
         <td class="rcol">${rangeRow(s, h && h.n ? h : null, lim)}</td><td class="prule">${pr(rule)}</td></tr>`; }).join("")}</tbody></table>`;
-  const html = top + `<div class="filters" role="group" aria-label="Window">${BT_WINDOWS.map(k => `<button aria-pressed="${k === w}" data-go="#backtest/${k}">${k} trading days</button>`).join("")}</div>
+  const html = top + `<div class="filters" role="group" aria-label="Window">${BT_WINDOWS.map(k => `<button aria-pressed="${k === w}" data-go="#research/past/backtest/${k}">${k} trading days</button>`).join("")}</div>
     <div class="section-head"><h2 class="display d2">${w} trading days</h2><span class="note">Development years: entries before 2026.${w === 60 ? " The 60-day window was registered on 2026-12-13; its held-out year is 2027, run once from 2028-04-01." : held ? ` ◇ marks the held-out year (2026), run once on ${esc(S.held_out_made)}.` : ""}</span></div>
     ${rows.length ? table : missing("No kind has events in this window.")}
     <p class="note">Dot: the average excess return (the stock minus SPY over the same days, from the first open after the finding was public). Bar: the 95% range of that average, drawing whole companies at random 2,000 times. Hollow dot: under ${S.min_events} events, never a conclusion. A bar that crosses 0 means the average could easily be chance.</p>
@@ -2160,7 +2195,7 @@ function eqChart(part) {
 page("sim/paper", "tools", () => {
   const P = D.paper;
   const body = !PRIVATE ? privateOnly("Simulated paper trading stays on the private copy.")
-    : !P?.live ? missing("Live paper hasn't started. It starts with the first daily run (<code>python3 -m paper</code>), and acts only on findings that become public after that.") + (P?.backtest ? `<p class="note">The backtest on past data is in <a href="#sim/replay">Replay</a>.</p>` : "")
+    : !P?.live ? missing("Live paper hasn't started. It starts with the first daily run (<code>python3 -m paper</code>), and acts only on findings that become public after that.") + (P?.backtest ? `<p class="note">The backtest on past data is in <a href="#research/past/replay">Replay</a>.</p>` : "")
     : paperView(P.live, "Live paper (simulated)", "sim");
   return { title: "Paper account", html: head(crumbOf("tools", "Paper account"), "Paper account", "A strategy run by written rules with fake money, on the crawler's own findings, from the day it started.") + body,
     after: () => P?.live && eqChart(P.live) };
@@ -2405,8 +2440,8 @@ page("method", "about", () => ({ title: "Methodology", html: head("About / Metho
 
 // ===================== search palette and keys =====================
 function palette() {
-  const PAGES_LIST = { Home: "#home", Workspace: "#ws", Cortex: "#crawler", "Argus Cortex": "#crawler", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask Argus": "#ask", Workflows: "#workflows", Power: "#data/power", "Bond price": "#lab/bond", Duration: "#lab/bond", "Yield to maturity": "#lab/ytm", "Options payoff": "#lab/payoff", "Efficient frontier": "#lab/frontier", FX: "#fx", "Exchange rates": "#fx", Currencies: "#fx", Positioning: "#data/positioning", "Commitments of Traders": "#data/positioning", "Futures positions": "#data/positioning", "Fed and rates": "#fed", "Yield curve": "#fed", "Treasury yields": "#fed", "Central banks": "#fed", "Electricity demand": "#data/power", Attention: "#data/attention", "Wikipedia views": "#data/attention", Backtest: "#backtest", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
-    Sources: "#sources", Coverage: "#coverage", Filings: "#filings", "Risk and correlation": "#lab/risk", "Drawdown and volatility": "#lab/drawdown", "Position size": "#lab/size", "Compare from 100": "#lab/compare", "Paper account": "#sim/paper", Replay: "#sim/replay", League: "#league", Crawler: "#crawler", Methodology: "#method", ...(PRIVATE ? { Prices: "#data/prices" } : {}) };
+  const PAGES_LIST = { Home: "#home", Workspace: "#ws", Cortex: "#crawler", "Argus Cortex": "#crawler", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask Argus": "#ask", Workflows: "#workflows", Power: "#data/power", "Bond price": "#lab/bond", Duration: "#lab/bond", "Yield to maturity": "#lab/ytm", "Options payoff": "#lab/payoff", "Efficient frontier": "#lab/frontier", FX: "#fx", "Exchange rates": "#fx", Currencies: "#fx", Positioning: "#data/positioning", "Commitments of Traders": "#data/positioning", "Futures positions": "#data/positioning", "Fed and rates": "#fed", "Yield curve": "#fed", "Treasury yields": "#fed", "Central banks": "#fed", "Electricity demand": "#data/power", Attention: "#data/attention", "Wikipedia views": "#data/attention", "Past-data research": "#research/past", Backtest: "#research/past/backtest", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#research/past/study", Replay: "#research/past/replay", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
+    Sources: "#sources", Coverage: "#coverage", Filings: "#filings", "Risk and correlation": "#lab/risk", "Drawdown and volatility": "#lab/drawdown", "Position size": "#lab/size", "Compare from 100": "#lab/compare", Crawler: "#crawler", Methodology: "#method", ...(PRIVATE ? { Prices: "#data/prices", "Live simulated": "#research/live", "Paper account": "#research/live/paper", Predictions: "#research/live/predictions" } : {}) };
   const ITEMS = [...Object.entries(PAGES_LIST).map(([l, h]) => ({ g: "Pages", label: l, right: "", go: h })),
     ...D.cos.map(c => ({ g: "Companies", label: c.name, right: c.t, go: "#company/" + c.t })),
     ...D.findings.map(f => ({ g: "Findings", label: f.text.slice(0, 110), right: f.t, go: "#company/" + f.t + "/findings" }))];
