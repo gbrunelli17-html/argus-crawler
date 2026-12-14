@@ -1,9 +1,9 @@
 # Opening the dashboard on your phone, privately
 
-The dashboard stays private: it's only ever served by your own Mac (`python3 argus_crawler.py --serve`), and the
-server only answers this computer. To open it on your phone too, without putting it on the internet, use
-**Tailscale**: a private network between your own devices. Its `serve` command passes the page to devices
-signed in to *your* Tailscale account and nobody else.
+This guide is for the private dashboard. The [public site](public-site.md) is a separate build.
+On your Mac, `python3 argus_crawler.py --serve` listens on the loopback address. Tailscale Serve forwards
+requests to it from devices allowed by your tailnet's access rules. Check who has access before sharing
+the dashboard, especially on a shared tailnet.
 
 Checked against Tailscale's docs (tailscale.com/kb/1312/serve and /kb/1242/tailscale-serve) on 2026-12-08.
 

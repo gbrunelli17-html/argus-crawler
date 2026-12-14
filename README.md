@@ -26,6 +26,7 @@ It says what happened. It doesn't give buy or sell advice, predict prices, or cl
 - [Quick start](#quick-start)
 - [The question](#the-question)
 - [What's on the dashboard](#whats-on-the-dashboard)
+- [Public site](#public-site)
 - [What it found](#what-it-found)
 - [How it works](#how-it-works)
 - [Data sources](#data-sources)
@@ -118,14 +119,12 @@ out the few that look unusual, with the numbers to back it up.
 
 `dashboard.html` is one self-contained page that works like a small website: a top bar with six sections
 (**Workspace**, **Markets**, **Research**, **Data**, **Tools**, **Cortex**), each opening a page under it. The address
-names the page (`#ws`, `#companies`, `#company/BA/findings`, `#cortex`), so the back button and bookmarks work. Built in
+names the page (`#ws`, `#companies`, `#company/BA/findings`, `#crawler`), so the back button and bookmarks work. Built in
 a dark-only Argus obsidian palette (`#080B10`) with colorblind-checked data hues.
 
-- **Workspace** (`#ws` / `#company/NVDA`): a full-bleed 3-pane research terminal powered by **TradingView Lightweight Charts**
-  (bundled offline, Apache 2.0): slim collapsible watchlist rail on the left (`168px` open, folds to a `28px` strip,
-  hidden on phones; searchable and sortable by `Rank | A–Z | 1D %`), interactive candlestick/area chart with volume
-  histogram, `MA20`/`MA50` overlays, live 6-tile KPI strip, signal timeline, and finding markers in the center, plus a
-  filterable Signals rail on the right.
+- **Workspace** (`#ws`): fold the watchlist away or use the arrow keys to move between companies.
+  The timeline shows when findings appeared. On the private copy, you can also look at the price chart,
+  add moving averages or compare a company with SPY. The public copy leaves those controls out.
 - **Markets**
   - **Today**: what's new since you last looked, your pinned companies, where to look first (the companies where
     the most independent kinds of source line up), recent checks, the newest high findings, and four panels across
@@ -134,13 +133,13 @@ a dark-only Argus obsidian palette (`#080B10`) with colorblind-checked data hues
   - **Calendar**: the reports each company is expected to file next.
   - **Companies**: all 61 companies on one web (each spoke a sector, each drop a company, amber when it has a high
     finding), a sortable table and a card per company.
-  - **A company's page** (`#company/BA`): one row of tabs — Overview (the Workspace chart, findings rail and signal
-    timeline), Income, Balance and cash, Against its peers, Price and risk, Insiders, Funds (5%+ owners and Form 13F),
-    Findings, News (stories, Wikipedia readers and headlines), Filings, Ahead (what it's expected to file next) and Memo.
+  - **A company's page** (`#company/BA`): one row of tabs. The public copy has 11, from Overview
+    through the financial statements, peers, insiders, funds, findings, news and filings to Ahead and Memo.
+    The private copy has 14, including Price and risk and Short selling.
   - **Compare**: two companies side by side.
 - **Research**
   - **Findings library**: the overview charts, then every finding, strongest first, filtered by strength, kind and sector.
-  - **Past-data research** (`#research/past`): event study and historical backtest views under one sub-tabbed page.
+  - **Past-data research** (private, `#research/past`): see how the rules were checked against earlier filings.
   - **Insider history**: every saved open-market buy and sale, newest first.
   - **Filing reader**: drop in your own filing and watch the spider read it.
   - **Ask Argus**: type a question in plain words ("high insider findings in banks this month"); it shows what
@@ -161,19 +160,18 @@ a dark-only Argus obsidian palette (`#080B10`) with colorblind-checked data hues
   `docs/quant-math.md` works one example by hand. On every copy: calculators (option prices, an options payoff chart, bond price and
   duration, yield to maturity, a discounted cash flow with your own assumptions, compound growth) and two games on real filed data: **Higher or lower** (was the next quarter's
   revenue higher?) and **Name the filing** (clues from a real filing, its form hidden). Scores stay in your browser.
-- **Cortex** (`#cortex` / `#crawler`): an interactive neural pipeline showing every official data stream flowing into
-  **Argus Cortex**, with a per-company signal trace selector, inline ingestion source inspector, Live crawl (a spider
-  walking down a real filing line by line), Filing reader, and the searchable filings list.
+- **Cortex** (`#crawler`): pick a source to see what it supplies or follow one company's findings
+  back to the source. Live crawl walks through a saved filing line by line.
 
 <p align="center"><img src="docs/images/companies.jpg" alt="Argus Companies: the 61 watched companies on one spider's web, one spoke per sector, amber drops where a company has a high finding" width="900"></p>
 
-<p align="center"><img src="docs/images/big-picture.jpg" alt="Today: ask Argus in plain words, this week's counts, and the companies furthest from their own normal" width="900"></p>
+<p align="center"><img src="docs/images/big-picture.jpg" alt="Today: ask Argus in plain words, weekly counts and the sector heatmap" width="900"></p>
 
 <p align="center"><img src="docs/images/company.jpg" alt="A company's page: its name, findings count and the Overview tab with its findings on a time axis" width="900"></p>
 
-<p align="center"><img src="docs/images/live-crawl.jpg" alt="Argus Cortex: live neural intelligence pipeline, company signal trace, and filing verification" width="900"></p>
+<p align="center"><img src="docs/images/live-crawl.jpg" alt="Argus Cortex connects sources to findings and lets you trace a company" width="900"></p>
 
-<p align="center"><img src="docs/images/data-agents.jpg" alt="Argus Data: ingestion agents over a dotted US map, federal contract obligations, and FDA drug enforcement" width="900"></p>
+<p align="center"><img src="docs/images/data-agents.jpg" alt="Argus Data: eight sources feeding a map of company locations" width="900"></p>
 
 <p align="center"><img src="docs/images/games.jpg" alt="Higher or lower: four real quarters of a company's revenue, and a hidden fifth to guess" width="900"></p>
 
@@ -188,8 +186,7 @@ a dark-only Argus obsidian palette (`#080B10`) with colorblind-checked data hues
   a list out into its own window. All saved in your browser only.
 
 **Markdown notes.** Each check also writes one note per company with its latest findings, and one per filing
-worth a look. Any notes app can open them. They go into a `notes/` folder by default; set `NOTES_FOLDER` in
-`.env` to put them somewhere else, or `NOTES_FOLDER=off` to turn them off. When it updates a company note, it only
+worth a look. Any notes app can open them. They go into a `notes/` folder by default. When it updates a company note, it only
 changes the part between its own markers (`<!-- crawler:start -->` and `<!-- crawler:end -->`), so anything you
 write in the rest of the note is kept.
 
@@ -197,16 +194,29 @@ A weekly note (`Digests/Week of <Monday>.md`) sums up the week: findings dated t
 findings log what the week's checks first noticed (by strength), which companies had the most, and what changed
 strength (old → new). Company names link to their notes.
 
+## Public site
+
+Argus can be published as a static site. Run `python3 publish.py --build` to make it locally from saved data.
+Open `site/index.html` for a few examples, `site/app/index.html` for the public dashboard and
+`site/credits/index.html` for the sources and licences. The video and poster go in `site/media/` when available.
+
+<p align="center"><img src="docs/images/landing.jpg" alt="Argus landing page with a link to the public dashboard" width="900"></p>
+
+The build checks the whole folder and uploads nothing. Publication to `gh-pages` requires the owner's
+go-live approval and a passing privacy check. See [how publishing works](docs/public-site.md).
+
 ## What it found
 
+These counts come from the local check. The public dashboard leaves out private sources and recalculates which findings line up.
+
 <!-- numbers:start -->
-From the checks up to **December 14, 2026**, with 2,747 saved filings from 61 companies (including 561 Form 144s and
+From the checks up to **December 14, 2026**, with 2,771 saved filings from 61 companies (including 567 Form 144s and
 311 Schedule 13G / 13D filings):
 
-- **199 findings** stood out: 33 high, 81 medium and 85 low strength.
+- **200 findings** stood out: 33 high, 80 medium and 87 low strength.
 - In **20 companies**, several independent kinds of source had findings around the same time.
-- The crawler has read the actual documents for 1,813 saved filings. In the Form 4s, it checked
-  **1,990 trade rows, and every one matched** the shares and price in the SEC's data.
+- The crawler has read the actual documents for 1,837 saved filings. In the Form 4s, it checked
+  **2,019 trade rows, and every one matched** the shares and price in the SEC's data.
 <!-- numbers:end -->
 
 Some of the high-strength findings:
@@ -270,15 +280,14 @@ For example, for an insider sale it finds:
 - profit margins below the year before for several quarters in a row;
 - risk-factor wording that changed between reports;
 - a company far from the rest of its sector;
-- shares sold short rising or falling 30% or more between two FINRA reports;
+- a large change in short interest between reports (private copy only);
 - a company in the top or bottom 2% of **all** large companies (revenue of $1B+ in the quarter) on revenue
   growth, operating margin or profit margin. Banks are measured on revenue net of interest expense, the way they
   report it. 58 of the 61 companies are placed; each company panel says why the other three aren't.
 
 The last rule looks for companies where several independent kinds of source (insider trades, 5%+ owners, filing
 text, numbers, 8-Ks, news, short selling) all had findings around the same time. Short volume and short interest
-count as one kind, so the same story isn't counted twice. Lining up in time is all it means: not a cause, not a
-prediction.
+count as one kind, so the same story isn't counted twice. The rule only checks timing.
 
 A few rules keep it honest:
 - **Every finding shows its proof.** Each one has the ticker, the date, one plain sentence, the actual numbers, a
@@ -292,7 +301,9 @@ A few rules keep it honest:
 
 ## Data sources
 
-All of it is free, public and official:
+Some sources are for personal use only. The [source audit](docs/source-audit.md) covers both copies.
+The site's credits include the TradingView Lightweight Charts notice and Apache 2.0 licence,
+uPlot's MIT licence and Inter's SIL Open Font License 1.1.
 
 | Source | What it gives |
 | --- | --- |
@@ -312,14 +323,14 @@ All of it is free, public and official:
 | [ECB key interest rates](https://data.ecb.europa.eu/) | the ECB's deposit facility, main refinancing and marginal lending rates, every change since 1999, plus its meeting calendar. No key; free to reuse with the ECB cited |
 | [CFTC Commitments of Traders](https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm) | who holds futures in oil, gas, gold, copper, Treasuries and stock indexes, each week since 2006, from the CFTC's [Public Reporting Environment](https://publicreporting.cftc.gov/). No key; public domain |
 | [Wikimedia pageviews](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/) | how many people read each company's English Wikipedia article each day (bots left out). Articles are matched through [Wikidata](https://www.wikidata.org/)'s SEC CIK links, never guessed. No key; CC0 |
-| [Finnhub](https://finnhub.io/docs/api/company-news) | headlines about the watched companies (titles and links). Optional: needs a free key (`FINNHUB_API_KEY`). Personal use only, never in the public copy |
-| [Tiingo](https://www.tiingo.com/documentation/end-of-day) | past daily prices (about a year) for the watched companies. Optional: needs a free key (`TIINGO_API_KEY`). Internal use only, never in the public copy |
+| [Finnhub](https://finnhub.io/docs/api/company-news) | company headlines (titles and links) and daily closes. Optional: needs a free key (`FINNHUB_API_KEY`). Personal use only, never in the public copy |
+| [Tiingo](https://www.tiingo.com/documentation/end-of-day) | up to five years of daily prices for the watched companies and SPY. Optional: needs a free key (`TIINGO_API_KEY`). Internal use only, never in the public copy |
 | [FINRA short volume](https://www.finra.org/finra-data/browse-catalog/short-sale-volume-data) | daily off-exchange **short volume**. This is not short interest. Personal use only (see below) |
 | [FINRA short interest](https://www.finra.org/finra-data/browse-catalog/equity-short-interest) | twice a month: how many shares are sold short and not yet bought back, and how many days of normal trading that is. Personal use only (see below) |
-| [GDELT](https://www.gdeltproject.org/) | how much news there is about each company. Only counts are saved, never article text |
+| [GDELT](https://www.gdeltproject.org/) | how much news there is about each company. Counts, titles and links only. Credit goes to the GDELT Project |
 | [FRED](https://fred.stlouisfed.org/) | economy numbers like interest rates and unemployment, for context. Optional: needs a free key, and only shows with `--serve` |
 
-None of the downloaded data is stored in this repo. The code pulls it fresh, so anyone can rerun it.
+The downloaded caches stay on your computer.
 
 **FINRA data is for personal use only.** FINRA's terms allow personal, non-commercial use and don't allow passing
 the data on. The crawler saves it only for the watched companies, on your own computer. None of it is in this repo,
@@ -347,6 +358,7 @@ python3 argus_crawler.py --rebuild  # rebuild the page from saved data (no inter
 python3 argus_crawler.py --news     # only fill in news from GDELT (no SEC requests), for up to an hour
 python3 argus_crawler.py --grid-views   # refresh ten outside sources, including BLS, Fiscal Data, openFDA and USAspending (no SEC requests)
 python3 argus_crawler.py --public   # a copy for a public website, without FINRA or FRED (docs/public-site.md)
+python3 publish.py --build        # assemble and check site/ locally, without uploading
 python3 schedule.py install       # on a Mac: run one check every day at 7:00 by itself (status / remove too)
 python3 -m findings               # print the findings from saved data, no internet needed
 python3 readme_numbers.py         # update the numbers in "What it found" from saved data
@@ -366,11 +378,11 @@ the economy box then just says to use `--serve`. Settings (pins, hidden sections
 `--serve` page starts with its own.
 
 **`--public`** builds `public/index.html` from the saved data, with no SEC requests. It's the same dashboard
-without FINRA data, FRED numbers or auto-refresh. Before saving, it checks for anything FINRA-specific and stops if
+without licensed prices, private headlines, FINRA, FRED, Bank of England data or auto-refresh. Before saving, it checks for anything FINRA-specific and stops if
 it finds any.
 
 **`check_public.py`** builds that copy and checks it again for anything private (a `.env` value, a personal
-email, a `/Users/` path, FINRA, FRED, the Run panel). It never uploads anything. `python3 publish.py --build`
+email, a local home directory, FINRA, FRED, the Run panel). It never uploads anything. `python3 publish.py --build`
 assembles the public site locally. See [docs/public-site.md](docs/public-site.md) for the publication rules.
 
 **`readme_numbers.py`** rewrites only the counts at the top of "What it found" (between two hidden markers in this
@@ -393,7 +405,7 @@ own devices only (never `funnel`, which is public), plus one `PHONE_HOST` line i
 For a company the news search doesn't know yet, add its name: `ABNB = Airbnb`. Only companies that file 10-Qs and
 10-Ks with the SEC work; foreign companies like TSMC file other forms.
 
-Private simulations, the backtest, the event study and replay log runs in `data/runs.jsonl` and archive replaced results in `data/runs/`.
+Private research runs are logged in `data/runs.jsonl`. Replaced results go in `data/runs/`.
 
 **Starting fresh.** Saved data goes into the `data/` folder. Delete it to start over.
 
@@ -431,6 +443,7 @@ argus-crawler/
 ├── schedule.py                # run one check every day by itself (Mac)
 ├── notes.py                   # exports the Markdown notes
 ├── readme_numbers.py          # updates the counts in this README's "What it found"
+├── publish.py                 # assemble and check the site, handle approved uploads
 ├── check_public.py            # builds the public copy and checks it for anything private (never uploads)
 ├── mcp_server.py              # the saved data, read-only, for an AI assistant (MCP, standard library only)
 ├── envfile.py                 # loads private settings from .env
@@ -445,12 +458,14 @@ argus-crawler/
 ├── timing.py                  # when a finding became public, and the first market open after it
 ├── research/                  # replay.py runs the rules on the past; event_study.py measures what came after
 ├── dashboard/                 # the page you look at
+│   ├── landing.py             # public home page
 │   ├── site.py                # the page itself: top bar, sections, footer, the search palette
 │   ├── site_data.py           # the one set of numbers every page draws from
 │   ├── static/                # the site's script, styles, colours and the spider's web drawing
+│   │   └── routes.js          # company tabs, research groups and redirects
 │   ├── crawler.py             # the spider, the live crawl, Read a document, the cards and the filings list
 │   ├── workspace.py           # a company's Overview: its findings on a time axis, its panels
-│   ├── vendor/                # uPlot (MIT) and the Inter font (SIL OFL 1.1), with their licences
+│   ├── vendor/                # Lightweight Charts, uPlot and Inter with licences
 │   ├── view.py                # charts, overview cards, company deep-dive panels
 │   ├── settings.py            # settings drawer, pop-out windows, pins, filings search
 │   ├── big_picture.py         # Today: where to look first, and across the market
@@ -471,19 +486,20 @@ argus-crawler/
 │   ├── frames.py              # one number for every company: where the watched ones sit among all large ones
 │   ├── insider_history.py     # the SEC's quarterly insider data sets: three years of Form 4s to compare with
 │   └── holdings_13f.py        # big funds' holdings from the SEC's Form 13F data sets
-├── tests/                     # 713 tests, all on made-up data
+├── tests/                     # tests with made-up data
 ├── docs/
 │   ├── how-it-works.md        # a plain-words tour of one check through the code
-│   ├── public-site.md         # putting the dashboard online (Vercel): what's left out and why
+│   ├── public-site.md         # local build, privacy checks and publication
 │   ├── plan-next-stages.md    # the plan, and what was checked about each data source
-│   ├── archive/               # older planning notes, kept for the record
+│   ├── source-audit.md        # which sources appear on each copy and how they are credited
 │   └── images/                # the icon and screenshots for this README
 │
 │   made when you run it (not in the repo):
 ├── data/                      # saved filings, findings, news, short volume and interest, frames
 ├── logs/                      # what the daily check printed
-├── notes/                     # the Markdown notes, unless NOTES_FOLDER in .env says otherwise
+├── notes/                     # default folder for Markdown notes
 ├── public/                    # --public: the copy for a public website
+├── site/                      # complete public site, including credits and media
 ├── dashboard.html             # the page you open
 └── .env                       # your SEC contact and keys
 ```
@@ -527,11 +543,16 @@ argus-crawler/
 - [x] A Mac notification when a new high-strength finding turns up
 - [x] Short interest from FINRA (twice a month), kept separate from daily short volume
 - [x] Economy data from FRED, fetched fresh each time through a local server and never saved
-- [x] A public copy of the dashboard, ready for Vercel (without FINRA or FRED data)
+- [x] A public copy of the dashboard (without FINRA or FRED data)
 - [x] An insider tape, a findings-by-week heatmap, a data coverage table and a Jump to… bar
 - [x] Ask in plain words, ready-made workflows, coverage cards, calculators and two games on real filed data
 - [x] Read-only access for AI assistants through MCP
-- [ ] Put it online (needs your Vercel account: see docs/public-site.md)
+- [x] 2026-12-14. Combined the company tabs, grouped research pages and made the watchlist fold away.
+  Workspace uses the system font (SF Pro on Apple devices). The rest uses Inter.
+- [x] 2026-12-14. Cut the page size by sharing saved data and drawing panels as you open them.
+  Fixed the count of findings where sources line up in Cortex and kept Live crawl labels on its own page.
+- [x] 2026-12-14. Checked source credits, linked GDELT and added the landing page, public dashboard and licences.
+- [ ] Publish the site when the owner says it's ready.
 - [ ] Fill in news for every company (GDELT often turns requests away, so it fills in slowly; `--news` catches up)
 
 Built with Python and requests. The dashboard is plain HTML, CSS and JavaScript.

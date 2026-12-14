@@ -1,7 +1,9 @@
 # Plan: next stages of the SEC crawler
 
 Written 2026-12-07. Every data source below was checked against its official docs **and** a real response, not guessed.
-Nothing here is built yet. Each stage ends the same way: run it for real, show the output, commit, stop.
+**2026-12-14.** Stages A through I have working implementations. The proposals below record the original
+design. FRED runs in memory, both FINRA feeds stay private and company details share one tab row.
+See [the walkthrough](how-it-works.md) and [source audit](source-audit.md) for current behavior.
 
 ## Applies to every stage
 

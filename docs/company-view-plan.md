@@ -1,5 +1,7 @@
 # One company view and two research groups: implementation plan
 
+**2026-12-14.** Implemented. The watchlist folds away, company pages have one row of tabs and old research links redirect. The final public layout has 11 tabs. The checklist below records the original plan.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A company page has one row of tabs instead of tabs inside tabs. The watchlist becomes a slim side list that you can fold away. The five research pages (Study, Backtest, Replay, Paper, Predictions) sit in two clear groups under Research.
@@ -109,7 +111,7 @@
 
 - [ ] **Step 1: Write the failing tests** in `tests/test_routes.py`. Each test loads `routes.js` with `require` in node and checks:
   - `test_company_tabs_private`: the 14 keys, in the order above.
-  - `test_company_tabs_public`: the same list without `shorts` and `paper` (12 keys).
+  - `test_company_tabs_public`: the same list without `risk`, `shorts` and `paper` (11 keys).
   - `test_redirects`: every pair in the redirect list above.
   - `test_redirect_ignores_others`: `#company/NVDA`, `#research`, `#research/past/study` and `#lab/dcf` → `null`.
   - `test_groups_cover_inner`: every sub key in `GROUPS` has an `INNER` entry, and `live.private` is true.

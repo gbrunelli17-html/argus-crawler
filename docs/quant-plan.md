@@ -1,5 +1,7 @@
 # Quant plan: from "describe what happened" to a small research lab
 
+**2026-12-14.** The redesign, news checks, price history, statistics, event study and simulated account are implemented. Research now groups past data separately from live simulations, including Arena. The design below is historical. See [current design](design-system.md) and [review status](IMPORTANT-REVIEW.md) for changes and open issues.
+
 Written 2026-12-11 on the `quant` branch, before any code. **The owner approved it on 2026-12-11 and took all six
 recommendations in section 0. Stage 1 Step A started the same day.**
 

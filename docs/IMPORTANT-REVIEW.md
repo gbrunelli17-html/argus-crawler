@@ -145,7 +145,7 @@ P&L from total economic P&L.
 
 ### 7. Frontend cleanup, weight, and duplicate interface models
 
-**Status:** 2026-12-14. `lineChart._cleanups` runs on route changes. After `8f88335` and `cb8c389`, reported sizes were 11.7 MB private and 8.2 MB public. Navigation is planned in [the company view plan](company-view-plan.md).
+**Status:** 2026-12-14. `lineChart._cleanups` runs on route changes. After `8f88335` and `cb8c389`, reported sizes were 11.7 MB private and 8.2 MB public. The [company view plan](company-view-plan.md) is implemented. One tab row replaces nested tabs, and Research groups past data separately from live simulations. Public pages omit the price controls (`f480f28`).
 
 `dashboard/static/site.js`, `lineChart()`/`route()`; `dashboard/site.py`; `page.py`; `dashboard/workspace.py`:
 

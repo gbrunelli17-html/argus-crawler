@@ -8,9 +8,14 @@ python3 publish.py --build
 ```
 
 This rebuilds the dashboard offline from saved data. It replaces the ignored `site/` directory with a landing
-page, `app/index.html`, `credits/index.html` and, when available, a copy of `data/video/argus-promo-public.mp4`.
-Check the video separately. The privacy gate scans text, not video frames or audio. A temporary landing page
-means the front-end module is missing. The build compares all nonempty local `.env` values when that file exists.
+page from `dashboard/landing.py`, the filtered dashboard in `app/` and source credits in `credits/`.
+Keep the whole folder together. The credits include the TradingView notice and the licences for
+Lightweight Charts, uPlot and Inter. The dashboard by itself leaves those texts out.
+
+If the public video is available, the build copies it and its optional poster to `media/` as
+`argus-promo.mp4` and `argus-promo.jpg`. The gate rejects symlinks, checks text files and compares both
+media files byte for byte with the originals in `data/video/`. Review the images and audio separately.
+The build compares all nonempty local `.env` values when that file exists.
 Use the owner's checkout with those settings for the final check. A match stops publication.
 
 Only when the owner runs the upload or says “go live”, `python3 publish.py --upload --yes` rebuilds and checks
@@ -34,6 +39,9 @@ differences:
 | Predictions, simulated accounts and price-based research | Local research only |
 | Auto-refresh | a public page doesn't run checks |
 
+The public company page has 11 tabs. Price and risk, Short selling and the simulated account stay private.
+The public Workspace shows the findings timeline without price controls.
+
 Because FINRA findings are left out, the "several sources lined up" scores are worked out without them, so a few
 companies can score lower than on your own copy.
 
@@ -42,12 +50,14 @@ interest labels). If it finds any, it stops and saves nothing. Filings that just
 brokers, so Robinhood's risk factors mention it) are fine: that's SEC filing text.
 
 `public/` is git-ignored, so the built page never goes into the repo. `python3 check_public.py` builds it and
-checks it again for anything private (a `.env` value, a personal email, a `/Users/` path, FINRA, FRED, the Run
+checks it again for anything private (a `.env` value, a personal email, a local home directory, FINRA, FRED, the Run
 panel). It never uploads or pushes anything.
 
-## What the public page contains, source by source
+## Selected sources
 
-| Source | On the public page | Terms, as checked on 2026-12-07 |
+See the [source audit](source-audit.md) for the full inventory and the December 14 follow-up.
+
+| Source | On the public page | Reuse notes |
 | --- | --- | --- |
 | BLS | monthly CPI-U, unemployment, nonfarm payrolls and final-demand PPI on both copies | US public domain |
 | Treasury Fiscal Data | daily public debt and Treasury cash balance on both copies | US public domain |

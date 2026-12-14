@@ -209,20 +209,24 @@ changed: whoever changes a rule raises its number in `RULE_VERSIONS`.
 
 ## 8. Drawing the dashboard
 
-**Files:** `argus_crawler.py` `write_dashboard()`, and the `dashboard/` folder.
+The crawler calls `page.py`'s `write_dashboard()`. It puts the data, scripts and styles in one HTML file.
 
-- `dashboard/view.py` draws every chart as SVG (shapes written as text), plus the overview cards and each
-  company's deep dive.
-- `dashboard/template.py` is the page itself: the HTML, CSS and JavaScript, the spider animation and the live
-  crawl.
-- `dashboard/settings.py` adds the Settings drawer, pop-out windows and pins. Your choices are saved in the
-  browser only (`localStorage`), never in a file.
-- `dashboard/tape.py`, `heatmap.py`, `coverage.py` and `command_bar.py` each draw one part of the page (the insider
-  tape, findings by week, data coverage, and the Jump to… bar). Each file holds its own HTML, CSS and
-  JavaScript, so you can read one feature from top to bottom in one place.
+- `dashboard/site_data.py` builds the data for the selected copy. `dashboard/site.py` builds the page.
+  The browser draws findings, company details and filings as you open them. Run `python3 tools/page_weight.py`
+  to see which parts take up space.
+- `dashboard/static/routes.js` lists the company tabs (14 private, 11 public) and groups research by
+  past data and live simulations. It redirects old bookmarks. `dashboard/static/site.js` opens each view.
+- `dashboard/workspace.py` builds the folding watchlist, timeline and findings rail. The private copy
+  adds a price chart. `dashboard/view.py` builds the detailed panels.
+- `dashboard/crawler.py` supplies Live crawl and the filing reader. Cortex counts findings where sources
+  line up by checking the rule field. The crawl only animates number labels while its panel is visible.
+- `dashboard/settings.py` saves settings and pins in the browser.
 
 The result is one file, `dashboard.html`, that opens with no server. With `--serve`, `server.py` also serves it
 at http://127.0.0.1:8000 and adds the fresh FRED numbers.
+
+A separate command, `python3 publish.py --build`, starts with the public copy. It takes counts and examples
+from that copy for `dashboard/landing.py`, adds credits and optional media, then checks [the whole site](public-site.md).
 
 ## 9. The Markdown notes
 
@@ -256,5 +260,5 @@ All in the `if __name__ == "__main__":` blocks at the bottom of `argus_crawler.p
 | change when a rule fires | the numbers at the top of that rule's file, like `CHANGE` in `sources/short_interest.py` |
 | add a new rule | `findings/rules.py` (`build_findings` and `make`), then a test in `tests/` |
 | change a chart | `dashboard/view.py` |
-| change the page layout or colors | `dashboard/template.py` |
+| change the page layout or colors | `dashboard/site.py` and `dashboard/static/site.css` |
 | test without the internet | `python3 -m unittest discover tests -v` (made-up data) and `python3 -m findings` (saved data) |

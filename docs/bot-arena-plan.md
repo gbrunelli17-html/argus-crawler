@@ -1,5 +1,7 @@
 # Bot Arena: implementation plan
 
+**2026-12-14.** Implemented on the private dashboard under Research → Live simulated → Arena. Seven bots in `paper/bots/` use the same simulated engine. `paper/arena.py` separates historical runs from live logs. The checklist below is the original plan.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Several simulated trading bots, each a short written rule set, run on the same paper engine with the same fake $100,000. Each one runs on past data (backtest) and live from its start day. A private Arena page shows them racing each other, SPY and a random bot.

@@ -17,10 +17,10 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   `convergence.py` (independent kinds of source lining up; runs last), `alerts.py` (Mac notification for new high findings), `log.py` (append-only findings log; raise `RULE_VERSIONS` when a rule changes), `__main__.py` (`python3 -m findings`)
 - `dashboard/site.py` + `site_data.py` + `static/` (`site.js`, `routes.js`, `site.css`, `base.css`, `tokens.css`, `web.js`): the site.
   One self-contained `dashboard.html`, hash-routed: hubs Markets, Research (with two grouped pages: `#research/past`
-  for Event study/Backtest/Replay and private `#research/live` for Paper account/Predictions; old `#study`/`#backtest`/
+  for Event study/Backtest/Replay and private `#research/live` for Paper account/Predictions/Arena; old `#study`/`#backtest`/
   `#sim/*`/`#league` addresses redirect via `routes.js`), Data, Tools, Crawler; company pages (`#company/NVDA/risk`)
-  with one row of tabs from `Routes.companyTabs` (14 private, 12 public; Filings and private Paper are outer tabs);
-  Inter font, dark-only palette. `site_data.build` makes one JSON object the pages draw from;
+  with one row of tabs from `Routes.companyTabs` (14 private, 11 public; Filings and private Paper are outer tabs);
+  system font in Workspace (SF Pro on Apple devices), Inter elsewhere, dark only. `site_data.build` makes one JSON object the pages draw from;
   private-only parts (Tiingo stats, study, paper, provider names) only go in when `public` is False
 - `dashboard/design.py` bundles Inter, the shared styles and the web animation for offline use.
 - `dashboard/static/ask.js` uses written rules to filter findings and insider trades from a question on the page.
@@ -49,7 +49,8 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
 - `mcp_server.py`: stdio MCP server, standard library only, read-only tools over `data/*.json` (findings, company,
   insider trades, filings); never imports `sec_crawler` or reads `.env`; FINRA and prices only with `--private`.
   Speaks MCP 2026-07-28 (no handshake, `_meta` version) and 2025-11-25 and earlier (`initialize`); spec checked 2026-12-13
-- `publish.py` builds the public site, checks every text file and handles approved uploads to gh-pages.
+- `dashboard/landing.py` draws the public home page. `publish.py` assembles `site/` (home, app, credits and optional media),
+  checks all text and compares media with the originals before any approved upload to gh-pages. See [source audit](docs/source-audit.md).
 - `tools/page_weight.py` reports page sizes before and after gzip and shows which parts take up space.
 - `tools/us_dots.py`: run by hand; turns Natural Earth's public-domain state outlines into `dashboard/static/us-dots.json`
   (the Data page's agents map; the one committed JSON). Companies' states: `state`/`city` from the SEC submissions
