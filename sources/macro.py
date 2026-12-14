@@ -172,6 +172,38 @@ def fetch_recession(say=print):
 
 
 # ---------------------------------------------------------------------------------------------------------------
+# The fed funds rate by month, for the "insider selling by rate direction" workflow (private, live, never saved).
+RATES_FROM = "2023-01-01"   # a little before the insider data sets' first quarter (2023q4), so its first month has a "before"
+STEADY = 0.05               # a month's average within 0.05 points of the month before counts as steady
+
+
+def rate_regimes(points, steady=STEADY):
+    """[[month, average, direction]] from monthly averages [(date, value)]: "rising" or "falling" when the month's
+    average moved more than `steady` points from the month before, else "steady". The first month has no month
+    before it, so it's left out rather than guessed."""
+    out = []
+    for (_, before), (d, v) in zip(points, points[1:]):
+        move = v - before
+        out.append([d[:7], round(v, 3), "rising" if move > steady else "falling" if move < -steady else "steady"])
+    return out
+
+
+def fetch_rates(say=print):
+    """{"status", "months": [[month, average, direction]], "fetched"}: FRED's DFF averaged by month since RATES_FROM.
+    In memory only; never raises; the key is never in a message."""
+    key = os.environ.get("FRED_API_KEY", "").strip()
+    if not key:
+        return {"status": "no key", "months": []}
+    try:
+        pts = observations(_get("series/observations", key, series_id="DFF", observation_start=RATES_FROM,
+                                frequency="m", aggregation_method="avg"))
+        return {"status": "ok", "months": rate_regimes(pts), "steady": STEADY, "fetched": datetime.now().isoformat(timespec="seconds")}
+    except Exception as e:
+        say(f"  FRED rates not fetched: {type(e).__name__}")
+        return {"status": "failed", "months": []}
+
+
+# ---------------------------------------------------------------------------------------------------------------
 # FRED's release calendar for the Calendar page (private, live, never saved). The ids were read from a real
 # releases/dates answer on 2026-12-12. include_release_dates_with_no_data=true is what returns future dates.
 RELEASES = {50: "Employment Situation (jobs report)", 10: "Consumer Price Index", 46: "Producer Price Index",

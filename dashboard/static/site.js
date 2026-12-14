@@ -188,7 +188,7 @@ const HUBS = {
     note: () => spyLine ? `The line: SPY's last ${Math.min(160, spyLine.length)} closes` : "The line: findings per week" },
   research: { title: "Research", line: "What each check found, and what came after.", tint: "200 190 245", corner: [.08, .95], seed: 8, vals: () => weekly,
     subs: [["Daily note", "#notes", "Each check's new findings", 20, 42], ["Findings library", "#library", `All ${D.findings.length} findings`, 50, 44], ["Event study", "#study", "What followed each kind", 80, 41],
-      ["Filing reader", "#reader", "Drop a filing, the spider reads it", 23, 66], ["Chart of the day", "#chart", "One chart, one sentence", 50, 76], ["Insider history", "#insiders", "Every saved buy and sale", 78, 66], ["Ask the crawler", "#ask", "A question in plain words", 50, 92]],
+      ["Filing reader", "#reader", "Drop a filing, the spider reads it", 23, 66], ["Chart of the day", "#chart", "One chart, one sentence", 50, 76], ["Insider history", "#insiders", "Every saved buy and sale", 78, 66], ["Ask the crawler", "#ask", "A question in plain words", 35, 92], ["Workflows", "#workflows", "Three ready-made questions", 65, 92]],
     note: () => "The line: findings per week" },
   data: { title: "Data", line: "Where every number comes from, and how much of it is saved.", tint: "245 215 160", corner: [.1, .1], seed: 11, vals: () => filedPerDay().length > 1 ? filedPerDay() : weekly,
     note: () => filedPerDay().length > 1 ? `The line: SEC filings saved per day, the last ${D.web.days} days` : "The line: findings per week",
@@ -931,7 +931,7 @@ document.addEventListener("submit", e => { const f = e.target.closest("form[data
   const v = $("#" + f.dataset.ask).value.trim(); if (v) location.hash = "#ask/" + encodeURIComponent(v); });
 page("ask", "research", (...parts) => {
   const q = parts.join("/"), html0 = head(crumbOf("research", "Ask the crawler"), "Ask the crawler", "Ask in plain words; it shows what it understood before it shows anything else.") + askBox(q);
-  if (!q.trim()) return { title: "Ask the crawler", html: html0 };
+  if (!q.trim()) return { title: "Ask the crawler", html: html0 + `<p class="src">Or open a ready-made question: <a href="#workflows">Workflows</a>.</p>` };
   const { f, chips, ignored } = Ask.parse(q, ASK_CTX), r = Ask.run(f, D);
   const chipHtml = `<div class="chips understood"><span class="cap">Understood</span>${chips.length ? chips.map(([k, l]) => `<span class="chip"><i>${k}</i> ${esc(l)}</span>`).join("") : `<span class="note">nothing it knows: showing no filter</span>`}
     ${ignored.length ? `<span class="note">Not used: ${ignored.map(esc).join(", ")}</span>` : ""}</div>`;
@@ -946,6 +946,146 @@ page("ask", "research", (...parts) => {
         ${r.findings.length ? `<ul class="rows find-rows">${fRows}</ul>` : missing("No findings match.")}`)
     + legal("Saved findings and SEC Form 4 trades only; a trade's value is shares × price as filed. Matching is by written rules, word by word.");
   return { title: "Ask the crawler", html };
+});
+// ===================== Workflows: three ready-made questions, each answered from saved data =====================
+// Each one says how it was worked out and what it can't say. Timing lining up is never read as one thing causing another.
+const dayDiff = (a, b) => Math.round((Date.parse(a + "T12:00:00Z") - Date.parse(b + "T12:00:00Z")) / 864e5);
+const WINDOW = 10;   // days either side of a report
+function aroundReports() {
+  // every finding against its company's nearest 10-Q or 10-K: how many days after (+) or before (−) it was filed
+  const out = { by: {}, rows: [], fromReport: 0, outside: 0, noReports: 0 };
+  for (let o = -WINDOW; o <= WINDOW; o++) out.by[o] = 0;
+  for (const f of D.findings) {
+    if (f.rep) { out.fromReport++; continue; }
+    const reps = D.reports?.[f.t] || [];
+    if (!reps.length) { out.noReports++; continue; }
+    const near = reps.map(([d, form]) => ({ d, form, off: dayDiff(f.d, d) })).sort((a, b) => Math.abs(a.off) - Math.abs(b.off))[0];
+    if (Math.abs(near.off) > WINDOW) { out.outside++; continue; }
+    out.by[near.off]++; out.rows.push({ f, ...near });
+  }
+  const sum = test => out.rows.filter(r => test(r.off)).length;
+  out.before = sum(o => o < 0); out.on = sum(o => o === 0); out.after = sum(o => o > 0);
+  return out;
+}
+function offsetBars(by) {
+  // one bar per day from 10 before to 10 after; the report's own day amber, the rest gray
+  const W = 1200, H = 190, n = 2 * WINDOW + 1, bw = (W - 40) / n, top = Math.max(1, ...Object.values(by));
+  const bars = Object.entries(by).map(([o, v]) => { o = +o; const h = (H - 40) * v / top, x = 20 + (o + WINDOW) * bw;
+    return `<rect class="${o === 0 ? "on" : "ob"}" x="${(x + 2).toFixed(1)}" y="${(H - 22 - h).toFixed(1)}" width="${(bw - 4).toFixed(1)}" height="${Math.max(h, v ? 1 : 0).toFixed(1)}"><title>${o === 0 ? "On the report's day" : `${Math.abs(o)} day${Math.abs(o) === 1 ? "" : "s"} ${o < 0 ? "before" : "after"}`}: ${v} finding${v === 1 ? "" : "s"}</title></rect>
+      ${v ? `<text class="ov" x="${(x + bw / 2).toFixed(1)}" y="${(H - 27 - h).toFixed(1)}">${v}</text>` : ""}`; }).join("");
+  const tick = (o, l, a = "middle") => `<text class="ot" text-anchor="${a}" x="${(a === "start" ? 20 : a === "end" ? W - 20 : 20 + (o + WINDOW + .5) * bw).toFixed(1)}" y="${H - 6}">${l}</text>`;
+  return `<svg class="offbars" viewBox="0 0 ${W} ${H}" role="img" aria-label="Findings by day, from ${WINDOW} days before a report to ${WINDOW} after">
+    <line class="base" x1="20" x2="${W - 20}" y1="${H - 22}" y2="${H - 22}"/>${bars}${tick(-10, "10 days before", "start")}${tick(-5, "5")}${tick(0, "report filed")}${tick(5, "5")}${tick(10, "10 days after", "end")}</svg>`;
+}
+const WF = {
+  reports: {
+    title: "Before and after each report", short: "Findings around each 10-Q and 10-K",
+    figure: () => { const a = aroundReports(); return [`${a.before} · ${a.after}`, `findings in the ${WINDOW} days before a report · in the ${WINDOW} days after`]; },
+    page() {
+      const a = aroundReports(), kinds = {};
+      a.rows.forEach(r => { const k = kinds[r.f.kind] ||= [0, 0, 0]; k[r.off < 0 ? 0 : r.off === 0 ? 1 : 2]++; });
+      const firstF = D.findings.map(f => f.d).sort()[0], allReps = Object.values(D.reports || {}).flat().map(r => r[0]).sort();
+      const rows = a.rows.sort((x, y) => y.f.d.localeCompare(x.f.d)).map(r => `<li class="click" data-go="#company/${r.f.t}/findings"><span class="d">${fmt.day(r.f.d)}</span>
+        <span class="t"><b>${r.f.t}</b> · ${esc(r.f.title)}. <span class="note">${r.off === 0 ? "the day" : `${Math.abs(r.off)} day${Math.abs(r.off) === 1 ? "" : "s"} ${r.off < 0 ? "before" : "after"}`} its ${r.form} of ${fmt.day(r.d)}</span></span>${strength(r.f.s)}</li>`).join("");
+      return head(crumbOf("research", `<a href="#workflows">Workflows</a> / Reports`), "Before and after each report",
+        `Every finding set against its company's nearest quarterly (10-Q) or annual (10-K) report: was it dated in the ${WINDOW} days before it, on the day, or in the ${WINDOW} days after?`) +
+        kfs([[`${WINDOW} days before`, `<b class="kfig">${a.before}</b>`], ["On the report's day", `<b class="kfig">${a.on}</b>`], [`${WINDOW} days after`, `<b class="kfig">${a.after}</b>`],
+          ["Further from any report", a.outside], ["Made from the report itself (left out)", a.fromReport], ["Company with no saved report", a.noReports]]) +
+        `<div class="block">${offsetBars(a.by)}<p class="src">Days counted on the calendar. Findings made from a report (its numbers, its risk factors) are left out: they land on its day by construction.</p></div>
+        <div class="section-head"><h2 class="display d2">By kind</h2></div>
+        ${Object.keys(kinds).length ? `<table><thead><tr><th>Kind</th><th class="n">Before</th><th class="n">On the day</th><th class="n">After</th></tr></thead><tbody>${Object.entries(kinds).sort((x, y) => (y[1][0] + y[1][1] + y[1][2]) - (x[1][0] + x[1][1] + x[1][2]))
+          .map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${v[0]}</td><td class="n">${v[1]}</td><td class="n">${v[2]}</td></tr>`).join("")}</tbody></table>` : missing("No findings fall within ten days of a saved report.")}
+        <div class="section-head"><h2 class="display d2">The findings</h2><span class="note">${a.rows.length}, newest first</span></div>
+        ${a.rows.length ? `<ul class="rows find-rows">${rows}</ul>` : ""}` +
+        legal(`Saved findings (from ${firstF ? fmt.day(firstF) + " " + firstF.slice(0, 4) : "–"}) and the 10-Q and 10-K filings the crawler saved (${allReps.length}, from ${allReps[0] ? allReps[0].slice(0, 4) : "–"}). Amended reports don't count as new ones.`,
+          "Timing overlap, not cause: a finding near a report isn't explained by it.");
+    } },
+  outliers: {
+    title: "Sector outliers this quarter", short: "Far from the middle of their own sector",
+    figure: () => { const o = sectorOutliers(); return [String(o.rows.length), `outliers among ${o.cos} companies, on ${SECT_MEASURES.length} measures`]; },
+    page() {
+      const o = sectorOutliers();
+      const rows = o.rows.map(r => `<div class="block ol"><h3><a href="#company/${r.t}/peers">${r.t}</a> · ${esc(r.measure)}</h3>
+        <p class="note">${r.v.toFixed(1)}% against a ${esc(r.sector)} middle of ${r.med.toFixed(1)}%: ${r.z.toFixed(1)} typical spreads ${r.v > r.med ? "above" : "below"}.${r.wide ? ` Higher than ${r.wide}% of every large company ($1B+ quarterly revenue).` : ""}</p>
+        ${strip(r.vals, r.v, `${r.measure}, ${r.sector}`, r.vals.length)}</div>`).join("");
+      return head(crumbOf("research", `<a href="#workflows">Workflows</a> / Sector outliers`), "Sector outliers this quarter",
+        `Each company's last four quarters against the others in its sector, on ${SECT_MEASURES.length} measures. An outlier is more than three typical spreads from its sector's middle.`) +
+        kfs([["Outliers", `<b class="kfig">${o.rows.length}</b>`], ["Companies counted", o.cos], ["Newest quarters ending", o.span], ["Sectors with too few companies", o.small.join(", ") || "none"]]) +
+        `<details class="formula"><summary>How "a typical spread" is measured</summary><p class="note">The middle is the sector's median. The typical spread is the median distance from it, times 1.4826 (so it matches a standard deviation when values are bell-shaped), and one extreme company can't stretch it. A sector needs ${OUT_MIN} companies with the measure; a company counts only if its newest quarter ended within ${OUT_RECENT} days of the newest one saved.</p></details>
+        ${o.rows.length ? rows : missing("No company is that far from its sector's middle on any of the measures.")}` +
+        legal("Quarterly numbers from the SEC's XBRL data (company facts), as filed. The wider ranking: SEC frames, every company with $1B+ quarterly revenue.", "An outlier is a description, not a judgement.");
+    } },
+  rates: {
+    title: "Insider selling and the rate's direction", short: "Months the fed funds rate rose, fell or held", private: true,
+    figure: () => { const m = D.insiderMonths?.months || []; return [String(m.length), `whole months of insider trades saved${PRIVATE ? "; the rate's direction from FRED, live" : ""}`]; },
+    page() {
+      const top = head(crumbOf("research", `<a href="#workflows">Workflows</a> / Rates`), "Insider selling and the rate's direction",
+        "Open-market insider sales at the watched companies, month by month, set beside whether the fed funds rate was rising, falling or steady that month.");
+      if (!PRIVATE) return top + privateOnly("The rate comes from FRED, asked live by your own copy (python3 sec_crawler.py --serve) and never saved.");
+      return top + `<div id="wfRates">${ratesBody()}</div>` + legal("Insider trades: SEC Form 4 (the SEC's insider data sets for the last 12 quarters, then every Form 4 saved since; never a complete history). Rate: FRED series DFF, averaged by month, live, not saved.",
+        "Timing overlap, not cause: months line up on a calendar, nothing more.");
+    } },
+};
+const OUT_MIN = 5, OUT_RECENT = 120, OUT_Z = 3;
+const PLACE_KEY = { "Revenue growth, last 4 quarters vs the 4 before": "growth", "Operating margin": "op_margin", "Net margin": "net_margin" };
+function sectorOutliers() {
+  // the newest quarter end saved anywhere; companies whose own newest quarter is much older aren't "this quarter"
+  const ends = D.cos.map(c => QS(c.t)["Revenue"]?.slice(-1)[0]?.[0]).filter(Boolean).sort(), newest = ends[ends.length - 1];
+  const fresh = c => { const e = QS(c.t)["Revenue"]?.slice(-1)[0]?.[0]; return e && newest && dayDiff(newest, e) <= OUT_RECENT; };
+  const cos = D.cos.filter(fresh), rows = [], small = new Set();
+  for (const sector of D.sectors) {
+    const inS = cos.filter(c => c.sector === sector);
+    for (const [measure, fn] of SECT_MEASURES) {
+      const vals = inS.map(c => [c.t, fn(QS(c.t))]).filter(([, v]) => v != null && isFinite(v));
+      if (vals.length < OUT_MIN) { if (inS.length) small.add(sector); continue; }
+      const med = median(vals.map(v => v[1])), spread = 1.4826 * median(vals.map(v => Math.abs(v[1] - med)));
+      if (!spread) continue;
+      vals.forEach(([t, v]) => { const z = Math.abs(v - med) / spread;
+        if (z > OUT_Z) { const pl = D.place?.co?.[t]?.measures?.[PLACE_KEY[measure]];
+          rows.push({ t, sector, measure, v, med, z, vals: vals.map(x => x[1]), wide: pl?.pct != null ? Math.round(pl.pct) : null }); } });
+    }
+  }
+  const fe = cos.map(c => QS(c.t)["Revenue"].slice(-1)[0][0]).sort();
+  return { rows: rows.sort((a, b) => b.z - a.z), cos: cos.length, small: [...small], span: fe.length ? `${fmt.day(fe[0])} to ${fmt.day(fe[fe.length - 1])} ${fe[fe.length - 1].slice(0, 4)}` : "–" };
+}
+let ratesLive = null;
+function ratesBody() {
+  if (!ratesLive) return missing("Asking FRED…");
+  if (ratesLive.status !== "ok") return missing(`No data: ${liveWhy(ratesLive)}.`);
+  const dir = Object.fromEntries(ratesLive.months.map(([m, v, d]) => [m, [v, d]]));
+  const months = (D.insiderMonths?.months || []).filter(r => dir[r[0]]).map(r => ({ m: r[0], sales: r[1], n: r[3], rate: dir[r[0]][0], d: dir[r[0]][1] }));
+  if (!months.length) return missing("No month has both saved insider trades and a fed funds average.");
+  const groups = ["falling", "steady", "rising"].map(d => { const g = months.filter(x => x.d === d);
+    return [d, g.length, g.length ? median(g.map(x => x.sales)) : null, g.length ? median(g.map(x => x.n)) : null, g.reduce((s, x) => s + x.sales, 0)]; });
+  // the chart: one bar per month (sales, orange: sales are the "down" colour), the rate as a silver line, and under
+  // each month a gray mark for the rate's direction (a word in the hover, never a colour that could read as a signal)
+  const W = 1200, H = 260, n = months.length, bw = (W - 100) / n, top = Math.max(...months.map(x => x.sales)), rs = months.map(x => x.rate), rLo = Math.min(...rs), rHi = Math.max(...rs);
+  const y = v => 190 - 170 * v / top, ry = v => 190 - 170 * (v - rLo) / ((rHi - rLo) || 1), cx = i => 40 + (i + .5) * bw;
+  const svg = `<svg class="ratebars" viewBox="0 0 ${W} ${H}" role="img" aria-label="Insider sales by month, with the fed funds rate">
+    ${months.map((x, i) => `<rect class="sb" x="${(cx(i) - bw * .38).toFixed(1)}" y="${y(x.sales).toFixed(1)}" width="${(bw * .76).toFixed(1)}" height="${(190 - y(x.sales)).toFixed(1)}"><title>${x.m}: ${compactUsd(x.sales)} of sales (${x.n}); rate ${x.rate.toFixed(2)}%, ${x.d}</title></rect>
+      <text class="dm" x="${cx(i).toFixed(1)}" y="208">${x.d === "rising" ? "▲" : x.d === "falling" ? "▼" : "–"}</text>`).join("")}
+    <polyline class="rl" points="${months.map((x, i) => `${cx(i).toFixed(1)},${ry(x.rate).toFixed(1)}`).join(" ")}"/>
+    <text class="ax" x="4" y="24">${compactUsd(top)}</text><text class="ax rax" x="${W - 4}" y="${ry(rHi) + 4}">${rHi.toFixed(2)}%</text><text class="ax rax" x="${W - 4}" y="${ry(rLo) + 4}">${rLo.toFixed(2)}%</text>
+    ${months.map((x, i) => x.m.endsWith("-01") || i === 0 ? `<text class="ax" x="${cx(i).toFixed(1)}" y="${H - 22}" text-anchor="middle">${x.m.slice(0, 4)}</text>` : "").join("")}
+    </svg><p class="note">Bars: insider sales a month. Line: the fed funds rate, monthly average. Under each month: ▲ rising, ▼ falling, – steady.</p>`;
+  const lo = D.insiderMonths?.left_out || [];
+  return kfs(groups.map(([d, k, med, mn]) => [`Rate ${d} (${k} month${k === 1 ? "" : "s"})`, med == null ? "–" : `<b class="kfig">${compactUsd(med)}</b> <span class="note">middle month, ${Math.round(mn)} sales</span>`])) +
+    `<div class="block">${svg}${lo.length ? `<details class="formula"><summary>${lo.length} trade${lo.length === 1 ? "" : "s"} left out of the sums</summary><p class="note">Each is priced hundreds of times above its company's usual trade price: a slip in the filing, or another share class. Counted, they would swamp every other month.</p><ul class="rows">${lo.map(x => `<li><span class="d">${fmt.day(x.d)} ${x.d.slice(0, 4)}</span><span class="t"><b>${x.t}</b> · filed at ${money(x.price, 0)} a share, against a usual ${money(x.usual, 0)}: ${compactUsd(x.v)} as filed</span><a class="note" href="${esc(x.link)}" target="_blank" rel="noopener">filing ↗</a></li>`).join("")}</ul></details>` : ""}
+    <p class="src">A month counts as rising or falling when its average rate moved more than ${ratesLive.steady} points from the month before. ${months.length} months from ${months[0].m} to ${months[n - 1].m}; the month still running is left out. Middle month = the median, so one huge sale can't set it.</p></div>
+    <p class="src">${FRED_NOTICE} <a href="https://fred.stlouisfed.org/docs/api/terms_of_use.html" target="_blank" rel="noopener">FRED API terms of use</a>. Fetched ${esc(ratesLive.fetched || "")}, kept in memory only.</p>`;
+}
+page("workflows", "research", (k) => {
+  const list = Object.entries(WF).filter(([, w]) => PRIVATE || !w.private);
+  if (k && WF[k]) {   // the rates page opens on the public copy too, to say it is private only
+    const w = WF[k];
+    return { title: w.title, html: w.page(), after: () => {
+      if (k === "rates" && PRIVATE && !ratesLive) live("/api/rates").then(d => { ratesLive = d; const el = $("#wfRates"); if (el) el.innerHTML = ratesBody(); });
+    } };
+  }
+  return { title: "Workflows", html: head(crumbOf("research", "Workflows"), "Workflows", "Three questions the crawler can answer from what it has saved, each worked out the same way every time.") +
+    `<div class="grid3 wf">${list.map(([key, w]) => { const [fig, cap] = w.figure();
+      return `<a class="pnl wf-card" href="#workflows/${key}"><h3>${esc(w.title)}</h3><div class="fig">${esc(fig)}</div><p>${esc(cap)}</p><span class="act">Open</span></a>`; }).join("")}</div>` +
+    `<p class="src">Or ask your own question: <a href="#ask">Ask the crawler</a>.</p>` };
 });
 // ===================== Data =====================
 const statusWord = s => ({ ok: "ok", partly: "partly", failed: "failed", "key missing": "key missing", "not fetched": "not fetched" }[s] || s || "unknown");
@@ -1420,7 +1560,7 @@ page("method", "about", () => ({ title: "Methodology", html: head("About / Metho
 
 // ===================== search palette and keys =====================
 function palette() {
-  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask the crawler": "#ask", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
+  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask the crawler": "#ask", Workflows: "#workflows", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
     Sources: "#sources", Coverage: "#coverage", Filings: "#filings", "Risk and correlation": "#lab/risk", "Drawdown and volatility": "#lab/drawdown", "Position size": "#lab/size", "Compare from 100": "#lab/compare", "Paper account": "#sim/paper", Replay: "#sim/replay", League: "#league", Crawler: "#crawler", Methodology: "#method", ...(PRIVATE ? { Prices: "#data/prices" } : {}) };
   const ITEMS = [...Object.entries(PAGES_LIST).map(([l, h]) => ({ g: "Pages", label: l, right: "", go: h })),
     ...D.cos.map(c => ({ g: "Companies", label: c.name, right: c.t, go: "#company/" + c.t })),

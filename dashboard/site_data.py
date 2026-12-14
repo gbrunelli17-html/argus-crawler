@@ -80,11 +80,75 @@ def placement(frames_cache, companies_saved):
     return {"co": co, "pools": {k: v for k, v in pools.items() if k in used}}
 
 
-def findings_list(found):
+REPORT_FORMS = ("10-Q", "10-K")   # the quarterly and annual reports; amendments (10-Q/A) correct one, they aren't new
+
+
+def report_dates(filings):
+    """{ticker: [[date, form]]}: the days each company filed a 10-Q or 10-K, oldest first, from the saved filings.
+    The "before vs after each report" workflow lines findings up against these days."""
+    out = {}
+    for f in filings:
+        if f.get("form") in REPORT_FORMS and f.get("date"):
+            out.setdefault(f.get("ticker"), set()).add((str(f["date"])[:10], f["form"]))
+    return {t: [list(x) for x in sorted(v)] for t, v in out.items()}
+
+
+def _from_report(link, accessions):
+    """True when a finding's link points into a 10-Q or 10-K (its accession number, dashes taken out, is in the
+    link). Those findings were made FROM the report, so they land on its day by construction."""
+    return any(a in link for a in accessions)
+
+
+def findings_list(found, filings=()):
+    reps = {f["accession"].replace("-", "") for f in filings if f.get("form", "").split("/")[0] in REPORT_FORMS and f.get("accession")}
     return [{"rule": f["rule"], "title": RULE_TITLES.get(f["rule"], f["rule"]), "kind": KIND_NAMES.get(KIND.get(f["rule"], "F")),
              "t": f["ticker"], "d": str(f["date"])[:10], "pub": f.get("public_at"), "s": f["strength"],
              "text": f.get("text", ""), "link": f.get("link", ""), "why": f.get("strength_why", ""),
-             "nums": f.get("numbers", [])[:5]} for f in found]
+             "nums": f.get("numbers", [])[:5], **({"rep": 1} if _from_report(f.get("link", ""), reps) else {})} for f in found]
+
+
+PRICE_OFF = 500  # a trade priced over 500 times its company's middle trade price: a slip (or another share class)
+
+
+def insider_months(history, filings, today):
+    """{"months": [[month, sales $, buys $, sales, buys]], "left_out": [...], "from": month}: open-market insider
+    trades (Form 4 codes S and P) at the watched companies, added up by the month they were traded. From the SEC's
+    insider data sets (sources/insider_history.py, its last 12 quarters) plus every Form 4 saved since; a filing in
+    both is counted once (same accession number). Months start with the data sets' first quarter, and the month
+    still running is left out, so every month shown is whole. Never a complete history.
+    A trade priced hundreds of times above its company's usual price (one filing lists about $1,000,000 a share
+    where the rest say about $1,000) would swamp every other month: it's left out of the sums and listed with its
+    link, never "fixed". Low prices aren't checked: splits and other share classes make them real."""
+    by_acc = dict((history or {}).get("filings") or {})
+    for f in filings:
+        if f.get("form") == "4" and f.get("accession"):
+            by_acc[f["accession"]] = f
+    first_q = ((history or {}).get("quarters") or [None])[0]
+    start = f"{first_q[:4]}-{(int(first_q[-1]) - 1) * 3 + 1:02d}" if first_q else "0000-00"
+    this_month, trades = today.isoformat()[:7], []
+    for f in by_acc.values():
+        for x in (f.get("insider") or {}).get("txs", []):
+            day = str(x.get("date", ""))[:7]
+            if x.get("code") in ("S", "P") and len(day) == 7 and start <= day < this_month and x.get("value"):
+                trades.append((f, x, day))
+    prices = {}
+    for f, x, _ in trades:
+        if x.get("price"):
+            prices.setdefault(f.get("ticker"), []).append(abs(x["price"]))
+    usual = {t: sorted(v)[len(v) // 2] for t, v in prices.items()}
+    months, left_out = {}, []
+    for f, x, day in trades:
+        mid, px = usual.get(f.get("ticker")), abs(x.get("price") or 0)
+        if mid and px and px > mid * PRICE_OFF:
+            left_out.append({"t": f.get("ticker"), "d": str(x["date"])[:10], "price": px, "usual": mid,
+                             "v": round(abs(x["value"])), "link": f.get("link", "")})
+            continue
+        m = months.setdefault(day, [0.0, 0.0, 0, 0])
+        side = 0 if x["code"] == "S" else 1
+        m[side] += abs(x["value"])
+        m[side + 2] += 1
+    return {"months": [[k, round(v[0]), round(v[1]), v[2], v[3]] for k, v in sorted(months.items())],
+            "left_out": sorted(left_out, key=lambda r: -r["v"]), "from": start if first_q else None}
 
 
 def stats(prices, tickers):
@@ -314,7 +378,8 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
         "public": public, "made": date.today().isoformat(),
         "sectors": sector_order,
         "cos": companies(found, companies_saved, sector_of, filings),
-        "findings": findings_list(found),
+        "findings": findings_list(found, filings),
+        "reports": report_dates(filings),                                               # SEC: public
         "kinds": KIND_NAMES,
         "stories": stories(outside.get("news"), outside.get("headlines"), filings, list(companies_saved), public),
         "q": quarters(companies_saved),
@@ -332,6 +397,7 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
                    # every FOMC meeting from a year back to the end of the published schedule (sources/schedules.py)
                    "fomc": [e for e in schedules.events(date.today() - timedelta(days=365), date.today() + timedelta(days=800), private=False)
                             if e.get("kind") == "fed"]}
+    data["insiderMonths"] = insider_months(outside.get("insider_history"), filings, date.today())   # SEC Form 4: public
     data["kpis"] = kpis(filings, found, data["q"], data["stories"], date.today())
     if not public:
         data["names"] = {"px": "Tiingo", "news": "Finnhub",   # the providers' names: private copy only (site.js)

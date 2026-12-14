@@ -12,7 +12,7 @@ lock (data/crawler.lock) still means two checks never run at once. What it print
 
 Safety:
   - Only this computer can reach it (127.0.0.1), not others on your Wi-Fi.
-  - It serves the dashboard, /api/economy, /api/recession, /api/release-dates (FRED, in memory only) and /api/run. Nothing else in the folder (like .env).
+  - It serves the dashboard, /api/economy, /api/recession, /api/rates, /api/release-dates (FRED, in memory only) and /api/run. Nothing else in the folder (like .env).
   - The FRED key stays here. The page gets the numbers, never the key.
   - The Run buttons only take requests from this page: another website open in your browser can't press them
     (the request must come from this address, and carry a random token only this page can read).
@@ -65,6 +65,11 @@ def economy():
 def recession():
     """Recession watch: four measures with their history since 1990 (sources/macro.py)."""
     return _hold("recession", lambda: macro.fetch_recession(say=lambda msg: print(msg)))
+
+
+def rates():
+    """The fed funds rate by month and its direction (sources/macro.py), for the rates workflow."""
+    return _hold("rates", lambda: macro.fetch_rates(say=lambda msg: print(msg)))
 
 
 def release_dates():
@@ -289,6 +294,8 @@ def make_handler(dashboard, port, runner=None):
                 return self.send(200, json.dumps(economy()).encode(), "application/json")
             if path == "/api/recession":
                 return self.send(200, json.dumps(recession()).encode(), "application/json")
+            if path == "/api/rates":
+                return self.send(200, json.dumps(rates()).encode(), "application/json")
             if path == "/api/release-dates":
                 return self.send(200, json.dumps(release_dates()).encode(), "application/json")
             if path == "/api/schedule" and runner:

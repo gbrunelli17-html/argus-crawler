@@ -217,3 +217,19 @@ form.ask .note a { color: var(--link); }
 .chips.understood { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: var(--s6, 32px); }
 .chips.understood .chip { border: 1px solid var(--rule2); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
 .chips.understood .chip i { font-style: normal; color: var(--muted); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+/* Workflows (Research): three panels that open a ready view; the figure leads, the action line grows on hover */
+.wf .wf-card { display: block; color: var(--text); text-decoration: none; }
+.wf .wf-card .fig { font-variant-numeric: tabular-nums; }
+.wf .wf-card .act { margin-top: var(--s4); }
+.wf .wf-card:hover .act::after, .wf .wf-card:focus-visible .act::after { width: 64px; }
+.kf .kfig { font-size: 26px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+/* findings by day around a report: gray bars, the report's own day amber (the one highlight) */
+.offbars, .ratebars { width: 100%; height: auto; display: block; margin: var(--s4) 0 var(--s2); }
+.offbars .ob { fill: var(--muted); opacity: .5; } .offbars .on { fill: var(--amber); }
+.offbars .base { stroke: var(--rule2); } .offbars .ov { fill: var(--muted); font-size: 11px; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.offbars .ot { fill: var(--faint); font-size: 11px; }
+/* insider sales by month: sales in the sales colour, the rate a silver line, direction marks in gray */
+.ratebars .sb { fill: var(--down); opacity: .75; } .ratebars .rl { fill: none; stroke: var(--silver); stroke-width: 1.6; }
+.ratebars .dm { fill: var(--faint); font-size: 9px; text-anchor: middle; } .ratebars .ax { fill: var(--faint); font-size: 11px; } .ratebars .rax { text-anchor: end; }
+.block.ol { border-top: 1px solid var(--rule); padding-top: var(--s4); margin-top: var(--s5); }
+.block.ol h3 a { color: inherit; }
