@@ -270,9 +270,10 @@ def render(data):
 
 CSS = r"""
   /* ---- Argus Workspace (dashboard/workspace.py) ---- */
-  /* The owner asked for no monospace in the Workspace: inside it, "mono" means Inter, with equal-width digits so
-     number columns still line up. */
-  .ws { --mono: var(--font); font-variant-numeric: tabular-nums; border:1px solid var(--rule); border-radius:10px; background:var(--bg); overflow:hidden; box-shadow:0 12px 40px rgb(0 0 0 / .45); }
+  /* The owner chose Apple's system font (SF Pro on a Mac, the one their chat app uses) for the Workspace, with no
+     monospace: both font names point at it inside .ws, and equal-width digits keep number columns lined up. */
+  .ws { --ws-font: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; --font: var(--ws-font); --mono: var(--ws-font); font-family: var(--ws-font);
+        font-variant-numeric: tabular-nums; border:1px solid var(--rule); border-radius:10px; background:var(--bg); overflow:hidden; box-shadow:0 12px 40px rgb(0 0 0 / .45); }
   .ws-h p { max-width:70ch; }
   html[data-tab="ws"]:not([data-layout="page"]) .ws-h { display:none; }
   html[data-tab="ws"]:not([data-layout="page"]) .ws { margin-top:8px; }
@@ -420,6 +421,8 @@ JS = r"""
     const $ = id => document.getElementById(id);
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
     const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+    // The charts draw text on a canvas, so they get the Workspace's font by name (see .ws in the styles).
+    const WS_FONT = 'system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif';
     const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     const nice = d => { const [y, m, dd] = d.split("-"); return `${MONTHS[+m - 1]} ${+dd}, ${y}`; };
     const tsOf = d => Date.parse(d + "T00:00:00Z") / 1000;   // a day as uPlot time (seconds, UTC midnight)
@@ -885,7 +888,7 @@ JS = r"""
         const scaleMode = st.spy ? 2 : (st.log ? 1 : 0);   // 2 = Percentage when +SPY is on, 1 = Log, 0 = Normal
         tvChart = LightweightCharts.createChart(box, {
           width: Math.max(300, box.clientWidth), height: box.clientHeight || 410,
-          layout: { background: { type: "solid", color: cssVar("--bg") || "#080b10" }, textColor: cssVar("--muted") || "#94a3b8", fontFamily: cssVar("--font") || "Inter, sans-serif", fontSize: 11 },
+          layout: { background: { type: "solid", color: cssVar("--bg") || "#080b10" }, textColor: cssVar("--muted") || "#94a3b8", fontFamily: WS_FONT, fontSize: 11 },
           grid: { vertLines: { color: "#131922" }, horzLines: { color: "#131922" } },
           crosshair: { mode: 0, vertLine: { color: "#38bdf8", width: 1, style: 2, labelBackgroundColor: "#161d27" }, horzLine: { color: "#38bdf8", width: 1, style: 2, labelBackgroundColor: "#161d27" } },
           rightPriceScale: { borderColor: "#252e3b", mode: scaleMode, scaleMargins: { top: 0.08, bottom: 0.22 } },
@@ -947,7 +950,7 @@ JS = r"""
           const rVals = rsi14(px.c);
           tvRsi = LightweightCharts.createChart(rsiBox, {
             width: Math.max(300, rsiBox.clientWidth), height: 104,
-            layout: { background: { type: "solid", color: cssVar("--bg") || "#080b10" }, textColor: cssVar("--muted") || "#94a3b8", fontFamily: cssVar("--font") || "Inter, sans-serif", fontSize: 10 },
+            layout: { background: { type: "solid", color: cssVar("--bg") || "#080b10" }, textColor: cssVar("--muted") || "#94a3b8", fontFamily: WS_FONT, fontSize: 10 },
             grid: { vertLines: { color: "#131922" }, horzLines: { color: "#131922" } },
             rightPriceScale: { borderColor: "#252e3b", scaleMargins: { top: 0.1, bottom: 0.1 } },
             timeScale: { borderColor: "#252e3b", visible: false, rightOffset: 6, barSpacing: 7 },
@@ -976,7 +979,7 @@ JS = r"""
         note.textContent = (adj ? `${adj} · ` : "") + `TradingView Lightweight Charts${activeOv ? ` · ${activeOv}` : ""} · Scroll to zoom, drag to pan, double-click to reset`;
         return;
       }
-      const grid = "#161d27", axis = cssVar("--muted") || "#94a3b8", mono = cssVar("--font") || "Inter, sans-serif";
+      const grid = "#161d27", axis = cssVar("--muted") || "#94a3b8", mono = WS_FONT;
       const opts = {
         width: Math.max(300, box.clientWidth), height: box.clientHeight || 420,
         scales: { x: { time: true }, y: { auto: true, range: yRange } },
