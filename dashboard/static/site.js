@@ -291,9 +291,14 @@ const HUBS = {
       ["Fed and rates", "#fed", "The yield curve, the Fed's meetings and releases", PRIVATE ? 35 : 50, 84], ...(PRIVATE ? [["Recession watch", "#recession", "Four measures against their own past", 65, 84]] : [])],
     note: () => spyLine ? `The line: SPY's last ${Math.min(160, spyLine.length)} closes` : "The line: findings per week" },
   research: { title: "Research", line: "What each check found, and what came after.", tint: "200 190 245", corner: [.08, .95], seed: 8, vals: () => weekly,
-    subs: [["Daily note", "#notes", "Each check's new findings", 20, 42], ["Findings library", "#library", `All ${D.findings.length} findings`, 50, 44], ["Past-data research", "#research/past", "Event study, backtest, replay", 80, 41],
-      ["Filing reader", "#reader", "Drop a filing, the spider reads it", 23, 66], ["Chart of the day", "#chart", "One chart, one sentence", 50, 76], ["Insider history", "#insiders", "Every saved buy and sale", 78, 66],
-      ["Ask Argus", "#ask", "A question in plain words", PRIVATE ? 22 : 35, 92], ["Workflows", "#workflows", "Three ready-made questions", PRIVATE ? 50 : 65, 92],
+    subs: [...(PRIVATE ? [["Daily note", "#notes", "Each check's new findings", 20, 42]] : []),
+      ["Findings library", "#library", `All ${D.findings.length} findings`, PRIVATE ? 50 : 25, PRIVATE ? 44 : 44],
+      ...(PRIVATE ? [["Past-data research", "#research/past", "Event study, backtest, replay", 80, 41]] : []),
+      ["Filing reader", "#reader", "Drop a filing, the spider reads it", PRIVATE ? 23 : 75, PRIVATE ? 66 : 44],
+      ["Chart of the day", "#chart", "One chart, one sentence", 50, PRIVATE ? 76 : 64],
+      ["Insider history", "#insiders", "Every saved buy and sale", PRIVATE ? 78 : 22, PRIVATE ? 66 : 82],
+      ["Ask Argus", "#ask", "A question in plain words", PRIVATE ? 22 : 50, PRIVATE ? 92 : 86],
+      ["Workflows", "#workflows", PRIVATE ? "Three ready-made questions" : "Two ready-made questions", PRIVATE ? 50 : 78, PRIVATE ? 92 : 82],
       // PRIVATE BEGIN
       ...(PRIVATE ? [["Live simulated", "#research/live", "Paper account, predictions and the Bot Arena", 78, 92]] : [])
       // PRIVATE END
@@ -304,11 +309,14 @@ const HUBS = {
     subs: [["Sources", "#sources", "Each source and its terms", 20, 42], ["Coverage", "#coverage", "What each source saved", 50, 44], ["Filings", "#filings", "Everything the crawler read", 80, 41],
       ["Power", "#data/power", "US electricity use against usual", 22, 70], ["Attention", "#data/attention", "Wikipedia readers per company", 78, 70], ["Positioning", "#data/positioning", "Who holds futures, weekly", PRIVATE ? 36 : 50, 84],
       ...(PRIVATE ? [["Prices", "#data/prices", "Days saved per company", 64, 84]] : [])] },
-  tools: { title: "Tools", line: "Calculators on the watchlist's own prices, and quizzes on real filings.", tint: "170 205 245", corner: [.92, .1], seed: 13,
+  tools: { title: "Tools", line: PRIVATE ? "Calculators on the watchlist's own prices, and quizzes on real filings." : "Financial calculators and quizzes built on real SEC filings.", tint: "170 205 245", corner: [.92, .1], seed: 13,
     vals: () => spyLine ? spyLine.slice(-200) : bigRevenue()?.vals || weekly,
     note: () => spyLine ? `The line: SPY's last ${Math.min(200, spyLine.length)} closes` : bigRevenue() ? `The line: ${bigRevenue().t}'s quarterly revenue (SEC XBRL)` : "The line: findings per week",
-    subs: [["Risk and correlation", "#lab/risk", "Which companies move together", 20, 44], ["Drawdown and volatility", "#lab/drawdown", "How far and how often it fell", 50, 46], ["Position size", "#lab/size", "How the paper strategy sizes", 80, 44],
-      ["Calculators", "#lab", "Options, DCF, growth, real return", 34, 74], ["Games", "#games", "Higher or lower, name the filing", 66, 74]] },
+    subs: PRIVATE
+      ? [["Risk and correlation", "#lab/risk", "Which companies move together", 20, 44], ["Drawdown and volatility", "#lab/drawdown", "How far and how often it fell", 50, 46], ["Position size", "#lab/size", "How the paper strategy sizes", 80, 44],
+         ["Calculators", "#lab", "Options, DCF, growth, real return", 34, 74], ["Games", "#games", "Higher or lower, name the filing", 66, 74]]
+      : [["Calculators", "#lab", "Options, DCF, bonds, growth, real return", 24, 48], ["Discounted cash flow", "#lab/dcf", "A company's own cash flow, your assumptions", 74, 48],
+         ["Options pricer", "#lab/options", "Black-Scholes price and Greeks", 26, 76], ["Games", "#games", "Higher or lower, name the filing", 74, 76]] },
 };
 // FRED, asked from this Mac's own server (python3 argus_crawler.py --serve): the private copy only, kept in memory.
 // Any failure (a file:// page, no server, no key) comes back as a status, never an error on the page
@@ -358,9 +366,12 @@ const SCENES = [
     go: [["Companies", "#companies"], ["Calendar", "#calendar"], ["Dashboards", "#dashboards"]],
     web: { cx: .3, cy: .52, R: .4, rot: .9, tilt: 1, tint: "226 230 238", drops: 1, line: 0, agents: 0 } },
   { id: "research", kicker: "Research", h: "What each check found",
-    p: fresh ? `The last check, on ${fmt.day(fresh.day)}, saw ${fresh.new.length} finding${fresh.new.length === 1 ? "" : "s"} for the first time. The event study measures what usually came after each kind.`
-             : "Every finding in one library, and an event study of what usually came after each kind.",
-    go: [["Daily note", "#notes"], ["Findings library", "#library"], ["Past-data research", "#research/past"]],
+    p: PRIVATE
+      ? (fresh ? `The last check, on ${fmt.day(fresh.day)}, saw ${fresh.new.length} finding${fresh.new.length === 1 ? "" : "s"} for the first time. The event study measures what usually came after each kind.`
+               : "Every finding in one library, and an event study of what usually came after each kind.")
+      : "Every finding in one library, plain-English search over saved data, and saved insider history.",
+    go: PRIVATE ? [["Daily note", "#notes"], ["Findings library", "#library"], ["Past-data research", "#research/past"]]
+                : [["Findings library", "#library"], ["Ask Argus", "#ask"], ["Insider history", "#insiders"]],
     web: { cx: .72, cy: .6, R: .42, rot: 1.6, tilt: .55, tint: "200 190 245", drops: 0, line: 1, agents: 0 } },
   { id: "data", kicker: "Data", h: "Every source, one web",
     p: `${(D.sources || []).length} sources: the SEC's filings and data sets, news, energy and more. ${okSources} answered on the last fetch. Official APIs and public files only.`,
@@ -368,8 +379,9 @@ const SCENES = [
     web: { cx: .3, cy: .68, R: .34, rot: 2.2, tilt: .38, tint: "170 205 245", drops: 0, line: 0, agents: 1 } },
   { id: "tools", kicker: "Tools", h: "A lab for the watchlist",
     p: PRIVATE ? "Risk and correlation, drawdown, two companies from 100, and simulated paper trading with written rules and fake money."
-               : "Risk and correlation, drawdowns and comparisons, on your own copy (the prices are licensed).",
-    go: [["Risk and correlation", "#lab/risk"], ["Compare from 100", "#lab/compare"]],
+               : "Financial calculators (options, DCF, bonds, compound growth) and filing quizzes built on saved SEC filings.",
+    go: PRIVATE ? [["Risk and correlation", "#lab/risk"], ["Compare from 100", "#lab/compare"]]
+                : [["Calculators", "#lab"], ["Games", "#games"]],
     web: { cx: .74, cy: .42, R: .4, rot: 2.9, tilt: .8, tint: "240 200 140", drops: 0, line: 1, agents: 0 } },
   { id: "crawler", kicker: "Argus Cortex", h: "Into the brain",
     p: (D.web?.rows.length ? `${D.web.rows.length} filings ingested in the last ${D.web.days} days (latest ${fmt.day(D.web.newest)}) stream through Argus Cortex alongside macro, energy, and positioning feeds. ` : "")
@@ -510,7 +522,7 @@ page("today", "markets", () => {
       }).join("")}</div></div>`).join("");
   })();
   const html = head(crumbOf("markets", "Today"), "Today", "What the rest of the site shows, on one screen. Then: new since you last looked, your pinned companies and where to look first.") +
-    askBox("", "askToday") + `<div class="counts"><a href="#notes"><b>${last ? last.new.length : 0}</b><span>new in the last check${last ? `, ${fmt.day(last.day)}` : ""}</span></a>
+    askBox("", "askToday") + `<div class="counts">${PRIVATE ? `<a href="#notes"><b>${last ? last.new.length : 0}</b><span>new in the last check${last ? `, ${fmt.day(last.day)}` : ""}</span></a>` : ""}
       <a href="#library"><b>${wkHigh}</b><span>high findings this week</span></a><a href="#calendar"><b>${due}</b><span>reports due in 14 days</span></a>
       <a href="#company/${D.cos[0].t}/news"><b>${storiesWk}</b><span>news stories this week</span></a></div>
     ${hmHtml}
@@ -954,7 +966,8 @@ function newsTab(t) {
       ${s.near.length ? `<span class="note near">Near: ${s.near.map(n => `<a href="${esc(n.link)}" target="_blank" rel="noopener">${n.form} ${fmt.day(n.date)}</a>`).join(", ")}</span>` : ""}</span></li>`).join("")}</ul>
       <p class="src">Titles and links only, never article text. Copies of one story (same words, within 24 hours) count once. "Near" lists the company's filings and insider trades within 2 days.</p>`
     : missing("No stories saved for this company. GDELT often refuses requests, so this can mean \"not fetched yet\" rather than \"no news\".");
-  const headlines = window.wsHeadlinesHtml ? `<div class="dd-grid">${window.wsHeadlinesHtml(t)}</div>` : "";
+  const hlHtml = window.wsHeadlinesHtml ? window.wsHeadlinesHtml(t) : "";
+  const headlines = hlHtml ? `<div class="dd-grid">${hlHtml}</div>` : "";
   return attnBlock(t) + stories + headlines;
 }
 function filingsTab(t) {
@@ -996,7 +1009,7 @@ page("company", "workspace", (t, tab = "overview") => {
   const fsAll = fdOf(t), tabFn = { risk: riskTab, income: incomeTab, balance: balanceTab, peers: peersTab, memo: memoTab, news: newsTab, ahead: aheadTab,
     insiders: insidersTab, owners: ownersTab, shorts: shortsTab, filings: filingsTab, paper: paperTab }[tab] || (() => findList(fsAll) + `<p class="legal">Says what happened. Not investment advice.</p>`);
   const tabOut = tab === "overview" ? "" : tabFn(t);
-  const fold = tab === "overview" || tab === "filings" || (!PRIVATE && (tab === "shorts" || tab === "paper")) ? "" : wsBlocks(t, tab);
+  const fold = tab === "overview" || tab === "filings" || (!PRIVATE && (tab === "shorts" || tab === "paper" || tab === "risk")) ? "" : wsBlocks(t, tab);
   const tabBody = (typeof tabOut === "string" ? tabOut : tabOut.html) + fold, tabAfter = typeof tabOut === "string" ? null : tabOut.after;
   const hi = fs.filter(f => f.s === "high").length;
   const navTabs = `<nav class="tabs qp-tabs" role="tablist">${TABS.map(([k, n]) => `<a href="#company/${t}/${k}" role="tab" aria-selected="${k === tab}">${n}</a>`).join("")}</nav>`;
@@ -1453,8 +1466,8 @@ page("workflows", "research", (k) => {
       if (k === "rates" && PRIVATE && !ratesLive) live("/api/rates").then(d => { ratesLive = d; const el = $("#wfRates"); if (el) el.innerHTML = ratesBody(); });
     } };
   }
-  return { title: "Workflows", html: head(crumbOf("research", "Workflows"), "Workflows", "Three questions the crawler can answer from what it has saved, each worked out the same way every time.") +
-    `<div class="grid3 wf">${list.map(([key, w]) => { const [fig, cap] = w.figure();
+  return { title: "Workflows", html: head(crumbOf("research", "Workflows"), "Workflows", `${PRIVATE ? "Three" : "Two"} questions the crawler can answer from what it has saved, each worked out the same way every time.`) +
+    `<div class="${list.length === 2 ? "grid2" : "grid3"} wf">${list.map(([key, w]) => { const [fig, cap] = w.figure();
       return `<a class="pnl wf-card" href="#workflows/${key}"><h3>${esc(w.title)}</h3><div class="fig">${esc(fig)}</div><p>${esc(cap)}</p><span class="act">Open</span></a>`; }).join("")}</div>` +
     `<p class="src">Or ask your own question: <a href="#ask">Ask Argus</a>.</p>` };
 });
@@ -1507,22 +1520,23 @@ const SRC_TINTS = ["226 230 238", "200 190 245", "170 205 245", "245 215 160", "
 // filings on the newest day. The map: Natural Earth's public-domain outlines turned into dots (tools/us_dots.py).
 const strandCos = sid => [...new Set((D.web?.rows || []).filter(r => r[1] === sid).map(r => r[0]))];
 const AGENTS = [
-  { n: "01", name: "Form 4", what: "insider buys and sales", sid: "4", src: "sec-edgar-filings", go: "#insiders" },
-  { n: "02", name: "Form 144", what: "planned insider sales", sid: "144", src: "sec-edgar-filings", go: "#filings" },
-  { n: "03", name: "13D / 13G", what: "stakes over 5%", sid: "13", src: "sec-edgar-filings", go: "#filings" },
-  { n: "04", name: "XBRL", what: "quarterly numbers", cos: () => Object.keys(D.q || {}), src: "sec-xbrl-frames", go: "#coverage" },
-  { n: "05", name: "News", what: "GDELT stories", cos: () => Object.keys(D.stories || {}), src: "gdelt-company-news", go: "#data/src/gdelt-company-news" },
-  { n: "06", name: "Macro", what: "rates, prices, jobs (FRED)", national: true, src: "fred", go: "#data/src/fred" },
-  { n: "07", name: "Power", what: "US electricity use (EIA)", national: true, src: "eia-grid-monitor", go: "#data/power", say: () => powerLine() },
-  { n: "08", name: "Attention", what: "Wikipedia readers", cos: () => Object.keys(D.attn?.cos || {}), src: "wikimedia-pageviews", go: "#data/attention", say: () => attnLine() },
-  { n: "09", name: "Positioning", what: "who holds futures (CFTC)", national: true, src: "cftc-commitments-of-traders", go: "#data/positioning", say: () => posLine() },
-].map(a => {
+  { name: "Form 4", what: "insider buys and sales", sid: "4", src: "sec-edgar-filings", go: "#insiders" },
+  { name: "Form 144", what: "planned insider sales", sid: "144", src: "sec-edgar-filings", go: "#filings" },
+  { name: "13D / 13G", what: "stakes over 5%", sid: "13", src: "sec-edgar-filings", go: "#filings" },
+  { name: "XBRL", what: "quarterly numbers", cos: () => Object.keys(D.q || {}), src: "sec-xbrl-frames", go: "#coverage" },
+  { name: "News", what: "GDELT stories", cos: () => Object.keys(D.stories || {}), src: "gdelt-company-news", go: "#data/src/gdelt-company-news" },
+  ...(PRIVATE ? [{ name: "Macro", what: "rates, prices, jobs (FRED)", national: true, src: "fred", go: "#data/src/fred" }] : []),
+  { name: "Power", what: "US electricity use (EIA)", national: true, src: "eia-grid-monitor", go: "#data/power", say: () => powerLine() },
+  { name: "Attention", what: "Wikipedia readers", cos: () => Object.keys(D.attn?.cos || {}), src: "wikimedia-pageviews", go: "#data/attention", say: () => attnLine() },
+  { name: "Positioning", what: "who holds futures (CFTC)", national: true, src: "cftc-commitments-of-traders", go: "#data/positioning", say: () => posLine() },
+].map((a, idx) => {
+  const n = String(idx + 1).padStart(2, "0");
   const tickers = a.national ? [] : a.sid ? strandCos(a.sid) : a.cos();
   const byState = {}, abroad = [];
   tickers.forEach(t => { const c = coBy[t]; if (!c) return; if (c.st) (byState[c.st] ??= []).push(t); else abroad.push(t); });
   const src = (D.sources || []).find(x => x.id === a.src);
   const fresh = a.sid ? (D.web?.rows || []).some(r => r[1] === a.sid && r[2] === D.web.newest) : false;
-  return { ...a, tickers, byState, abroad, status: src ? src.status : null, fresh };
+  return { ...a, n, tickers, byState, abroad, status: src ? src.status : null, fresh };
 });
 const agentLine = a => a.say ? a.say() : a.national ? (a.status ? "The whole US: national series, fetched live when the page is served, never saved." : "Not on this copy: FRED is fetched live on your own copy only.")
   : !a.tickers.length ? `No ${a.name} data saved${a.sid ? ` in the last ${D.web?.days || 30} days` : ""}.`
@@ -1866,7 +1880,7 @@ const bigMoney = v => v == null || !isFinite(v) ? "–" : compactUsd(v);
 const formula = text => `<details class="formula"><summary>How it's worked out</summary><p>${text}</p></details>`;
 const wire = (ids, calc) => { ids.forEach(i => { const el = $("#" + i); if (el) el.oninput = el.onchange = calc; }); calc(); };
 page("lab", "tools", () => ({ title: "Calculators", html: head(crumbOf("tools", "Calculators"), "Calculators", "Small calculators for checking an idea with your own numbers. Each one shows how it works it out. None of them is a forecast or advice.") +
-  `<ul class="rows">${CALCS.map(([k, n, d, priv]) => `<li class="click" data-go="#lab/${k}"><span class="t">${n}${priv ? ` <span class="private">Private</span>` : ""}</span><span class="note">${esc(d)}</span></li>`).join("")}</ul>` }));
+  `<ul class="rows">${CALCS.filter(([, , , priv]) => PRIVATE || !priv).map(([k, n, d, priv]) => `<li class="click" data-go="#lab/${k}"><span class="t">${n}${priv ? ` <span class="private">Private</span>` : ""}</span><span class="note">${esc(d)}</span></li>`).join("")}</ul>` }));
 
 page("lab/options", "tools", () => {
   const cos = ST ? statCos() : [];
@@ -2208,8 +2222,8 @@ function centralBanksHtml() {
       <p class="src">One step per change, dated the day it took effect (${dfr.s.length} of them). ECB Data Portal, free reuse with the ECB cited.</p></div>` : "";
   const meets = (C.meetings || []).slice(0, 12);
   const list = meets.length ? `<ul class="rows">${meets.map(m => `<li><span class="d">${fmt.day(m.d)} ${m.d.slice(0, 4)}</span><span class="t">${esc(m.what)}</span><span class="note">${esc(m.note)}</span></li>`).join("")}</ul>` : "";
-  return `<div class="section-head"><h2 class="display d2">Three central banks</h2><span class="note">Each one's policy rate and next decision</span></div>
-    <div class="grid3">${fed}${ecb}${boe}</div>${chart}
+  return `<div class="section-head"><h2 class="display d2">${PRIVATE ? "Three central banks" : "Central bank rates"}</h2><span class="note">${PRIVATE ? "Each one's policy rate and next decision" : "ECB policy rates and scheduled decisions"}</span></div>
+    ${PRIVATE ? `<div class="grid3">${fed}${ecb}${boe}</div>` : `<div>${ecb}</div>`}${chart}
     ${list ? `<div class="section-head"><h2 class="display d2">Next decisions</h2><span class="note">From each bank's own calendar${PRIVATE ? "" : "; the Bank of England's on your own copy only"}</span></div>${list}` : ""}`;
 }
 page("fed", "markets", () => {
@@ -2229,10 +2243,10 @@ page("fed", "markets", () => {
       ${D.bls?.meta?.CES0000000001?.latest ? `<div class="pnl"><h3>Nonfarm Payrolls</h3><div class="fig">${(D.bls.meta.CES0000000001.latest.value / 1000).toFixed(2)}M</div>${macroSpark(D.bls.series?.CES0000000001, "#2bb3a3")}<p>Total nonfarm employment (${D.bls.meta.CES0000000001.latest.ym}${D.bls.meta.CES0000000001.latest.yoy != null ? `, ${D.bls.meta.CES0000000001.latest.yoy >= 0 ? "+" : ""}${D.bls.meta.CES0000000001.latest.yoy}% YoY` : ""}).</p><p class="note">BLS CES0000000001</p></div>` : ""}
       ${D.bls?.meta?.WPSFD4?.latest ? `<div class="pnl"><h3>PPI Final Demand</h3><div class="fig">${D.bls.meta.WPSFD4.latest.yoy != null ? D.bls.meta.WPSFD4.latest.yoy.toFixed(2) + "%" : D.bls.meta.WPSFD4.latest.value}</div>${macroSpark(D.bls.series?.WPSFD4, "#94a3b8")}<p>Producer Price Index YoY (${D.bls.meta.WPSFD4.latest.ym}; index ${D.bls.meta.WPSFD4.latest.value}).</p><p class="note">BLS WPSFD4</p></div>` : ""}
     </div>` : "";
-  const html = head(crumbOf("markets", "Fed and rates"), "Fed and rates", "What the U.S. government pays to borrow, from 1 month to 30 years; US Treasury fiscal & BLS macro; the Fed's, the ECB's and the Bank of England's policy rates and next decisions; then the Fed's meetings and newest press releases.") +
+  const html = head(crumbOf("markets", "Fed and rates"), "Fed and rates", PRIVATE ? "What the U.S. government pays to borrow, from 1 month to 30 years; US Treasury fiscal & BLS macro; the Fed's, the ECB's and the Bank of England's policy rates and next decisions; then the Fed's meetings and newest press releases." : "What the U.S. government pays to borrow, from 1 month to 30 years; US Treasury fiscal & BLS macro; ECB policy rates and scheduled decisions; then the Fed's meetings and newest press releases.") +
     ratesHtml() + fiscalHtml + centralBanksHtml() + `<div class="section-head"><h2 class="display d2">The Federal Reserve</h2></div>
-    <div class="grid3"><div class="pnl"><h3>Next FOMC decision</h3><div class="fig">${next ? fmt.day(next.d) : "–"}</div><p>${next ? esc(next.what) + "; " + esc(next.note) : "None on the published schedule."}</p></div>
-      <div class="pnl"><h3>Fed funds rate</h3><div class="fig" id="fedRate">${PRIVATE ? "…" : "–"}</div><p id="fedRateNote">${PRIVATE ? "Asking FRED…" : "Shown on your own copy only (FRED, live)."}</p></div>
+    <div class="${PRIVATE ? "grid3" : "grid2"}"><div class="pnl"><h3>Next FOMC decision</h3><div class="fig">${next ? fmt.day(next.d) : "–"}</div><p>${next ? esc(next.what) + "; " + esc(next.note) : "None on the published schedule."}</p></div>
+      ${PRIVATE ? `<div class="pnl"><h3>Fed funds rate</h3><div class="fig" id="fedRate">…</div><p id="fedRateNote">Asking FRED…</p></div>` : ""}
       <div class="pnl"><h3>Meetings listed</h3><div class="fig">${meetings.length}</div><p>From a year back to the end of the Fed's published calendar.</p></div></div>
     <div class="section-head"><h2 class="display d2">FOMC meetings</h2><span class="note"><a href="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" target="_blank" rel="noopener">The Fed's calendar ↗</a></span></div>
     <ul class="rows">${meetings.map(m => `<li${m.d < today ? ' class="past"' : ""}><span class="d">${fmt.day(m.d)} ${m.d.slice(0, 4)}</span><span class="t">${esc(m.what)}</span><span class="note">${m.d < today ? "held" : esc(m.note)}</span></li>`).join("")}</ul>
@@ -2720,7 +2734,7 @@ function mountCortex() {
       { side: "out", name: "Findings", detail: `${fs.length} findings (${hi} high strength)${focusTicker ? " for " + focusTicker : ""}`, go: focusTicker ? `#company/${focusTicker}/findings` : "#library" },
       { side: "out", name: "Convergence", detail: `${conv} multi-source alignments`, go: focusTicker ? `#company/${focusTicker}` : "#today" },
       { side: "out", name: focusTicker ? `${focusTicker} Hub` : "Companies", detail: focusTicker ? `Open ${focusTicker} full research workspace` : `${D.cos.length} workspaces across ${D.sectors.length} sectors`, go: coLink },
-      { side: "out", name: "Event study", detail: "Historical post-filing excess return windows", go: "#study" },
+      ...(PRIVATE ? [{ side: "out", name: "Event study", detail: "Historical post-filing excess return windows", go: "#study" }] : []),
       { side: "out", name: "Ask Argus", detail: focusTicker ? `Query ${focusTicker} in plain English` : "Plain-English query interface over saved data", go: focusTicker ? `#ask/${encodeURIComponent(focusTicker)}` : "#ask" },
       ...(PRIVATE ? [{ side: "out", name: "Paper sim", detail: "Simulated strategy positions and weekly log", go: "#sim/paper" }] : []),
     ];
@@ -2927,8 +2941,8 @@ page("method", "about", () => ({ title: "Methodology", html: head("About / Metho
 
 // ===================== search palette and keys =====================
 function palette() {
-  const PAGES_LIST = { Home: "#home", Workspace: "#ws", Cortex: "#crawler", "Argus Cortex": "#crawler", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask Argus": "#ask", Workflows: "#workflows", Power: "#data/power", "Bond price": "#lab/bond", Duration: "#lab/bond", "Yield to maturity": "#lab/ytm", "Options payoff": "#lab/payoff", "Efficient frontier": "#lab/frontier", FX: "#fx", "Exchange rates": "#fx", Currencies: "#fx", Positioning: "#data/positioning", "Commitments of Traders": "#data/positioning", "Futures positions": "#data/positioning", "Fed and rates": "#fed", "Yield curve": "#fed", "Treasury yields": "#fed", "Central banks": "#fed", "Electricity demand": "#data/power", Attention: "#data/attention", "Wikipedia views": "#data/attention", "Past-data research": "#research/past", Backtest: "#research/past/backtest", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#research/past/study", Replay: "#research/past/replay", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
-    Sources: "#sources", Coverage: "#coverage", Filings: "#filings", "Risk and correlation": "#lab/risk", "Drawdown and volatility": "#lab/drawdown", "Position size": "#lab/size", "Compare from 100": "#lab/compare", Crawler: "#crawler", Methodology: "#method", ...(PRIVATE ? { Prices: "#data/prices", "Live simulated": "#research/live", "Paper account": "#research/live/paper", Predictions: "#research/live/predictions",
+  const PAGES_LIST = { Home: "#home", Workspace: "#ws", Cortex: "#crawler", "Argus Cortex": "#crawler", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Findings library": "#library", "Ask Argus": "#ask", Workflows: "#workflows", Power: "#data/power", "Bond price": "#lab/bond", Duration: "#lab/bond", "Yield to maturity": "#lab/ytm", "Options payoff": "#lab/payoff", FX: "#fx", "Exchange rates": "#fx", Currencies: "#fx", Positioning: "#data/positioning", "Commitments of Traders": "#data/positioning", "Futures positions": "#data/positioning", "Fed and rates": "#fed", "Yield curve": "#fed", "Treasury yields": "#fed", "Central banks": "#fed", "Electricity demand": "#data/power", Attention: "#data/attention", "Wikipedia views": "#data/attention", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
+    Sources: "#sources", Coverage: "#coverage", Filings: "#filings", Calculators: "#lab", "Options pricer": "#lab/options", "Discounted cash flow": "#lab/dcf", Crawler: "#crawler", Methodology: "#method", ...(PRIVATE ? { "Daily note": "#notes", "Past-data research": "#research/past", Backtest: "#research/past/backtest", "Event study": "#research/past/study", Replay: "#research/past/replay", "Efficient frontier": "#lab/frontier", "Risk and correlation": "#lab/risk", "Drawdown and volatility": "#lab/drawdown", "Position size": "#lab/size", "Compare from 100": "#lab/compare", Prices: "#data/prices", "Live simulated": "#research/live", "Paper account": "#research/live/paper", Predictions: "#research/live/predictions",
       // PRIVATE BEGIN
       "Bot Arena": "#research/live/arena"
       // PRIVATE END
@@ -2966,6 +2980,7 @@ addEventListener("keydown", e => {
 }, true);
 
 // ===================== start =====================
+if (!PRIVATE) $$("[data-private]").forEach(el => { el.hidden = true; });
 const sky = $("#sky"); Web.sky(sky); addEventListener("resize", () => Web.sky(sky));
 const twinkles = Web.twinkle($("#twinkle"));   // the breathing stars; Settings → motion off clears them
 document.addEventListener("click", () => setTimeout(twinkles.go, 0));   // a settings change restarts them if motion came back on

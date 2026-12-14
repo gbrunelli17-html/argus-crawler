@@ -296,6 +296,8 @@ CSS = r"""
   .ws-own { margin-left:auto; background:var(--surface2); border:1px solid var(--rule2); color:var(--muted); border-radius:6px; padding:4px 11px; font:500 12px var(--mono); cursor:pointer; transition:border-color .15s, color .15s; }
   .ws-own:hover, .ws-spider-btn:hover { color:var(--brand); border-color:var(--brand); }
   .ws-kpi { display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); border-bottom:1px solid var(--rule); background:var(--surface2); }
+  .ws-kpi[data-public="1"] { grid-template-columns:minmax(0, 1fr); }
+  .ws-px[hidden], .ws-tools[hidden] { display:none; }
   .ws-kpi-cell { padding:7px 14px; border-right:1px solid var(--rule); display:flex; flex-direction:column; gap:2px; min-width:0; }
   .ws-kpi-cell:last-child { border-right:0; }
   .ws-kpi-cell span { font:500 10px var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--faint); }
@@ -313,6 +315,7 @@ CSS = r"""
   .ws-grid[data-list="closed"] .ws-left-head { justify-content:center; padding:6px 0; border-bottom:0; }
   .ws-search-wrap { padding:8px 8px; border-bottom:1px solid var(--rule); background:var(--surface); display:grid; gap:6px; }
   .ws-sort { display:grid; grid-template-columns:repeat(3, 1fr); border:1px solid var(--rule); border-radius:5px; overflow:hidden; background:var(--bg); }
+  .ws-sort[data-public="1"] { grid-template-columns:repeat(2, 1fr); }
   .ws-sort button { background:none; border:0; border-right:1px solid var(--rule); color:var(--muted); padding:3px 0; font:600 10.5px var(--mono); letter-spacing:.04em; cursor:pointer; }
   .ws-sort button:last-child { border-right:0; }
   .ws-sort button[aria-pressed="true"] { background:color-mix(in srgb, var(--brand) 16%, var(--surface2)); color:var(--brand); }
@@ -465,6 +468,19 @@ JS = r"""
       rows().forEach(r => { r.hidden = q && !r.dataset.t.toLowerCase().includes(q) && !r.title.toLowerCase().includes(q) && !r.dataset.s.toLowerCase().includes(q); });
     });
     const sortEl = $("wsSort");
+    // Public copy has no prices: hide price-only sort/header/chart controls so nothing empty shows.
+    const hasPx = Boolean(D.px);
+    if (!hasPx) {
+      if ($("wsPx")) $("wsPx").hidden = true;
+      if (sortEl) {
+        sortEl.dataset.public = "1";
+        const chgBtn = sortEl.querySelector('button[data-k="chg"]');
+        if (chgBtn) chgBtn.hidden = true;
+      }
+      ["wsRange", "wsMode", "wsOv"].forEach(id => { if ($(id)) $(id).hidden = true; });
+      const toolsEl = document.querySelector(".ws-tools");
+      if (toolsEl) toolsEl.hidden = true;
+    }
     if (sortEl) sortEl.addEventListener("click", ev => {
       const b = ev.target.closest("button"); if (!b) return;
       const k = b.dataset.k;
@@ -568,6 +584,12 @@ JS = r"""
       const el = $("wsKpi"); if (!el) return;
       const sd = getSiteData();
       const stCo = sd?.stats?.co?.[t], fs = D.fd[t] || [], hi = c.high || 0;
+      const sig = ["Argus Signals", `${fs.length} total${hi ? ` · ${hi} high` : ""}`, hi ? "hi" : ""];
+      if (!hasPx) {
+        el.dataset.public = "1";
+        el.innerHTML = `<div class="ws-kpi-cell"><span>${sig[0]}</span><b class="${sig[2]}">${sig[1]}</b></div>`;
+        return;
+      }
       const fmtPct = v => v == null ? "—" : `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(1)}%`;
       const cls = v => v == null ? "" : v >= 0 ? "up" : "down";
       const dd = stCo?.drawdown_1y?.dd ?? stCo?.drawdown_1y?.drawdown ?? stCo?.dd_1y;
@@ -577,7 +599,7 @@ JS = r"""
         ["30D Vol", stCo?.vol_30 != null ? `${(stCo.vol_30 * 100).toFixed(1)}%` : "—", ""],
         ["Beta vs SPY", stCo?.beta != null ? stCo.beta.toFixed(2) : "—", ""],
         ["1Y Max DD", dd != null ? `${(dd * 100).toFixed(1)}%` : "—", dd != null ? "down" : ""],
-        ["Argus Signals", `${fs.length} total${hi ? ` · ${hi} high` : ""}`, hi ? "hi" : ""],
+        sig,
       ].map(([k, v, cl]) => `<div class="ws-kpi-cell"><span>${k}</span><b class="${cl}">${v}</b></div>`).join("");
     }
     addEventListener("DOMContentLoaded", () => { if (st.t && byT[st.t]) renderKpi(st.t, byT[st.t], change(st.t)); });
@@ -609,7 +631,10 @@ JS = r"""
         }
       } else if (fromRail && plot) {
         const ts = tsOf(d), [x0, x1] = [plot.scales.x.min, plot.scales.x.max];
-        if (ts < x0 || ts > x1) { st.range = "All"; save(); setRange(); }
+        if (ts < x0 || ts > x1) {
+          if (hasPx) { st.range = "All"; save(); setRange(); }
+          else if (xs.length) plot.setScale("x", { min: xs[0], max: xs[xs.length - 1] });
+        }
         plot.setCursor({ left: plot.valToPos(ts, "x"), top: plot.bbox.height / devicePixelRatio / 2 });
       }
     }
@@ -628,6 +653,7 @@ JS = r"""
     // Headlines box for a company, exposed for the News outer tab in site.js (titles and links only, never article text).
     window.wsHeadlinesHtml = t => {
       const hl = (D.hl || {})[t] || [];
+      if (!hasPx && !hl.length) return "";
       const body = hl.length
         ? `<h4>Headlines <small>titles and links only, newest first</small></h4><ul class="ws-hl">${hl.map(h =>
             `<li><time>${h.d ? nice(h.d) : ""}</time><span><a href="${esc(h.link)}" target="_blank" rel="noopener">${esc(h.title)}</a> <small>${esc(h.source)}</small></span></li>`).join("")}</ul>`
@@ -828,7 +854,7 @@ JS = r"""
       if (rsiBox) { rsiBox.innerHTML = ""; rsiBox.hidden = true; }
       if (tvChart) { tvChart.remove(); tvChart = null; }
       if (plot) { plot.destroy(); plot = null; }
-      box.innerHTML = ""; hideTip(); flagEls = []; box.classList.remove("ws-chart-tl"); $("wsMode").hidden = false;
+      box.innerHTML = ""; hideTip(); flagEls = []; box.classList.remove("ws-chart-tl"); $("wsMode").hidden = !hasPx;
       box.removeAttribute("aria-hidden");
       document.querySelectorAll("#wsMode button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === st.mode));
       document.querySelectorAll("#wsOv button").forEach(b => b.setAttribute("aria-pressed", !!st[b.dataset.ov]));

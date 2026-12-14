@@ -7,13 +7,13 @@
    Routes.redirect(hash)         -> newHash | null */
 const Routes = (() => {
   // Each company tab: [key, label, privateOnly]. Keeping private flags here lets the public copy drop
-  // private-only tabs (short selling and simulated paper) in one place.
+  // private-only tabs (price and risk, short selling and simulated paper) in one place.
   const COMPANY_TABS = [
     ["overview", "Overview", false],
     ["income", "Income", false],
     ["balance", "Balance and cash", false],
     ["peers", "Against its peers", false],
-    ["risk", "Price and risk", false],
+    ["risk", "Price and risk", true],
     ["insiders", "Insiders", false],
     ["owners", "Funds", false],
     ["shorts", "Short selling", true],

@@ -39,11 +39,12 @@ class RoutesTest(unittest.TestCase):
     def test_company_tabs_public(self):
         tabs = self.run_js("Routes.companyTabs(false)")
         keys = [k for k, _ in tabs]
-        self.assertEqual(len(tabs), 12)
+        self.assertEqual(len(tabs), 11)
+        self.assertNotIn("risk", keys)
         self.assertNotIn("shorts", keys)
         self.assertNotIn("paper", keys)
         self.assertEqual(keys, [
-            "overview", "income", "balance", "peers", "risk", "insiders",
+            "overview", "income", "balance", "peers", "insiders",
             "owners", "findings", "news", "filings", "ahead", "memo",
         ])
 

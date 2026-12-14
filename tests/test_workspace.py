@@ -123,6 +123,14 @@ class TabsDataTest(unittest.TestCase):
         self.assertNotIn("Paper calls", ws.JS)
         self.assertIn("wsPaperBox", ws.PAPER_JS)
 
+    def test_public_workspace_hides_price_only_controls_and_kpis(self):
+        """When D.px is absent (public copy), price-only KPI cells and chart controls are hidden while signals remain."""
+        self.assertIn("const hasPx = Boolean(D.px);", ws.JS)
+        self.assertIn('["wsRange", "wsMode", "wsOv"]', ws.JS)
+        self.assertIn('el.dataset.public = "1";', ws.JS)
+        self.assertIn('.ws-kpi[data-public="1"]', ws.CSS)
+        self.assertIn("if (!hasPx && !hl.length) return \"\";", ws.JS)
+
 
 class DeepDiveTabsTest(unittest.TestCase):
     def test_ws_tag_outer_keys(self):
