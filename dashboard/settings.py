@@ -54,8 +54,8 @@ HEAD_JS = r"""<script>
     bpPinned: true, bpNewest: true, bpGrowth: true, bpPlace: true, bpInsiders: true, bpKinds: true, bpRecent: true, bpEnergy: true, bpHeadlines: true, bpPaper: true,   // its panels
     runEvery: 5,               // Run panel: minutes between checks when "Keep checking" is on
     runNotify: false,          // Run panel: a notification when a run finishes
-    theme: "microfiche",       // colour theme (dashboard/themes.py)
-    lit: "amber"               // highlight colour: the open tab's lamp, focus rings, "new" badges
+    theme: "argus",            // colour theme (dashboard/themes.py)
+    lit: "argus"               // accent colour: active indicators, focus rings, "new" badges
   };
   window.SETTINGS = (() => {
     const d = JSON.parse(JSON.stringify(SETTING_DEFAULTS));

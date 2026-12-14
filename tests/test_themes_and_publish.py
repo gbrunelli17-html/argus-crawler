@@ -40,10 +40,11 @@ class ThemeTests(unittest.TestCase):
                 self.assertGreaterEqual(contrast(text, surface), 7, f"{key}: text")
                 self.assertGreaterEqual(contrast(dim, surface), 4.5, f"{key}: dim text")
 
-    def test_dark_and_light_both_offered(self):
+    def test_dark_only_argus_themes_offered(self):
         schemes = [t[1] for t in themes.THEMES.values()]
         self.assertGreaterEqual(schemes.count("dark"), 15)
-        self.assertGreaterEqual(schemes.count("light"), 5)
+        self.assertEqual(schemes.count("light"), 0)
+        self.assertIn("argus", themes.THEMES)
 
     def test_highlights_and_spiders_never_use_data_colours(self):
         for key, (_, dark, light) in themes.LITS.items():

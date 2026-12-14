@@ -23,9 +23,7 @@ STATIC = Path(__file__).parent / "static"
 # the old sections' colour and font names, pointed at the new tokens (dashboard/static/tokens.css)
 LEGACY_TOKENS = r"""
 html[data-mode=dark] { --card:#10151d; --card2:#161d27; --line:var(--rule); --line2:var(--rule2); --dim:var(--muted);
-  --accent:var(--up); --red:var(--down); --act:var(--text); --link:var(--brand2); --lit:var(--amber); --ink:#080b10; }
-html[data-mode=light] { --card:#ffffff; --card2:#eef2f6; --line:var(--rule); --line2:var(--rule2); --dim:var(--muted);
-  --accent:var(--up); --red:var(--down); --act:var(--text); --link:var(--brand2); --lit:var(--amber); --ink:#ffffff; }
+  --accent:var(--up); --red:var(--down); --act:var(--text); --link:var(--brand2); --lit:var(--brand); --ink:#080b10; }
 :root { --sans:var(--font); --head:var(--font); --r:10px; --r-sm:8px; }
 """
 
@@ -53,7 +51,6 @@ TEMPLATE = r"""<!DOCTYPE html>
 __REFRESH__
 <title>__TITLE__</title>
 <link rel="icon" type="image/svg+xml" href="__FAVICON__">
-<script>document.documentElement.dataset.mode = new URLSearchParams(location.search).get("mode") || localStorage.getItem("argus.mode") || localStorage.getItem("crawler.mode") || "dark";</script>
 __SETTINGS_HEAD__
 <style>
 __DESIGN_CSS__
@@ -77,7 +74,6 @@ __VENDOR__</head>
     <span class="upd-line">__UPDATED__</span>
     <button type="button" class="search" id="openPal" aria-haspopup="dialog" aria-label="Search" title="Jump to a page or company (⌘K)"><span>Search</span> <kbd>⌘K</kbd></button>
     __RUN_BTN__
-    <button type="button" id="modeBtn" data-toggle-mode><span data-mode-label>Light mode</span></button>
     __SETTINGS_BTN__
   </div>
 </div></header>

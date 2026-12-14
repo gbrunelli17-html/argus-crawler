@@ -78,24 +78,23 @@ def preview():
     from dashboard.themes import contrast
     tk = tokens()
     rows = []
-    for name in ("--text", "--silver", "--muted", "--faint", "--up-text", "--down-text", "--amber", "--up", "--down", "--spy"):
-        d, l = tk["dark"][name], tk["light"][name]
+    for name in ("--text", "--silver", "--muted", "--faint", "--brand", "--brand2", "--up-text", "--down-text", "--amber", "--up", "--down", "--spy"):
+        d = tk["dark"][name]
         rows.append(f"<tr><td><code>{name}</code></td><td><span class='sw' style='background:{d}'></span>{d} "
-                    f"<span class='note'>{contrast(d, tk['dark']['--bg']):.2f}:1</span></td>"
-                    f"<td><span class='sw' style='background:{l}'></span>{l} <span class='note'>{contrast(l, tk['light']['--bg']):.2f}:1</span></td></tr>")
+                    f"<span class='note'>{contrast(d, tk['dark']['--bg']):.2f}:1</span></td></tr>")
     body = f"""
 <canvas id="sky" aria-hidden="true"></canvas>
 <div class="stamp" role="note">Design system preview: made-up values</div>
 <header class="top"><div class="wrap"><a class="mark" href="#">ARGUS</a>
   <nav class="main"><a href="#" aria-current="page">Markets</a><a href="#">Research</a><a href="#">Data</a><a href="#">Tools</a><a href="#">Crawler</a></nav>
-  <div class="tools"><button type="button" id="mode">Light mode</button></div></div></header>
+  <div class="tools"></div></div></header>
 <main class="wrap">
-  <div class="page-head"><h1 class="display d1">Design system</h1>
-    <p class="lede">Every token and shared piece of the new page, drawn from dashboard/static/. Change a token there and every page follows.</p></div>
+  <div class="page-head"><h1 class="display d1">Argus Design System</h1>
+    <p class="lede">Every token and shared piece of the Argus interface, drawn from dashboard/static/. Change a token there and every page follows.</p></div>
   <section class="hub" style="height:420px;min-height:0"><canvas id="hubCv"></canvas>
     <div class="title"><h2 class="display d2">The web</h2><p>Web.draw, Web.line and Web.spin: spun in once, finished at once if motion is reduced.</p></div></section>
-  <div class="section-head"><h2 class="display d2">Colours</h2><span class="note">Contrast against the page, dark and light. AA needs 4.5:1 for text, 3:1 for marks.</span></div>
-  <table><thead><tr><th>Token</th><th>Dark</th><th>Light</th></tr></thead><tbody>{''.join(rows)}</tbody></table>
+  <div class="section-head"><h2 class="display d2">Colours</h2><span class="note">Contrast against the Argus obsidian background. AA needs 4.5:1 for text, 3:1 for marks.</span></div>
+  <table><thead><tr><th>Token</th><th>Argus Dark</th></tr></thead><tbody>{''.join(rows)}</tbody></table>
   <div class="section-head"><h2 class="display d2">Type</h2></div>
   <p class="display d1" style="margin:0">Display 1</p><p class="display d2" style="margin:8px 0">Display 2</p>
   <h3>Heading 3</h3><p class="lede" style="margin-top:0">Lede: one or two sentences under a headline.</p><p>Body text, 17 px Inter, tabular numbers: 1,234.56 and −7.80%.</p>
@@ -117,9 +116,6 @@ def preview():
     script = js() + """
 Web.sky(document.getElementById("sky")); addEventListener("resize", () => Web.sky(document.getElementById("sky")));
 const root = document.documentElement;
-root.dataset.mode = new URLSearchParams(location.search).get("mode") || "dark";
-const btn = document.getElementById("mode"); btn.textContent = root.dataset.mode === "dark" ? "Light mode" : "Dark mode";
-btn.onclick = () => { root.dataset.mode = root.dataset.mode === "dark" ? "light" : "dark"; btn.textContent = root.dataset.mode === "dark" ? "Light mode" : "Dark mode"; };
 Web.spin(document.getElementById("hubCv"), (c, W, H, t) => {
   const st = getComputedStyle(root), silk = st.getPropertyValue("--silk").trim(), glow = +st.getPropertyValue("--glow");
   const vals = [...Array(120)].map((_, i) => Math.sin(i / 9) * 8 + i / 6 + Math.sin(i / 2.3) * 2);   // a made-up line

@@ -20,8 +20,8 @@ header.top .tools .upd { color: var(--amber); }
 /* the old sections' headings in the new type */
 .sec-h h2 { font: 600 28px/1.15 var(--font); letter-spacing: -.03em; color: var(--silver); margin: 0; }
 .sec-h p { color: var(--muted); }
-.chip { font-family: var(--font); }
-.chip.on { background: var(--text); color: var(--bg); }
+.chip { font-family: var(--font); border-color: var(--rule); }
+.chip.on { background: color-mix(in srgb, var(--brand) 16%, var(--surface2)); color: var(--brand); border-color: color-mix(in srgb, var(--brand) 50%, var(--rule)); }
 
 /* home and hubs */
 .hub.home .title { top: 16%; text-align: left; left: 0; transform: none; width: min(720px, 92%); }
@@ -57,7 +57,7 @@ td.warn, .warn { color: var(--amber); }
 .study td .note { margin-left: var(--s2); }
 tr.too-small td { color: var(--faint); }
 .lab-pick { margin: var(--s4) 0; }
-.lab-pick button[aria-pressed=true] { background: var(--text); color: var(--bg); }
+.lab-pick button[aria-pressed=true] { background: color-mix(in srgb, var(--brand) 16%, var(--surface2)); color: var(--brand); border-color: color-mix(in srgb, var(--brand) 50%, var(--rule)); }
 .memo p { max-width: 78ch; }
 code { font-family: var(--mono); font-size: .92em; }
 
@@ -77,11 +77,10 @@ header.top .tools .run-btn .run-dot { width: 7px; height: 7px; }
 /* on a company page the Workspace is the Overview tab, so its own heading would only repeat the tab */
 #blocks > .blk[data-blk=ws] > .sec-h, #blocks > .blk[data-blk=ws] .sec-h#workspace { display: none; }
 
-/* a phone: the top bar keeps only the marks (Search, Run, the mode switch and the gear), and the filter scrolls sideways */
+/* a phone: the top bar keeps only the marks (Search, Run and Settings), and the filter scrolls sideways */
 @media (max-width: 680px) {
   header.top .tools { gap: var(--s3); }
-  header.top .tools [data-mode-label], header.top .tools .set-btn { font-size: 0; letter-spacing: 0; }
-  header.top .tools [data-mode-label]::before { content: "◐"; font-size: 16px; }
+  header.top .tools .set-btn { font-size: 0; letter-spacing: 0; }
   header.top .tools .set-btn .gear { font-size: 13px; }
   header.top .tools .run-btn #ctlBtnText { font-size: 12px; }
   .filterbar .chips { flex-wrap: nowrap; overflow-x: auto; }
@@ -163,8 +162,7 @@ header.top .tools .run-btn .run-dot { width: 7px; height: 7px; }
 .ev-legend .ev-buy { fill: var(--up); } .ev-legend .ev-sell { fill: var(--down); } .ev-legend .ev-finding { fill: var(--text); }
 .ev-legend .ev-filing { fill: none; stroke: var(--muted); stroke-width: 1.4; } .ev-legend .ev-news { fill: none; stroke: var(--text); stroke-width: 1.4; }
 .chart .ev { cursor: default; }
-[data-mode=light] .noteline .np { filter: none; fill: var(--muted); }
-[data-mode=light] .noteline .np.on { filter: none; fill: var(--amber); }
+
 .qchart .qb.up { fill: var(--up); }
 .hbar { display: block; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--muted) 60%, transparent); }
 .rows.bigco li { grid-template-columns: 60px minmax(0, 1fr) 96px; align-items: center; }

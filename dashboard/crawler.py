@@ -100,9 +100,7 @@ CSS = r"""
   :root { --spider:#e2e8f0; --spider-tip:#ffffff; }   /* starlight, the default swatch */
   /* charts drawn in Python write the data colours into each shape; on a light theme these rules swap in the theme's
      darker shades (CSS wins over an SVG's own fill/stroke attributes), so no chart code has to know the theme */
-  html[data-mode="light"] [fill="#2bb3a3"] { fill:var(--up); } html[data-mode="light"] [stroke="#2bb3a3"] { stroke:var(--up); }
-  html[data-mode="light"] [fill="#f0703c"] { fill:var(--down); } html[data-mode="light"] [stroke="#f0703c"] { stroke:var(--down); }
-  html[data-mode="light"] [fill="#f0b45a"] { fill:var(--amber); } html[data-mode="light"] [stroke="#f0b45a"] { stroke:var(--amber); }
+  /* Dark-only Argus data colours are set via tokens.css */
   .stage { display:grid; grid-template-columns:1.2fr 1fr; gap:12px; align-items:start; }
   .doc-wrap { border:1px solid var(--line); border-radius:var(--r); overflow:hidden; background:#050607; }
   .doc { position:relative; height:max(560px, calc(100vh - 190px)); overflow:hidden; background:#060708; transition:opacity .35s; }

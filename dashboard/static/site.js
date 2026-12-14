@@ -134,13 +134,13 @@ const heat = (v, max) => `background:color-mix(in srgb, var(${v >= 0 ? "--up" : 
 
 
 // ===================== the web on a page =====================
-const silkNow = tint => { const css = getComputedStyle(root); return root.dataset.mode === "light" ? css.getPropertyValue("--silk").trim() : (tint || css.getPropertyValue("--silk").trim()); };
+const silkNow = tint => tint || getComputedStyle(root).getPropertyValue("--silk").trim();
 function webScene(canvas, o) {
   return Web.spin(canvas, (c, W, H, t) => {
     const glow = +getComputedStyle(root).getPropertyValue("--glow"), small = W < 680, silk = silkNow(o.tint);
     if (o.vals && o.vals.length > 1) { c.globalAlpha = Math.min(1, t * 1.6); Web.line(c, o.vals, W * .04, W * .96, small ? H * .55 : H * .52, small ? H * .4 : H * .3, silk, glow); c.globalAlpha = 1; }
     Web.draw(c, { cx: W * o.corner[0], cy: H * o.corner[1], R: Math.min(W, H) * (small ? .5 : .42), spokes: 14, rings: 10, seed: o.seed, t,
-      tint: root.dataset.mode === "light" ? null : o.tint, rot: .3, drops: o.drops || [] });
+      tint: o.tint, rot: .3, drops: o.drops || [] });
   });
 }
 // a real line for each hub's glow: SPY on the private copy, the count of findings by week on both
@@ -295,7 +295,7 @@ page("home", "home", () => {
     const a = els[i], next = els[i + 1];
     if (next) f = Math.max(0, Math.min(1, (mid - a.offsetTop - a.offsetHeight * .5) / (a.offsetHeight * .6)));
     const A = SCENES[i].web, B = (SCENES[i + 1] || SCENES[i]).web, m = k => lerp(A[k] ?? 0, B[k] ?? 0, f);
-    const light = root.dataset.mode === "light", tint = light ? null : mixTint(A.tint, B.tint, f);
+    const tint = mixTint(A.tint, B.tint, f);
     const glow = +getComputedStyle(root).getPropertyValue("--glow"), silk = silkNow(tint);
     const o = { cx: W * m("cx"), cy: H * m("cy"), R: Math.min(W, H) * m("R"), rot: m("rot"), tilt: m("tilt"), spokes: 16, rings: 11, seed: 11, tint, t: spun };
     if (W < 680) { o.cx = W * .5; o.cy = H * .28; o.R = W * .44; }   // a phone: the web above the words
@@ -306,7 +306,7 @@ page("home", "home", () => {
     if (agentsA > .02) agents.forEach((ag, k) => {
       // each source hangs over the web on three threads, a small glowing body with a ring; gray when it failed
       const ax = o.cx + (k - (agents.length - 1) / 2) * o.R * .34, ay = o.cy - o.R * (.9 + (k % 3) * .17);
-      const col = ag.status === "ok" ? (light ? "40 44 50" : "210 220 240") : "240 180 90";
+      const col = ag.status === "ok" ? "56 189 248" : "251 191 36";
       c.globalAlpha = agentsA; c.strokeStyle = `rgb(${col} / .3)`; c.lineWidth = 1;
       for (let q = 0; q < 3; q++) { const ang = -Math.PI / 2 + o.rot + ((k * 2 + q * 5) % 16) * Math.PI / 8, fr = .3 + q * .22;
         c.beginPath(); c.moveTo(ax, ay); c.lineTo(o.cx + Math.cos(ang) * o.R * fr, o.cy + Math.sin(ang) * o.R * fr * o.tilt); c.stroke(); }
@@ -546,7 +546,7 @@ page("companies", "markets", () => {
     let hits = [];
     sp = Web.spin($("#coCv"), (c, W, H, t) => {
       colour();   // each draw: a switch of colouring or of dark/light mode takes effect at once
-      const res = Web.draw(c, { cx: W / 2, cy: H / 2, R: Math.min(W, H) * .4, spokes, rings: 9, seed: 21, t, tint: root.dataset.mode === "light" ? null : "226 230 238", rot: 0, drops, labels: secs });
+      const res = Web.draw(c, { cx: W / 2, cy: H / 2, R: Math.min(W, H) * .4, spokes, rings: 9, seed: 21, t, tint: "56 189 248", rot: 0, drops, labels: secs });
       hits = res.hits;
     });
     const cv = $("#coCv"), lab = $("#webLabels");
@@ -1339,7 +1339,7 @@ page("data", "data", () => {
   const paint = now => {
     raf = 0; if (!alive || document.hidden) return; const cv = $("#agCv"); if (!cv || !D.map) return;
     if (intro < 1) { t0 ??= now; intro = Math.min(1, (now - t0) / 1400); }
-    const { c, W, H } = Web.fit(cv), light = root.dataset.mode === "light", small = W < 680, M = D.map;
+    const { c, W, H } = Web.fit(cv), small = W < 680, M = D.map;
     // the map lies tilted away from you: rows further back (north) are a little narrower and squeezed
     const mw = Math.min(W * (small ? .96 : .74), (H * .62) / (M.aspect * .62)), top = H * (small ? .36 : .3), cx = W / 2;
     const proj = (x, y) => { const back = 1 - y / M.aspect; return [cx + (x - .5) * mw * (1 - .16 * back), top + y * mw * .62]; };
@@ -1347,9 +1347,9 @@ page("data", "data", () => {
     const lit = new Set(AGENTS.flatMap(a => Object.keys(a.byState))), on = new Set(A ? Object.keys(A.byState) : []);
     for (const [x, y, st] of M.dots) {
       const [px, py] = proj(x, y), here = on.has(st), any = lit.has(st);
-      c.globalAlpha = intro * (here ? .95 : any ? .5 : .22);
-      c.fillStyle = here ? "#f0b45a" : light ? "#4a4f56" : "#c8ced8";
-      c.beginPath(); c.arc(px, py, here ? 1.7 : 1.3, 0, 7); c.fill();
+      c.globalAlpha = intro * (here ? .95 : any ? .55 : .24);
+      c.fillStyle = here ? "#00e5b0" : "#94a3b8";
+      c.beginPath(); c.arc(px, py, here ? 1.8 : 1.3, 0, 7); c.fill();
     }
     c.globalAlpha = 1;
     // the agents sit in an arc above the map; their HTML labels are moved to match
@@ -2108,7 +2108,6 @@ addEventListener("keydown", e => {
   const typing = e.target.closest && e.target.closest("input, textarea, select, [contenteditable]");
   if (typing || e.metaKey || e.ctrlKey || e.altKey || !$("#pal").hidden) return;
   if (KEYS[e.key]) { e.preventDefault(); e.stopImmediatePropagation(); location.hash = KEYS[e.key]; return; }
-  if (e.key === "t" || e.key === "T") { e.preventDefault(); e.stopImmediatePropagation(); $("#modeBtn").click(); return; }
   if ((e.key === "j" || e.key === "k") && location.hash.startsWith("#company/")) {
     const ts = D.cos.map(c => c.t), cur = location.hash.split("/")[1], i = ts.indexOf(cur);
     if (i >= 0) { e.preventDefault(); e.stopImmediatePropagation(); location.hash = "#company/" + ts[(i + (e.key === "j" ? 1 : -1) + ts.length) % ts.length] + (location.hash.split("/")[2] ? "/" + location.hash.split("/")[2] : ""); }
@@ -2119,9 +2118,7 @@ addEventListener("keydown", e => {
 const sky = $("#sky"); Web.sky(sky); addEventListener("resize", () => Web.sky(sky));
 const twinkles = Web.twinkle($("#twinkle"));   // the breathing stars; Settings → motion off clears them
 document.addEventListener("click", () => setTimeout(twinkles.go, 0));   // a settings change restarts them if motion came back on
-const modeLabel = () => $$("[data-mode-label]").forEach(s => s.textContent = root.dataset.mode === "dark" ? "Light mode" : "Dark mode");
-$("#modeBtn").addEventListener("click", () => { root.dataset.mode = root.dataset.mode === "dark" ? "light" : "dark"; try { localStorage.setItem("argus.mode", root.dataset.mode); } catch (e) {} modeLabel(); Web.sky(sky); });
-modeLabel(); palette();
+palette();
 addEventListener("hashchange", route); route();
 // an address like #findings is also an old section's id, and the browser jumps to it once the page has loaded: back to the top
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";

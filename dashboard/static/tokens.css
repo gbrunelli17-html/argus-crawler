@@ -1,6 +1,6 @@
-/* dashboard/static/tokens.css: Argus visual identity tokens, in one place (docs/design-system.md).
-   Change a value here and the whole page follows. Two modes, picked by <html data-mode="dark|light">.
-   tests/test_design_tokens.py checks every text colour against its background in both modes (WCAG AA). */
+/* dashboard/static/tokens.css: Argus dark-only visual identity tokens (docs/design-system.md).
+   Change a value here and the whole interface follows.
+   tests/test_design_tokens.py checks every text colour against its background and surfaces (WCAG AA). */
 :root {
   --font: "Inter", "SF Pro Text", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -9,23 +9,15 @@
   --page: 1328px;   /* the widest a page's content gets */
 }
 html[data-mode=dark] {
-  /* Argus dark palette: deep obsidian background, slate surfaces, crisp technical hierarchy */
+  color-scheme: dark;
+  /* Argus obsidian palette: institutional-grade data infrastructure surfaces and borders */
   --bg: #080b10; --surface: #10151d; --surface2: #161d27;
-  --text: #f1f5f9; --silver: #cbd5e1; --muted: #94a3b8; --faint: #8494a7;
-  --rule: #252e3b; --rule2: #334155; --panel: rgb(16 21 29 / .88);
+  --text: #f1f5f9; --silver: #e2e8f0; --muted: #94a3b8; --faint: #8494a7;
+  --rule: #252e3b; --rule2: #334155; --panel: rgb(16 21 29 / .90);
   --brand: #00e5b0; --brand2: #38bdf8; --err: #f87171;
-  /* data colours (AGENTS.md): up/buys teal, down/sales orange, high findings warning amber. -text shades are for words */
+  /* data colours (AGENTS.md): up/buys teal, down/sales orange, high findings amber. -text shades are for words */
   --up: #2bb3a3; --down: #f0703c; --up-text: #3cc2b1; --down-text: #f4865a; --amber: #fbbf24;
   --spy: #8d9396;   /* the index line in charts: a gray, never a data colour */
   /* the web: silk colour as "r g b" (so it can take an alpha), and how much it glows */
-  --silk: 148 163 184; --glow: 6; --cell: 241 245 249;
-}
-html[data-mode=light] {
-  --bg: #f4f6f9; --surface: #ffffff; --surface2: #eef2f6;
-  --text: #0f172a; --silver: #334155; --muted: #475569; --faint: #5b697c;
-  --rule: #d5dce6; --rule2: #bac5d4; --panel: rgb(255 255 255 / .90);
-  --brand: #007a5e; --brand2: #0284c7; --err: #dc2626;
-  --up: #00897a; --down: #c2501f; --up-text: #007366; --down-text: #ba400e; --amber: #8f5d00;
-  --spy: #64748b;
-  --silk: 30 41 59; --glow: 0; --cell: 15 23 42;
+  --silk: 56 189 248; --glow: 7; --cell: 241 245 249;
 }

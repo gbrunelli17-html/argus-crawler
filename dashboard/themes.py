@@ -17,9 +17,11 @@ import json
 
 # name: (label, scheme, bg, card, card2, line, line2, text, dim, faint)
 THEMES = {
-    # --- dark ---
-    "argus":      ("Argus",      "dark", "#080b10", "#10151d", "#161d27", "#252e3b", "#334155", "#f1f5f9", "#94a3b8", "#7d8da1"),
-    "microfiche": ("Microfiche", "dark", "#0f1923", "#152331", "#1b2b3b", "#233444", "#30455a", "#e9eef3", "#93a4b3", "#62778a"),
+    # --- Argus dark themes ---
+    "argus":        ("Argus",        "dark", "#080b10", "#10151d", "#161d27", "#252e3b", "#334155", "#f1f5f9", "#94a3b8", "#7d8da1"),
+    "argus-slate":  ("Argus Slate",  "dark", "#0b111b", "#121b2b", "#1a263b", "#27354d", "#364966", "#f1f5f9", "#94a3b8", "#7c8fa8"),
+    "argus-carbon": ("Argus Carbon", "dark", "#090a0c", "#111317", "#181b21", "#262a33", "#363c48", "#f3f4f6", "#9ca3af", "#808794"),
+    "microfiche":   ("Microfiche",   "dark", "#0f1923", "#152331", "#1b2b3b", "#233444", "#30455a", "#e9eef3", "#93a4b3", "#62778a"),
     "midnight":   ("Midnight",   "dark", "#0a0e17", "#111827", "#172033", "#1f2a3d", "#2c3a52", "#e8edf5", "#93a0b8", "#64718a"),
     "slate":      ("Slate",      "dark", "#121628", "#191e35", "#212742", "#2a3150", "#384169", "#e9ebf7", "#9aa0c2", "#6a7092"),
     "ocean":      ("Ocean",      "dark", "#0a1a22", "#0f2430", "#14303e", "#1b3b4b", "#275063", "#e4f1f5", "#8fb0bd", "#5f818e"),
@@ -42,33 +44,25 @@ THEMES = {
     "ink":        ("Ink",        "dark", "#000000", "#0c0c0d", "#151517", "#222226", "#303036", "#f2f2f2", "#a0a0a6", "#6c6c72"),
     "cartridge":  ("Cartridge",  "dark", "#17142a", "#211c3a", "#29234a", "#352d5c", "#4a4080", "#f2eeff", "#b4abd8", "#7e75aa"),   # pixel: an indigo game-menu box
     "contrast":   ("Contrast",   "dark", "#000000", "#000000", "#0d0d0d", "#8a8a8a", "#ffffff", "#ffffff", "#e6e6e6", "#c2c2c2"),
-    # --- light ---
-    "paper":      ("Paper",      "light", "#f4f3ef", "#ffffff", "#faf9f6", "#e2e0d8", "#cbc8bd", "#1c1d21", "#50555e", "#73787f"),
-    "daylight":   ("Daylight",   "light", "#f6f8fa", "#ffffff", "#f3f5f7", "#d8dee4", "#bfc7cf", "#1f2328", "#4f5862", "#6e7781"),
-    "snow":       ("Snow",       "light", "#e5e9f0", "#eceff4", "#e3e8ef", "#cfd6e1", "#b5bfce", "#2e3440", "#4c566a", "#677389"),
-    "latte":      ("Latte",      "light", "#e6e9ef", "#eff1f5", "#e9ecf2", "#ccd0da", "#b4b9c6", "#3c3f56", "#5c5f77", "#73768c"),
-    "solar-day":  ("Solar Day",  "light", "#f1ebd8", "#fdf6e3", "#f6efd9", "#e2d9bf", "#cfc4a4", "#073642", "#4f6268", "#6c7a7d"),
-    "quiet":      ("Quiet",      "light", "#f3f3f3", "#fdfdfd", "#f0f0f0", "#dcdcdc", "#c4c4c4", "#222222", "#555555", "#727272"),
-    "blush":      ("Blush",      "light", "#f7eff1", "#fffafb", "#f9f1f3", "#ead8dd", "#d8bfc6", "#2a1c21", "#5e4b51", "#7d6a70"),
-    "handheld":   ("Handheld",   "light", "#cfd8b6", "#ebf0db", "#e2e8cd", "#b3bf92", "#97a576", "#1d2913", "#3f4d2b", "#56633f"),   # pixel: a grey-green handheld screen
-    "mint":       ("Mint",       "light", "#edf5f1", "#fbfefc", "#f1f7f4", "#d5e5dd", "#bcd3c7", "#18261f", "#47584f", "#66766d"),
 }
 VARS = ("--bg", "--card", "--card2", "--line", "--line2", "--text", "--dim", "--faint")
 
-# the highlight colour; on a light theme a few are darkened so they still show up
+# the highlight colour (dark-only Argus UI)
 LITS = {
-    "amber":  ("Amber",  "#f0b45a", "#ba7911"),   # light shades: at least 3:1 on every light theme's cards
-    "gold":   ("Gold",   "#e8cc4a", "#a08400"),
-    "rose":   ("Rose",   "#ff6fa8", "#d1336f"),
-    "violet": ("Violet", "#a78bfa", "#6d48e0"),
-    "sky":    ("Sky",    "#5cc8ff", "#0a7bc2"),
-    "lime":   ("Lime",   "#c6f05a", "#5f8f00"),
-    "magenta": ("Magenta", "#f472f6", "#b0189f"),
-    "white":  ("White",  "#ffffff", "#1f2328"),   # "white" on a light page is the page's ink
+    "argus":   ("Argus Mint", "#00e5b0", "#007a5e"),
+    "sky":     ("Telemetry",  "#38bdf8", "#0a7bc2"),
+    "amber":   ("Amber",      "#fbbf24", "#ba7911"),
+    "gold":    ("Gold",       "#e8cc4a", "#a08400"),
+    "rose":    ("Rose",       "#ff6fa8", "#d1336f"),
+    "violet":  ("Violet",     "#a78bfa", "#6d48e0"),
+    "lime":    ("Lime",       "#c6f05a", "#5f8f00"),
+    "magenta": ("Magenta",    "#f472f6", "#b0189f"),
+    "white":   ("White",      "#ffffff", "#1f2328"),
 }
 
 # the live crawl's spider: legs, the tips of the legs (and the reading highlight), and the glow
 SPIDERS = {
+    "argus":     ("Argus",     "#00e5b0", "#38bdf8"),
     "starlight": ("Starlight", "#e2e8f0", "#ffffff"),   # the default since the starlight spider (2026-12-12)
     "lime":      ("Lime",      "#d7f542", "#ff5fa2"),
     "violet":    ("Violet",    "#b48cff", "#4de1ff"),
@@ -103,8 +97,7 @@ def _mix(a, b, t):
 # (teal and orange measured 2.1-3.0:1 on light backgrounds before). The light pair passes the colourblind check
 # (deutan/protan separation ΔE 11+); its teal is a little low in colour strength, which is fine because every up/down
 # number also has ▲/▼ and a sign. Measured with the contrast check in tests/test_themes.py.
-DATA = {"dark": {"--up": "#2bb3a3", "--down": "#f0703c", "--amber": "#f0b45a"},
-        "light": {"--up": "#007366", "--down": "#ba400e", "--amber": "#ba7911"}}
+DATA = {"dark": {"--up": "#2bb3a3", "--down": "#f0703c", "--amber": "#fbbf24"}}
 SMALL_TEXT = 4.5   # WCAG AA for small text: --faint is nudged toward --text until it reaches this on --card2
 
 
@@ -155,11 +148,11 @@ HEAD_JS = f"""
   window.THEMES = {THEMES_JSON}; window.LITS = {LITS_JSON};
   window.applyColors = (theme, lit, el) => {{
     el = el || document.documentElement;
-    const t = THEMES[theme] || THEMES.microfiche, l = LITS[lit] || LITS.amber;
+    const t = THEMES[theme] || THEMES.argus, l = LITS[lit] || LITS.argus;
     Object.entries(t.vars).forEach(([k, v]) => el.style.setProperty(k, v));
-    el.style.setProperty("--lit", l[t.scheme]);
-    el.style.colorScheme = t.scheme;           // the browser's own bits (scrollbars, form controls) follow
-    el.dataset.scheme = t.scheme;              // for the few light-only touches in the CSS
+    el.style.setProperty("--lit", l.dark);
+    el.style.colorScheme = "dark";
+    el.dataset.scheme = "dark";
   }};
   applyColors(SETTINGS.theme, SETTINGS.lit);
 """
@@ -190,9 +183,8 @@ def _group(scheme):
     return "".join(swatch(k, t) for k, t in THEMES.items() if t[1] == scheme)
 
 
-PICKER = (f'<p class="th-label">Dark</p><div class="th-grid" role="group" aria-label="Dark themes">{_group("dark")}</div>'
-          f'<p class="th-label">Light</p><div class="th-grid" role="group" aria-label="Light themes">{_group("light")}</div>'
-          f'<p class="th-label">Highlight</p><div class="th-lits" role="group" aria-label="Highlight colour">'
+PICKER = (f'<p class="th-label">Argus &amp; Dark Themes</p><div class="th-grid" role="group" aria-label="Dark themes">{_group("dark")}</div>'
+          f'<p class="th-label">Accent</p><div class="th-lits" role="group" aria-label="Accent colour">'
           f'{"".join(lit_dot(k, v) for k, v in LITS.items())}</div>'
           f'<p class="th-label">Spider in the live crawl</p><div class="th-spiders" role="group" aria-label="Spider colours">'
           f'{"".join(spider_swatch(k, v) for k, v in SPIDERS.items())}</div>')

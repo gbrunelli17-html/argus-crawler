@@ -41,8 +41,8 @@ class ArgusRebrandTest(unittest.TestCase):
     def test_argus_theme_and_header_mark(self):
         self.assertIn("argus", themes.THEMES)
         self.assertIn('aria-label="ARGUS, home"', site.TEMPLATE)
-        self.assertIn("argus.mode", site.TEMPLATE)
-        self.assertIn("crawler.mode", site.TEMPLATE)  # backward-compatible localStorage read
+        self.assertNotIn("modeBtn", site.TEMPLATE)
+        self.assertNotIn("data-mode=light", site.LEGACY_TOKENS)
 
     def test_brand_svg_assets_exist_and_parse(self):
         assets = [

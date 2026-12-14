@@ -10,16 +10,17 @@ class TokenTest(unittest.TestCase):
     def setUp(self):
         self.tk = design.tokens()
 
-    def test_both_modes_have_the_same_tokens(self):
-        self.assertEqual(set(self.tk), {"dark", "light"})
-        self.assertEqual(set(self.tk["dark"]), set(self.tk["light"]))
+    def test_dark_only_argus_tokens_exist(self):
+        self.assertEqual(set(self.tk), {"dark"})
+        for k in ("--bg", "--surface", "--surface2", "--brand", "--brand2", "--text", "--muted", "--faint", "--rule"):
+            self.assertIn(k, self.tk["dark"])
 
     def test_text_is_readable_on_the_page_and_on_panels(self):
-        """Every text colour meets WCAG AA (4.5:1) on the page and on a panel, in both modes."""
+        """Every text colour meets WCAG AA (4.5:1) on the Argus background and panels."""
         for mode, v in self.tk.items():
             panel = design.solid(v["--panel"], v["--bg"])   # panels are see-through: check what shows on screen
-            for fg in ("--text", "--silver", "--muted", "--faint", "--up-text", "--down-text", "--amber"):
-                for bg_name, bg in (("--bg", v["--bg"]), ("--panel", panel)):
+            for fg in ("--text", "--silver", "--muted", "--faint", "--brand", "--brand2", "--up-text", "--down-text", "--amber"):
+                for bg_name, bg in (("--bg", v["--bg"]), ("--surface", v["--surface"]), ("--panel", panel)):
                     with self.subTest(mode=mode, fg=fg, bg=bg_name):
                         self.assertGreaterEqual(contrast(v[fg], bg), 4.5)
 
@@ -31,9 +32,8 @@ class TokenTest(unittest.TestCase):
                     self.assertGreaterEqual(contrast(v[fg], v["--bg"]), 3)
 
     def test_data_colours_are_the_usual_ones(self):
-        """CLAUDE.md: up teal #2bb3a3, down orange #f0703c (dark); light mode uses the darker shades of themes.DATA."""
+        """AGENTS.md: up teal #2bb3a3, down orange #f0703c (dark-only Argus UI)."""
         self.assertEqual((self.tk["dark"]["--up"], self.tk["dark"]["--down"]), ("#2bb3a3", "#f0703c"))
-        self.assertEqual((self.tk["light"]["--up"], self.tk["light"]["--down"]), ("#00897a", "#c2501f"))
 
     def test_solid_mixes_a_see_through_colour(self):
         self.assertEqual(design.solid("rgb(255 255 255 / .5)", "#000000"), "#808080")
