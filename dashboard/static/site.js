@@ -844,10 +844,7 @@ page("company", "workspace", (t, tab = "overview") => {
   const hi = fs.filter(f => f.s === "high").length;
   const navTabs = `<nav class="tabs qp-tabs" role="tablist">${TABS.map(([k, n]) => `<a href="#company/${t}/${k}" role="tab" aria-selected="${k === tab}">${n}</a>`).join("")}</nav>`;
   const html = tab === "overview"
-    ? `<div class="qp-bar">
-         <div class="qp-id"><span class="qp-tk">${esc(t)}</span><span class="qp-co">${esc(c.name)}</span><span class="qp-badge">${esc(c.sector)}</span>${s?.close != null ? `<span class="qp-px">$${s.close.toFixed(2)} <small class="${dirc(s.return_1y)}">${pct(s.return_1y)} 1Y</small></span>` : ""}</div>
-         <div class="qp-meta"><span>${fs.length} findings${hi ? ` · <b>${hi} high</b>` : ""}</span><span>${c.buys}B / ${c.sales}S (12M)</span>${c.due ? `<span>Next ${esc(c.dueForm)} ~${fmt.day(c.due)}</span>` : ""}</div>
-       </div>${navTabs}`
+    ? navTabs
     : head(`<a href="#ws">Workspace</a> / <a href="#company/${t}">${t}</a> / ${tab}`, c.name,
         `${fs.length ? `${fs.length} finding${fs.length === 1 ? "" : "s"}${hi ? `, ${hi} high` : ""}` : "No findings"}; insiders made ${c.buys} open-market buy${c.buys === 1 ? "" : "s"} and ${c.sales} sale${c.sales === 1 ? "" : "s"} in 12 months of saved Form 4s${c.due ? `; next ${c.dueForm} expected around ${fmt.day(c.due)}` : ""}.`,
         `<p class="note">${t} · ${esc(c.sector)}</p>${s?.close != null ? `<div class="price"><span class="big">$${s.close.toFixed(2)}</span> <span class="${dirc(s.return_1y)}">${pct(s.return_1y)} in a year</span> <span class="note">close of ${s.last}, ${PX} (private)</span></div>` : ""}`) +

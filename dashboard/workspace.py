@@ -137,9 +137,13 @@ def render(data):
         <span class="ws-spider-dot" aria-hidden="true"></span>Crawling…</button></span>
       <button type="button" class="ws-own" id="wsOwn" title="Open this company in its own window">Own window</button>
     </header>
+    <div class="ws-kpi" id="wsKpi" aria-label="Key metrics"></div>
     <div class="ws-grid">
       <div class="ws-left">
-        <div class="ws-search-wrap"><input type="search" id="wsFilter" class="ws-filter" placeholder="Filter watchlist…" aria-label="Filter watchlist" autocomplete="off"></div>
+        <div class="ws-search-wrap">
+          <input type="search" id="wsFilter" class="ws-filter" placeholder="Filter 61 tickers…" aria-label="Filter watchlist" autocomplete="off">
+          <div class="ws-sort" id="wsSort" role="group" aria-label="Sort watchlist"><button type="button" data-k="rank" aria-pressed="true">Rank</button><button type="button" data-k="az" aria-pressed="false">A–Z</button><button type="button" data-k="chg" aria-pressed="false">1D %</button></div>
+        </div>
         <nav class="ws-list" id="wsList" aria-label="Watchlist"></nav>
       </div>
       <section class="ws-main" aria-label="Price and panels">
@@ -147,6 +151,7 @@ def render(data):
           <div class="ws-seg" id="wsRange" role="group" aria-label="Range"><button data-r="1M">1M</button><button data-r="3M">3M</button>
             <button data-r="6M">6M</button><button data-r="1Y">1Y</button><button data-r="All">All</button></div>
           <div class="ws-seg" id="wsMode" role="group" aria-label="Chart type"><button data-m="candles">Candles</button><button data-m="line">Line</button></div>
+          <div class="ws-seg" id="wsOv" role="group" aria-label="Overlays"><button data-ov="ma20" aria-pressed="true">MA20</button><button data-ov="ma50" aria-pressed="true">MA50</button></div>
           <div class="ws-read" id="wsRead" aria-live="off"></div>
         </div>
         <div class="ws-chart" id="wsChart"></div>
@@ -187,9 +192,23 @@ CSS = r"""
   @media (prefers-reduced-motion:reduce) { .ws-spider-dot { animation:none; } }
   .ws-own { margin-left:auto; background:var(--surface2); border:1px solid var(--rule2); color:var(--muted); border-radius:6px; padding:4px 11px; font:500 12px var(--mono); cursor:pointer; transition:border-color .15s, color .15s; }
   .ws-own:hover, .ws-spider-btn:hover { color:var(--brand); border-color:var(--brand); }
-  .ws-grid { display:grid; grid-template-columns:252px minmax(0, 1fr) 340px; height:calc(100vh - 186px); min-height:600px; }
+  .ws-kpi { display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); border-bottom:1px solid var(--rule); background:var(--surface2); }
+  .ws-kpi-cell { padding:7px 14px; border-right:1px solid var(--rule); display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .ws-kpi-cell:last-child { border-right:0; }
+  .ws-kpi-cell span { font:500 10px var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--faint); }
+  .ws-kpi-cell b { font:600 13.5px var(--mono); color:var(--text); font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ws-kpi-cell b.up { color:var(--up-text); } .ws-kpi-cell b.down { color:var(--down-text); } .ws-kpi-cell b.hi { color:var(--amber); }
+  .ws-grid { display:grid; grid-template-columns:252px minmax(0, 1fr) 340px; height:calc(100vh - 200px); min-height:580px; }
   .ws-left { display:flex; flex-direction:column; border-right:1px solid var(--rule); background:var(--surface); min-height:0; }
-  .ws-search-wrap { padding:8px 10px; border-bottom:1px solid var(--rule); background:var(--surface); }
+  .ws-search-wrap { padding:8px 10px; border-bottom:1px solid var(--rule); background:var(--surface); display:grid; gap:6px; }
+  .ws-sort { display:grid; grid-template-columns:repeat(3, 1fr); border:1px solid var(--rule); border-radius:5px; overflow:hidden; background:var(--bg); }
+  .ws-sort button { background:none; border:0; border-right:1px solid var(--rule); color:var(--muted); padding:3px 0; font:600 10.5px var(--mono); letter-spacing:.04em; cursor:pointer; }
+  .ws-sort button:last-child { border-right:0; }
+  .ws-sort button[aria-pressed="true"] { background:color-mix(in srgb, var(--brand) 16%, var(--surface2)); color:var(--brand); }
+  .ws-list, .ws-main, #wsRail { scrollbar-width:thin; scrollbar-color:#252e3b transparent; }
+  .ws-list::-webkit-scrollbar, .ws-main::-webkit-scrollbar, #wsRail::-webkit-scrollbar { width:6px; height:6px; }
+  .ws-list::-webkit-scrollbar-thumb, .ws-main::-webkit-scrollbar-thumb, #wsRail::-webkit-scrollbar-thumb { background:#252e3b; border-radius:3px; }
+  .ws-list::-webkit-scrollbar-track, .ws-main::-webkit-scrollbar-track, #wsRail::-webkit-scrollbar-track { background:transparent; }
   .ws-filter { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--rule); border-radius:6px; padding:6px 10px; font:12.5px var(--mono); outline:none; }
   .ws-filter:focus { border-color:var(--brand); }
   .ws-filter::placeholder { color:var(--faint); }
@@ -291,7 +310,7 @@ JS = r"""
 
     // what you chose last time (this browser only)
     const SAVE = "crawler.workspace";
-    const st = Object.assign({ t: null, range: "6M", mode: "candles", tab: "overview" }, (() => { try { return JSON.parse(localStorage.getItem(SAVE) || "{}"); } catch (e) { return {}; } })());
+    const st = Object.assign({ t: null, range: "6M", mode: "candles", tab: "overview", ma20: true, ma50: true }, (() => { try { return JSON.parse(localStorage.getItem(SAVE) || "{}"); } catch (e) { return {}; } })());
     const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(st)); } catch (e) {} };
     const byT = Object.fromEntries(D.cos.map(c => [c.t, c]));
     const fromHash = () => { const m = location.hash.match(/^#(?:ws|company)\/([^/]+)/); return m && byT[decodeURIComponent(m[1])] ? decodeURIComponent(m[1]) : null; };
@@ -313,7 +332,7 @@ JS = r"""
     list.innerHTML = D.cos.map((c, i) => {
       const ch = change(c.t), n = c.high + c.medium + c.low, top = c.high ? "high" : c.medium ? "medium" : c.low ? "low" : "";
       // data-i (this order) and data-n (all findings) let the Pixel terminal sort the rows; the .ws-tm parts show only there
-      return `<button type="button" class="ws-row" tabindex="-1" data-t="${esc(c.t)}" data-s="${esc(c.sector)}" data-i="${i}" data-n="${n}" title="${esc(c.name)}${top ? ` · strongest finding: ${top}` : ""}">
+      return `<button type="button" class="ws-row" tabindex="-1" data-t="${esc(c.t)}" data-s="${esc(c.sector)}" data-i="${i}" data-n="${n}" data-pct="${ch && ch.pct != null ? ch.pct : -9999}" title="${esc(c.name)}${top ? ` · strongest finding: ${top}` : ""}">
         <i class="ws-tm ws-dot ${top}" aria-hidden="true"></i><b>${esc(c.t)}</b><span class="ws-tm ws-sec2">${esc(c.sector)}</span><span class="ws-last">${ch ? money(ch.last) : ""}</span><span class="ws-ch">${chText(ch)}</span>${c.high ? `<span class="ws-n hi" title="${c.high} high-strength findings">${c.high}</span>` : c.medium ? `<span class="ws-n" title="${c.medium} medium findings">${c.medium}</span>` : "<span></span>"}<span class="ws-tm ws-tot">${n || ""}</span></button>`;
     }).join("");
     const rows = () => [...list.querySelectorAll(".ws-row")];
@@ -323,6 +342,22 @@ JS = r"""
     if (flt) flt.addEventListener("input", () => {
       const q = flt.value.trim().toLowerCase();
       rows().forEach(r => { r.hidden = q && !r.dataset.t.toLowerCase().includes(q) && !r.title.toLowerCase().includes(q) && !r.dataset.s.toLowerCase().includes(q); });
+    });
+    const sortEl = $("wsSort");
+    if (sortEl) sortEl.addEventListener("click", ev => {
+      const b = ev.target.closest("button"); if (!b) return;
+      const k = b.dataset.k;
+      sortEl.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+      const rs = rows().sort((a, b) => k === "az" ? a.dataset.t.localeCompare(b.dataset.t) : k === "chg" ? (+b.dataset.pct) - (+a.dataset.pct) : (+a.dataset.i) - (+b.dataset.i));
+      rs.forEach(r => list.appendChild(r));
+    });
+    const ovEl = $("wsOv");
+    if (ovEl) ovEl.addEventListener("click", ev => {
+      const b = ev.target.closest("button"); if (!b) return;
+      const k = b.dataset.ov;
+      st[k] = !st[k]; save();
+      b.setAttribute("aria-pressed", st[k]);
+      chart(st.t);
     });
     const railFilt = $("wsRailFilt");
     if (railFilt) railFilt.addEventListener("click", ev => {
@@ -363,6 +398,7 @@ JS = r"""
       $("wsTk").textContent = t; $("wsName").textContent = c.name; $("wsSec").textContent = c.sector;
       $("wsPx").innerHTML = ch ? `<b>${money(ch.last)}</b>${ch.diff != null ? `<span class="${ch.diff >= 0 ? "ws-up" : "ws-down"}">${ch.diff >= 0 ? "▲ +" : "▼ −"}${money(Math.abs(ch.diff))} (${Math.abs(ch.pct).toFixed(1)}%)</span>` : ""}<small>close ${nice(ch.day)}</small>`
                                : `<small>${D.px ? "No prices saved yet" : ""}</small>`;
+      renderKpi(t, c, ch);
       rail(t); panels(t); chart(t);
       dispatchEvent(new CustomEvent("ws:select", { detail: t }));   // the Pixel terminal's chart follows
       // keep the chosen row in view inside the watchlist (without scrolling the page itself)
@@ -376,6 +412,32 @@ JS = r"""
     }
     $("wsOwn").addEventListener("click", () => { if (window.openDeepWindow) openDeepWindow(st.t); });
     document.querySelectorAll("[data-tab-go]").forEach(b => b.addEventListener("click", () => window.showTab && showTab(b.dataset.tabGo)));
+
+    let _sdCache = null;
+    function getSiteData() {
+      if (_sdCache) return _sdCache;
+      const el = document.getElementById("siteData");
+      if (!el) return null;
+      try { _sdCache = JSON.parse(el.textContent); } catch { return null; }
+      return _sdCache;
+    }
+    function renderKpi(t, c, ch) {
+      const el = $("wsKpi"); if (!el) return;
+      const sd = getSiteData();
+      const stCo = sd?.stats?.co?.[t], fs = D.fd[t] || [], hi = c.high || 0;
+      const fmtPct = v => v == null ? "—" : `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(1)}%`;
+      const cls = v => v == null ? "" : v >= 0 ? "up" : "down";
+      const dd = stCo?.drawdown_1y?.drawdown ?? stCo?.dd_1y;
+      el.innerHTML = [
+        ["1D Change", ch && ch.pct != null ? `${ch.diff >= 0 ? "+" : "−"}${Math.abs(ch.pct).toFixed(2)}%` : "—", ch && ch.diff != null ? (ch.diff >= 0 ? "up" : "down") : ""],
+        ["1Y Return", fmtPct(stCo?.return_1y), cls(stCo?.return_1y)],
+        ["30D Vol", stCo?.vol_30 != null ? `${(stCo.vol_30 * 100).toFixed(1)}%` : "—", ""],
+        ["Beta vs SPY", stCo?.beta != null ? stCo.beta.toFixed(2) : "—", ""],
+        ["1Y Max DD", dd != null ? `${(dd * 100).toFixed(1)}%` : "—", dd != null ? "down" : ""],
+        ["Argus Signals", `${fs.length} total${hi ? ` · ${hi} high` : ""}`, hi ? "hi" : ""],
+      ].map(([k, v, cl]) => `<div class="ws-kpi-cell"><span>${k}</span><b class="${cl}">${v}</b></div>`).join("");
+    }
+    addEventListener("DOMContentLoaded", () => { if (st.t && byT[st.t]) renderKpi(st.t, byT[st.t], change(st.t)); });
 
     // ---- findings rail ----
     function rail(t) {
@@ -630,16 +692,30 @@ JS = r"""
         return;
       }
       xs = px.d.map(tsOf);
-      const grid = cssVar("--line") || "#2a3a4a", axis = cssVar("--dim") || "#93a4b3";
+      const sma = (arr, n) => arr.map((_, i) => {
+        if (i < n - 1) return null;
+        let s = 0, cnt = 0;
+        for (let j = i - n + 1; j <= i; j++) if (arr[j] != null) { s += arr[j]; cnt++; }
+        return cnt === n ? s / n : null;
+      });
+      const ma20 = st.ma20 ? sma(px.c, 20) : px.c.map(() => null);
+      const ma50 = st.ma50 ? sma(px.c, 50) : px.c.map(() => null);
+      document.querySelectorAll("#wsOv button").forEach(b => b.setAttribute("aria-pressed", !!st[b.dataset.ov]));
+      const grid = "#161d27", axis = cssVar("--muted") || "#94a3b8", mono = cssVar("--mono") || "monospace";
       const opts = {
-        width: Math.max(300, box.clientWidth), height: box.clientHeight || 360,
+        width: Math.max(300, box.clientWidth), height: box.clientHeight || 420,
         scales: { x: { time: true }, y: { auto: true, range: yRange } },
-        series: [{}, { label: "Close", stroke: st.mode === "line" ? cssVar("--text") || "#e9eef3" : "transparent", width: 2, points: { show: false }, spanGaps: false },
-                 { label: "Low", stroke: "transparent", points: { show: false } }, { label: "High", stroke: "transparent", points: { show: false } }],
+        series: [{},
+                 { label: "Close", stroke: st.mode === "line" ? "#00e5b0" : "transparent",
+                   fill: st.mode === "line" ? "rgba(0,229,176,0.08)" : undefined, width: 2, points: { show: false }, spanGaps: false },
+                 { label: "Low", stroke: "transparent", points: { show: false } },
+                 { label: "High", stroke: "transparent", points: { show: false } },
+                 { label: "MA20", stroke: "#38bdf8", width: 1.3, points: { show: false }, spanGaps: true },
+                 { label: "MA50", stroke: "#fbbf24", width: 1.3, points: { show: false }, spanGaps: true }],
         axes: [
-          { stroke: axis, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 }, font: `11px ${cssVar("--sans") || "system-ui"}` },
-          { stroke: axis, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 }, size: 58, side: 1,
-            values: (u, v) => v.map(x => money(x)), font: `11px ${cssVar("--sans") || "system-ui"}` },
+          { stroke: axis, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 }, font: `11px ${mono}` },
+          { stroke: axis, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 }, size: 62, side: 1,
+            values: (u, v) => v.map(x => money(x)), font: `11px ${mono}` },
         ],
         cursor: { drag: { x: true, y: false, setScale: true }, points: { show: false }, y: false },
         legend: { show: false },
@@ -648,15 +724,14 @@ JS = r"""
       // for the scale only: a day with no saved low/high uses its close (nothing is drawn from these two)
       const lows = st.mode === "candles" ? px.l.map((v, i) => v != null ? v : px.c[i]) : px.c;
       const highs = st.mode === "candles" ? px.h.map((v, i) => v != null ? v : px.c[i]) : px.c;
-      plot = new uPlot(opts, [xs, px.c, lows, highs], box);
+      plot = new uPlot(opts, [xs, px.c, lows, highs, ma20, ma50], box);
       box.setAttribute("aria-hidden", "true");   // a picture to a screen reader; #wsSum says it in words
       makeFlags(plot, t);   // right away, so the first draw already places them
       setRange(); placeFlags(plot);
       requestAnimationFrame(() => plot && placeFlags(plot));
       plot.over.addEventListener("dblclick", () => setTimeout(setRange, 0));   // double-click: back to the chosen range
-      const adj = px.adjusted.map(([d, f]) => `prices before ${nice(d)} are divided by ${+f >= 1 ? +f : `1/${+(1 / f).toFixed(2)}`} for that day's split`).join("; ");
-      note.textContent = "Daily prices as reported (gaps are days with no saved price)" + (adj ? `, except: ${adj} (and shares traded multiplied by it), so the line compares like with like` : "")
-        + ". Faint bars along the bottom: shares traded each day, on their own scale (none where no volume is saved). Drag across the chart to zoom; double-click to go back. Flags are findings on the day they're dated.";
+      const adj = px.adjusted.map(([d, f]) => `split-adjusted prior to ${nice(d)} (${+f >= 1 ? `${+f}:1` : `1:${+(1 / f).toFixed(2)}`})`).join("; ");
+      note.textContent = (adj ? `${adj} · ` : "") + "MA20 (sky) · MA50 (amber) · Drag to zoom, double-click to reset · Flags mark dated findings";
     }
     // the chart follows the box's size, and redraws in a new theme's colours
     new ResizeObserver(() => { if (plot) plot.setSize({ width: Math.max(300, $("wsChart").clientWidth), height: $("wsChart").clientHeight || 360 }); }).observe($("wsChart"));
