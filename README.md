@@ -4,6 +4,8 @@
 
 <p align="center">What stands out in what big companies file with the SEC? A crawler that reads the real filings to find out.</p>
 
+<p align="center"><a href="https://gbrunelli17-html.github.io/argus-crawler/"><b>See the live public site</b></a> · <a href="https://gbrunelli17-html.github.io/argus-crawler/app/">public dashboard</a> · <a href="https://gbrunelli17-html.github.io/argus-crawler/credits/">sources and licences</a></p>
+
 <p align="center">
   <img src="https://img.shields.io/badge/Python-14171A?style=for-the-badge&logo=python&logoColor=white" alt="Python">
   <img src="https://img.shields.io/badge/requests-14171A?style=for-the-badge" alt="requests">
@@ -196,6 +198,7 @@ strength (old → new). Company names link to their notes.
 
 ## Public site
 
+The public copy is live at **[https://gbrunelli17-html.github.io/argus-crawler/](https://gbrunelli17-html.github.io/argus-crawler/)** (first published 2026-12-14).
 Argus can be published as a static site. Run `python3 publish.py --build` to make it locally from saved data.
 Open `site/index.html` for a few examples, `site/app/index.html` for the public dashboard and
 `site/credits/index.html` for the sources and licences. The video and poster go in `site/media/` when available.
