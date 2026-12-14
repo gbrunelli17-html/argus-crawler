@@ -68,7 +68,7 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   (and its hand-copied Bank Rate, `BOE_RATE`) private only: the Bank's site is personal-use and its database blocks bots;
   add new years and rate changes by hand)
 - Caches (git-ignored) in `data/`: `filings.json`, `findings.json`, `news.json`, `shorts.json`, `short_interest.json`, `frames.json`,
-  `tickers_cache.json`, `insider_history.json`, `replay_findings.json`, `event_study.json`, `study/`, `paper/`, `holdings_13f.json`, `headlines.json`, `energy.json`, `grid.json`, `pageviews.json`, `treasury.json`, `cot.json`, `fx.json`, `ecb_rates.json`, `prices.json`, `predictions_log.jsonl` (append-only), `crawler.lock`, `findings_log.jsonl` (append-only, never rewritten). Paths are set once near the top of `sec_crawler.py`.
+  `tickers_cache.json`, `insider_history.json`, `replay_findings.json`, `event_study.json`, `runs.jsonl` (append-only), `runs/`, `study/`, `paper/`, `holdings_13f.json`, `headlines.json`, `energy.json`, `grid.json`, `pageviews.json`, `treasury.json`, `cot.json`, `fx.json`, `ecb_rates.json`, `prices.json`, `predictions_log.jsonl` (append-only), `crawler.lock`, `findings_log.jsonl` (append-only, never rewritten). Paths are set once near the top of `sec_crawler.py`.
 The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 
 ## How the owner works

@@ -15,7 +15,6 @@ Writes data/replay_findings.json (git-ignored). Nothing in the daily check uses 
 """
 import argparse
 import fcntl
-import json
 import sys
 from datetime import date
 from pathlib import Path
@@ -23,7 +22,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import argus_crawler   # noqa: E402  (after the path line above)
 import timing   # noqa: E402
-from findings import accounting, rules   # noqa: E402
+from findings import accounting, log, rules   # noqa: E402
+from research import runs   # noqa: E402
 from sources import xbrl_series   # noqa: E402
 from sources.insider_history import with_history   # noqa: E402
 
@@ -116,10 +116,11 @@ def main():
     ap = argparse.ArgumentParser(description="Replay the insider (and accounting) rules on past data, point in time.")
     ap.add_argument("--accounting", action="store_true", help="also replay the accounting rules (downloads XBRL facts)")
     args = ap.parse_args()
-    saved = argus_crawler.load_cache(argus_crawler.DATA_FILE)
+    inputs = {"watchlist.txt": runs.file_hash(argus_crawler.HERE / "watchlist.txt")}
+    saved = runs.load(argus_crawler.DATA_FILE, inputs)
     companies = saved.get("companies", {})
     sector_of = {t: argus_crawler.SECTOR_OF.get(t, "Other") for t in argus_crawler.SECTOR_OF}
-    history = argus_crawler.load_cache(argus_crawler.INSIDER_HISTORY_FILE)
+    history = runs.load(argus_crawler.INSIDER_HISTORY_FILE, inputs)
     filings = with_history(saved.get("filings", []), history)
     found = replay_insiders(filings, sector_of)
     print(f"Insider rules: {len(found)} findings replayed")
@@ -138,6 +139,7 @@ def main():
                     continue
                 try:
                     facts = argus_crawler.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json").json()
+                    inputs[f"companyfacts/{t}"] = runs.digest(facts)
                     got = replay_accounting(t, facts, sector_of, link_of)
                 except Exception as ex:   # one company failing never stops the others
                     print(f"  {t}: couldn't replay the accounting checks: {str(ex)[:120]}")
@@ -145,7 +147,15 @@ def main():
                 found += got
                 n += len(got)
             print(f"Accounting rules: {n} findings replayed")
+    if not runs.preserve("replay", OUT):
+        return
     argus_crawler.save_json(OUT, {"made": date.today().isoformat(), "accounting": args.accounting, "findings": found})
+    definitions = {"finding_versions": log.RULE_VERSIONS, "insider_forms": INSIDER_FORMS,
+                   "accounting": args.accounting, "report_forms": REPORT_FORMS, "start": START,
+                   "document": runs.file_hash(argus_crawler.HERE / "docs/event-study-rules.md")}
+    runs.record("replay", inputs, definitions, [OUT],
+                "Filings visible through each filing date, first occurrence only, New York public times.",
+                result=found)
     print(f"Wrote {OUT.relative_to(argus_crawler.DATA.parent)}")
 
 

@@ -10,7 +10,6 @@ Reads data/findings.json (live), data/replay_findings.json (research/replay.py) 
 Writes data/event_study.json for the Research page (private: prices are Tiingo's, Internal Use Only).
 """
 import argparse
-import json
 import random
 import statistics
 import sys
@@ -21,6 +20,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import quant   # noqa: E402
 import argus_crawler   # noqa: E402
 import timing   # noqa: E402
+from findings import log   # noqa: E402
+from research import runs   # noqa: E402
 
 WINDOWS = (1, 5, 20, 60)   # trading days, the entry day counting as day 1
 # 60 days was registered on 2026-12-13, after the 2026 held-out run of the others (docs/event-study-rules.md,
@@ -178,16 +179,17 @@ def main():
     ap.add_argument("--held-out", action="store_true", help="add the held-out year (run once, after the development write-up)")
     ap.add_argument("--force-held-out", action="store_true", help="explicitly replace an existing held-out result (kept as successor)")
     args = ap.parse_args()
-    live = (argus_crawler.load_cache(argus_crawler.FINDINGS_FILE) or {}).get("findings", [])
+    inputs, prior = {}, {}
+    live = (runs.load(argus_crawler.FINDINGS_FILE, inputs) or {}).get("findings", [])
     if any("public_at" not in f for f in live):   # saved before findings carried public_at: work it out the same way
         from findings.rules import add_public_at
         from sources.insider_history import with_history
-        saved = argus_crawler.load_cache(argus_crawler.DATA_FILE)
-        add_public_at(live, with_history(saved.get("filings", []), argus_crawler.load_cache(argus_crawler.INSIDER_HISTORY_FILE)))
-    replay = (json.loads(REPLAY.read_text()) if REPLAY.exists() else {}).get("findings", [])
+        saved = runs.load(argus_crawler.DATA_FILE, inputs)
+        add_public_at(live, with_history(saved.get("filings", []), runs.load(argus_crawler.INSIDER_HISTORY_FILE, inputs)))
+    replay = runs.load(REPLAY, inputs, strict=True).get("findings", [])
     if not replay:
         print("No replayed findings yet: run python3 research/replay.py --accounting first.")
-    store = argus_crawler.load_cache(argus_crawler.PRICES_FILE)
+    store = runs.load(argus_crawler.PRICES_FILE, inputs)
     spy_days = [r[0] for r in price_rows(store, quant.BENCHMARK)]
     if not spy_days:
         sys.exit("No SPY prices saved yet: the study measures against SPY, so it can't run.")
@@ -201,19 +203,33 @@ def main():
               "manifest": {"rules_version": 2, "entry_dividend_entitlement": "post_entry_only", "ran_at": date.today().isoformat()}}
     if args.held_out:
         if OUT.exists() and not args.force_held_out:
-            old = json.loads(OUT.read_text())
+            old = runs.load(OUT, prior, strict=True)
             if "held_out" in old:
                 sys.exit(f"[ARGUS] Refusing to overwrite existing held-out result from {old.get('held_out_made', old.get('made'))}. Pass --force-held-out to write a new successor.")
         held = summarize(measured, spy_days, held_out=True)
         show(f"Held-out (entries from {HELD_OUT_FROM}), excess return vs SPY", held)
         result["held_out"] = held
     elif OUT.exists():   # keep a held-out result already written down
-        old = json.loads(OUT.read_text())
+        old = runs.load(OUT, prior, strict=True)
         if "held_out" in old:
             result["held_out"], result["held_out_made"] = old["held_out"], old.get("held_out_made", old.get("made"))
     if args.held_out:
         result["held_out_made"] = result["made"]
+    kind = "event-study-held-out" if args.held_out else "event-study"
+    if not runs.preserve(kind, OUT):
+        return
     argus_crawler.save_json(OUT, result)
+    rules = {"document": runs.file_hash(argus_crawler.HERE / "docs/event-study-rules.md"),
+             "finding_versions": log.RULE_VERSIONS, "windows": WINDOWS, "dev_only": DEV_ONLY,
+             "min_events": MIN_EVENTS, "draws": DRAWS, "seed": SEED, "held_out_from": HELD_OUT_FROM,
+             "benchmark": quant.BENCHMARK}
+    # Compare only what this mode calculated, excluding dates and any carried-forward held-out result.
+    calculated = {k: v for k, v in result.items() if k not in ("made", "manifest", "held_out_made", "held_out")}
+    if args.held_out:
+        calculated["held_out"] = result["held_out"]
+    runs.record(kind, inputs, rules, [OUT],
+                "Next open to window close, dividends and splits after entry, minus SPY total return on matching days.",
+                result=calculated, prior=prior)
     print(f"\n{len(measured)} findings ({result['sources']['live']} live, {result['sources']['replayed']} replayed), "
           f"{result['no_entry']} with no saved trading day after they were public. Wrote {OUT.relative_to(argus_crawler.DATA.parent)}.")
     print("Says what happened after each kind of finding. A difference doesn't show the finding caused it. Not advice.")
