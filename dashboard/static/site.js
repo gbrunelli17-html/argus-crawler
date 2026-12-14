@@ -106,8 +106,19 @@ function lineChart(host, opts) {
     });
     hit.addEventListener("mouseleave", () => { hair.setAttribute("visibility", "hidden"); tip.hidden = true; });
   };
-  draw(); new ResizeObserver(() => { clearTimeout(host._t); host._t = setTimeout(draw, 60); }).observe(host);
-  addEventListener("resize", () => { if (host.clientWidth && host.clientWidth !== +host.dataset.w) { host.dataset.w = host.clientWidth; draw(); } });   // a screen just shown
+  const chartCleanups = lineChart._cleanups || (lineChart._cleanups = []);
+  draw();
+  const ro = new ResizeObserver(() => {
+    if (!host.isConnected) { ro.disconnect(); return; }
+    clearTimeout(host._t); host._t = setTimeout(draw, 60);
+  });
+  ro.observe(host);
+  const onResize = () => {
+    if (!host.isConnected) { removeEventListener("resize", onResize); return; }
+    if (host.clientWidth && host.clientWidth !== +host.dataset.w) { host.dataset.w = host.clientWidth; draw(); }
+  };
+  addEventListener("resize", onResize);
+  chartCleanups.push(() => { clearTimeout(host._t); ro.disconnect(); removeEventListener("resize", onResize); });
 }
 
 const rets = v => v.slice(1).map((x, i) => x / v[i] - 1);
@@ -151,7 +162,7 @@ const spyLine = ST ? ST.spy.filter(v => v != null) : null;
 // ===================== router =====================
 const PAGES = {}, HUB_OF = {}, BLOCKS_OF = {};
 function page(path, hub, fn, blocks) { PAGES[path] = fn; HUB_OF[path] = hub; BLOCKS_OF[path] = blocks || []; }
-const ALIAS = { "": "home", bigPicture: "today", bigpicture: "today", findings: "library", tapeSec: "insiders", stageWrap: "crawler",
+const ALIAS = { "": "home", cortex: "crawler", bigPicture: "today", bigpicture: "today", findings: "library", tapeSec: "insiders", stageWrap: "crawler",
   readDoc: "reader", filingsSec: "filings", coverageSec: "coverage", compareSec: "compare", workspace: "company", ws: "company" };
 const FILTERED = ["library", "insiders", "filings", "crawler", "companies"];   // pages where the sector filter applies
 let current = null, lastCo = null;
@@ -161,6 +172,7 @@ function route() {
   if (!PAGES[path]) path = "home";
   if (path !== "company") lastCo = null;   // a tab switch on one company keeps the place on the page; anything else starts at the top
   if (current?.stop) current.stop();
+  while (lineChart._cleanups?.length) lineChart._cleanups.pop()();
   const out = PAGES[path](...arg) || {}; current = out;
   $("#app").innerHTML = out.html || "";
   const blocks = out.blocks || BLOCKS_OF[path];
@@ -262,11 +274,11 @@ const SCENES = [
                : "Risk and correlation, drawdowns and comparisons, on your own copy (the prices are licensed).",
     go: [["Risk and correlation", "#lab/risk"], ["Compare from 100", "#lab/compare"]],
     web: { cx: .74, cy: .42, R: .4, rot: 2.9, tilt: .8, tint: "240 200 140", drops: 0, line: 1, agents: 0 } },
-  { id: "crawler", kicker: "Crawler", h: "Watch it read",
-    p: (D.web?.rows.length ? `Each strand is one kind of filing: ${D.web.rows.length} filed in the last ${D.web.days} days, further out is newer, and the newest day (${fmt.day(D.web.newest)}) is lit. ` : "")
-       + "In Live crawl a spider walks down a real filing and marks each line it uses, then checks every number against the SEC's own data.",
-    go: [["The crawler", "#crawler"], ["Read your own filing", "#reader"]],
-    web: { cx: .3, cy: .52, R: .36, rot: 3.6, tilt: 1, tint: "226 230 238", drops: 0, line: 0, agents: 0, strands: 1 } },
+  { id: "crawler", kicker: "Argus Cortex", h: "Into the brain",
+    p: (D.web?.rows.length ? `${D.web.rows.length} filings ingested in the last ${D.web.days} days (latest ${fmt.day(D.web.newest)}) stream through Argus Cortex alongside macro, energy, and positioning feeds. ` : "")
+       + "Inspect the neural pipeline, watch Live crawl verify filings line by line against SEC data, or drop your own document to parse.",
+    go: [["Open Cortex", "#crawler"], ["Read your own filing", "#reader"]],
+    web: { cx: .3, cy: .52, R: .36, rot: 3.6, tilt: 1, tint: "0 229 176", drops: 0, line: 0, agents: 0, strands: 1 } },
 ];
 const lerp = (a, b, f) => a + (b - a) * f;
 const mixTint = (a, b, f) => { const x = a.split(" ").map(Number), y = b.split(" ").map(Number); return x.map((v, k) => Math.round(lerp(v, y[k], f))).join(" "); };
@@ -328,12 +340,12 @@ page("home", "home", () => {
       const font = getComputedStyle(root).getPropertyValue("--font");
       c.globalAlpha = strandsA;
       D.web.strands.forEach(([sid, name, n], k) => { const [x, y] = at(SP[k], 1.1), cs = Math.cos(Math.atan2(y - o.cy, x - o.cx));
-        c.font = "12px " + font; c.fillStyle = light ? "#3a3f46" : "rgb(226 230 238 / .85)"; c.textAlign = Math.abs(cs) < .2 ? "center" : cs > 0 ? "left" : "right";
+        c.font = "12px " + font; c.fillStyle = "rgb(203 213 225 / .88)"; c.textAlign = Math.abs(cs) < .2 ? "center" : cs > 0 ? "left" : "right";
         c.fillText(`${name} · ${n}`, x, y + 4); });
       let goal = null;
       Object.values(groups).forEach(g => { const k = D.web.strands.findIndex(x => x[0] === g.sid), fr = .18 + .78 * (1 - Math.min(30, ago(g.d)) / 30);
-        const [x, y] = at(SP[k], fr), lit = g.d === D.web.newest, col = lit ? "#f0b45a" : light ? "#6b7178" : "#8d9396";
-        c.fillStyle = col; c.shadowColor = col; c.shadowBlur = lit && !light ? 8 : 0;
+        const [x, y] = at(SP[k], fr), lit = g.d === D.web.newest, col = lit ? "#00e5b0" : "#8d9396";
+        c.fillStyle = col; c.shadowColor = col; c.shadowBlur = lit ? 8 : 0;
         c.beginPath(); c.arc(x, y, Math.min(7, 1.6 + Math.sqrt(g.n) * .9), 0, 7); c.fill(); c.shadowBlur = 0;
         if (lit && (!goal || g.n > goal.n)) goal = { k, fr, n: g.n }; });
       c.globalAlpha = 1;
@@ -341,7 +353,7 @@ page("home", "home", () => {
         const walking = strandsA < .999 && !Web.reduce() && Web.spider.take("home");
         if (!walking) Web.spider.give("home");
         const p = walking ? strandsA : 1, fr = (goal.fr - .05) * p,   /* it stops just short, so the lit node shows */ [x, y] = at(SP[goal.k], Math.max(.02, fr)), [x0, y0] = at(SP[goal.k], 0);
-        Web.walker(c, x, y, Math.atan2(y - y0, x - x0), p * 40, 1.1, light);
+        Web.walker(c, x, y, Math.atan2(y - y0, x - x0), p * 40, 1.1, false);
       }
     }
     const cur = f > .5 && next ? i + 1 : i;
@@ -1359,7 +1371,7 @@ page("data", "data", () => {
     AGENTS.forEach((a, k) => {
       const [ax, ay] = spots[k], el = $(`.agent[data-k="${k}"]`), me = k === sel, ok = a.status === "ok" || a.status === "live";
       if (el) { el.style.left = ax + "px"; el.style.top = (ay + 10) + "px"; el.classList.toggle("on", me); }
-      const col = !ok ? "240 180 90" : light ? "50 54 60" : "226 232 240";
+      const col = !ok ? "251 191 36" : "56 189 248";
       const targets = a.national ? (a.status ? [["DC", 1]] : []) : Object.entries(a.byState).map(([st, ts]) => [st, ts.length]);
       targets.forEach(([st, n]) => { const ctr = M.centers[st]; if (!ctr) return; const [tx, ty] = proj(ctr[0], ctr[1]);
         // each beam leaves from under the agent's name, drops, then bends toward its state, so beams never cross names
@@ -1367,7 +1379,7 @@ page("data", "data", () => {
         c.strokeStyle = `rgb(${col} / ${(me ? .55 : .1) * intro})`; c.lineWidth = me ? Math.min(2.4, .8 + Math.sqrt(n) * .5) : .7;
         c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(qx, qy, tx, ty); c.stroke();
         if (me && (!walkPath || n > walkPath.n)) walkPath = { ax: sx, ay: sy, qx, qy, tx, ty, n }; });
-      c.shadowColor = `rgb(${col})`; c.shadowBlur = light ? 0 : me ? 12 : 6; c.fillStyle = `rgb(${col})`;
+      c.shadowColor = `rgb(${col})`; c.shadowBlur = me ? 12 : 6; c.fillStyle = `rgb(${col})`;
       c.beginPath(); c.arc(ax, ay, me ? 4.5 : 3.5, 0, 7); c.fill(); c.shadowBlur = 0;
       c.strokeStyle = `rgb(${col} / .6)`; c.lineWidth = 1; c.beginPath(); c.ellipse(ax, ay, 15, 5.5, -.25, 0, 7); c.stroke();
     });
@@ -1382,7 +1394,7 @@ page("data", "data", () => {
       const bx = (1 - u) * (1 - u) * ax + 2 * (1 - u) * u * qx + u * u * tx, by = (1 - u) * (1 - u) * ay + 2 * (1 - u) * u * qy + u * u * ty;
       const dx = 2 * (1 - u) * (qx - ax) + 2 * u * (tx - qx), dy = 2 * (1 - u) * (qy - ay) + 2 * u * (ty - qy);
       const back = Math.floor(walk) % 2 === 1;   // every other trip it walks back up the thread
-      Web.walker(c, bx, by, Math.atan2(dy, dx) + (back ? Math.PI : 0), walk * 30, .9, light);
+      Web.walker(c, bx, by, Math.atan2(dy, dx) + (back ? Math.PI : 0), walk * 30, .9, false);
     }
     if (intro < 1 || moving) raf = requestAnimationFrame(paint);
   };
@@ -2062,7 +2074,142 @@ page("league", "tools", () => ({ title: "League", html: head(crumbOf("tools", "L
   (PRIVATE ? "" : privateOnly("The League stays on the private copy.")) }), PRIVATE ? ["league"] : []);
 
 // ===================== Crawler =====================
-page("crawler", "crawler", () => ({ title: "Crawler", html: head("Crawler", "The crawler", "Watch it read the filings behind the findings, number by number. Drop in your own filing below, and search everything it saved.") }), ["crawl", "read", "filings"]);
+function mountCortex() {
+  const cv = $("#cortexCv"), ro = $("#cortexReadout");
+  if (!cv) return () => {};
+  const srcs = (D.sources || []).slice(0, 9).map((s, i) => ({
+    side: "in", idx: i, name: s.name.replace(/^SEC /, "SEC "), status: s.status || "ok",
+    detail: `${s.status || "ok"}${s.count ? " · " + Number(s.count).toLocaleString() + " saved" : ""}${s.note ? " · " + s.note : ""}`,
+    go: "#data"
+  }));
+  const outs = [
+    { side: "out", name: "Findings", detail: `${counts.all} findings (${counts.high} high strength)`, go: "#library" },
+    { side: "out", name: "Convergence", detail: `${D.findings.filter(f => f.r === "convergence").length} multi-source alignments`, go: "#today" },
+    { side: "out", name: "Companies", detail: `${D.cos.length} workspaces across ${D.sectors.length} sectors`, go: "#companies" },
+    { side: "out", name: "Event study", detail: "Historical post-filing excess return windows", go: "#study" },
+    { side: "out", name: "Ask Argus", detail: "Plain-English query interface over saved data", go: "#ask" },
+    ...(PRIVATE ? [{ side: "out", name: "Paper sim", detail: "Simulated strategy positions and weekly log", go: "#sim/paper" }] : []),
+  ];
+  let hover = null, raf = 0, alive = true, nodes = [];
+  const defaultMsg = () => `<span><strong>ARGUS CORTEX</strong> · ${srcs.filter(s => s.status === "ok" || s.status === "live").length}/${srcs.length} ingestion feeds online → ${Number(counts.all).toLocaleString()} findings (${counts.high} high). Hover any synapse or click an output node.</span><span class="mono">PIPELINE ACTIVE</span>`;
+  if (ro) ro.innerHTML = defaultMsg();
+
+  const layout = (W, H) => {
+    const cx = W / 2, cy = H / 2, padX = Math.max(92, W * 0.14), padY = 34;
+    const inN = srcs.map((s, i) => ({ ...s, x: padX, y: padY + (H - padY * 2) * (srcs.length > 1 ? i / (srcs.length - 1) : 0.5) }));
+    const outN = outs.map((o, i) => ({ ...o, x: W - padX, y: padY + (H - padY * 2) * (outs.length > 1 ? i / (outs.length - 1) : 0.5) }));
+    return { cx, cy, inN, outN, all: [...inN, ...outN] };
+  };
+
+  const paint = now => {
+    raf = 0; if (!alive) return;
+    const { c, W, H } = Web.fit(cv), still = Web.reduce(), t = (now || 0) * 0.00045;
+    const { cx, cy, inN, outN, all } = layout(W, H);
+    nodes = all;
+    const font = getComputedStyle(root).getPropertyValue("--font");
+    const mono = getComputedStyle(root).getPropertyValue("--mono");
+
+    // Neural pathways (curved synapses from ingestion -> cortex -> intelligence outputs)
+    const drawPath = (ax, ay, bx, by, active, col, phase) => {
+      const mx = (ax + bx) / 2;
+      c.beginPath(); c.moveTo(ax, ay); c.bezierCurveTo(mx, ay, mx, by, bx, by);
+      c.strokeStyle = active ? `rgb(${col} / .85)` : `rgb(${col} / .22)`;
+      c.lineWidth = active ? 2 : 1;
+      c.stroke();
+      if (!still) {
+        const u = (t + phase) % 1, inv = 1 - u;
+        const px = inv ** 3 * ax + 3 * inv ** 2 * u * mx + 3 * inv * u ** 2 * mx + u ** 3 * bx;
+        const py = inv ** 3 * ay + 3 * inv ** 2 * u * ay + 3 * inv * u ** 2 * by + u ** 3 * by;
+        c.fillStyle = `rgb(${col} / ${active ? 1 : .75})`;
+        c.beginPath(); c.arc(px, py, active ? 3.2 : 2.1, 0, Math.PI * 2); c.fill();
+      }
+    };
+
+    inN.forEach((n, i) => {
+      const active = hover === n, ok = n.status === "ok" || n.status === "live";
+      const col = ok ? "56 189 248" : "251 191 36";
+      drawPath(n.x, n.y, cx - 38, cy, active, col, i * 0.13);
+    });
+    outN.forEach((n, i) => {
+      const active = hover === n;
+      drawPath(cx + 38, cy, n.x, n.y, active, "0 229 176", 0.5 + i * 0.16);
+    });
+
+    // Central Argus Cortex core (geometric eye-aperture + orbital telemetry ring)
+    const pulse = still ? 0 : Math.sin(t * 4) * 2.5;
+    c.save(); c.translate(cx, cy);
+    c.strokeStyle = "rgb(37 46 59 / .9)"; c.lineWidth = 1.2; c.setLineDash([4, 4]);
+    c.beginPath(); c.arc(0, 0, 52 + pulse * 0.4, 0, Math.PI * 2); c.stroke();
+    c.setLineDash([]);
+    c.fillStyle = "#10151d"; c.strokeStyle = "#f1f5f9"; c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(-36, 0); c.bezierCurveTo(-18, -24, 18, -24, 36, 0); c.bezierCurveTo(18, 24, -18, 24, -36, 0);
+    c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle = "#00e5b0"; c.lineWidth = 2.2;
+    c.beginPath(); c.arc(0, 0, 12.5, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = "#00e5b0";
+    c.beginPath(); c.arc(0, 0, 4.8, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "#38bdf8";
+    c.beginPath(); c.arc(-36, 0, 2.8, 0, Math.PI * 2); c.arc(36, 0, 2.8, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "#94a3b8"; c.font = `600 10px ${mono}`; c.textAlign = "center";
+    c.fillText("ARGUS CORTEX", 0, 70);
+    c.restore();
+
+    // Nodes + labels
+    all.forEach(n => {
+      const active = hover === n, isIn = n.side === "in";
+      const ok = !isIn || n.status === "ok" || n.status === "live";
+      const fill = isIn ? (ok ? "#38bdf8" : "#fbbf24") : "#00e5b0";
+      c.fillStyle = active ? "#f1f5f9" : fill;
+      c.beginPath(); c.arc(n.x, n.y, active ? 5.5 : 4, 0, Math.PI * 2); c.fill();
+      c.fillStyle = active ? "#f1f5f9" : "#cbd5e1";
+      c.font = `${active ? 600 : 500} 12px ${font}`;
+      c.textAlign = isIn ? "right" : "left";
+      c.fillText(n.name, isIn ? n.x - 10 : n.x + 10, n.y + 4);
+    });
+
+    if (!still && alive && !document.hidden) raf = requestAnimationFrame(paint);
+  };
+
+  const hitAt = ev => {
+    const r = cv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+    return nodes.find(n => Math.hypot(n.x - x, n.y - y) < 22) || null;
+  };
+  const onMove = ev => {
+    const h = hitAt(ev);
+    if (h !== hover) {
+      hover = h;
+      if (ro) ro.innerHTML = h ? `<span><strong>${esc(h.name)}</strong> · ${esc(h.detail)}</span><span class="mono">${h.side === "in" ? "INGESTION" : "CLICK TO OPEN →"}</span>` : defaultMsg();
+      if (Web.reduce()) paint(0);
+    }
+  };
+  const onClick = ev => { const h = hitAt(ev); if (h?.go) location.hash = h.go; };
+  const onResize = () => { if (!raf) paint(performance.now()); };
+  cv.addEventListener("mousemove", onMove);
+  cv.addEventListener("mouseleave", () => { hover = null; if (ro) ro.innerHTML = defaultMsg(); });
+  cv.addEventListener("click", onClick);
+  addEventListener("resize", onResize);
+  paint(performance.now());
+  return () => { alive = false; cancelAnimationFrame(raf); cv.removeEventListener("mousemove", onMove); cv.removeEventListener("click", onClick); removeEventListener("resize", onResize); };
+}
+
+page("crawler", "crawler", () => {
+  let stop = () => {};
+  const docsRead = D.web?.rows?.length || 0;
+  const html = head("Cortex", "Argus Cortex", "Every official data stream feeds into Argus Cortex, where filings are parsed, verified against SEC data, and evaluated into findings.")
+    + `<section class="cortex-stage" aria-label="Argus Cortex neural pipeline">
+         <div class="cortex-bar"><span><b>ARGUS CORTEX</b> · LIVE INTELLIGENCE PIPELINE</span><span>${okSources} / ${(D.sources || []).length} SOURCES ONLINE</span></div>
+         <div class="cortex-canvas-wrap"><canvas id="cortexCv"></canvas></div>
+         <div class="cortex-readout" id="cortexReadout"></div>
+       </section>
+       <div class="cortex-grid">
+         <div class="cortex-card"><div class="k">01 · Ingestion</div><div class="v">${Number((D.sources || []).length).toLocaleString()}</div><div class="s">${okSources} official feeds answered on the last check.</div></div>
+         <div class="cortex-card"><div class="k">02 · Recent Filings</div><div class="v">${Number(docsRead).toLocaleString()}</div><div class="s">Filings scanned in the last ${D.web?.days || 30} days across ${D.cos.length} companies.</div></div>
+         <div class="cortex-card"><div class="k">03 · Signals Flagged</div><div class="v">${Number(counts.all).toLocaleString()}</div><div class="s">${counts.high} high-strength findings with verified source links.</div></div>
+         <div class="cortex-card"><div class="k">04 · Convergence</div><div class="v">${Number(D.findings.filter(f => f.r === "convergence").length).toLocaleString()}</div><div class="s">Independent source types aligning on the same company.</div></div>
+       </div>`;
+  return { title: "Argus Cortex", html, after: () => later(() => { stop = mountCortex(); }), stop: () => stop() };
+}, ["crawl", "read", "filings"]);
 
 // ===================== Methodology =====================
 page("method", "about", () => ({ title: "Methodology", html: head("About / Methodology", "Methodology", "How each figure is made, what's held back and why.") + `<div class="memo">
@@ -2077,7 +2224,7 @@ page("method", "about", () => ({ title: "Methodology", html: head("About / Metho
 
 // ===================== search palette and keys =====================
 function palette() {
-  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask Argus": "#ask", Workflows: "#workflows", Power: "#data/power", "Bond price": "#lab/bond", Duration: "#lab/bond", "Yield to maturity": "#lab/ytm", "Options payoff": "#lab/payoff", "Efficient frontier": "#lab/frontier", FX: "#fx", "Exchange rates": "#fx", Currencies: "#fx", Positioning: "#data/positioning", "Commitments of Traders": "#data/positioning", "Futures positions": "#data/positioning", "Fed and rates": "#fed", "Yield curve": "#fed", "Treasury yields": "#fed", "Central banks": "#fed", "Electricity demand": "#data/power", Attention: "#data/attention", "Wikipedia views": "#data/attention", Backtest: "#backtest", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
+  const PAGES_LIST = { Home: "#home", Cortex: "#crawler", "Argus Cortex": "#crawler", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask Argus": "#ask", Workflows: "#workflows", Power: "#data/power", "Bond price": "#lab/bond", Duration: "#lab/bond", "Yield to maturity": "#lab/ytm", "Options payoff": "#lab/payoff", "Efficient frontier": "#lab/frontier", FX: "#fx", "Exchange rates": "#fx", Currencies: "#fx", Positioning: "#data/positioning", "Commitments of Traders": "#data/positioning", "Futures positions": "#data/positioning", "Fed and rates": "#fed", "Yield curve": "#fed", "Treasury yields": "#fed", "Central banks": "#fed", "Electricity demand": "#data/power", Attention: "#data/attention", "Wikipedia views": "#data/attention", Backtest: "#backtest", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
     Sources: "#sources", Coverage: "#coverage", Filings: "#filings", "Risk and correlation": "#lab/risk", "Drawdown and volatility": "#lab/drawdown", "Position size": "#lab/size", "Compare from 100": "#lab/compare", "Paper account": "#sim/paper", Replay: "#sim/replay", League: "#league", Crawler: "#crawler", Methodology: "#method", ...(PRIVATE ? { Prices: "#data/prices" } : {}) };
   const ITEMS = [...Object.entries(PAGES_LIST).map(([l, h]) => ({ g: "Pages", label: l, right: "", go: h })),
     ...D.cos.map(c => ({ g: "Companies", label: c.name, right: c.t, go: "#company/" + c.t })),
