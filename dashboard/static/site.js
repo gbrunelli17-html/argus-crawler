@@ -2702,7 +2702,7 @@ function mountCortex() {
   const tickerFindings = t => t ? D.findings.filter(f => f.t === t) : D.findings;
   const buildOuts = () => {
     const fs = tickerFindings(focusTicker), hi = fs.filter(f => f.s === "high").length;
-    const conv = fs.filter(f => f.r === "convergence").length;
+    const conv = fs.filter(f => f.rule === "convergence").length;
     const coLink = focusTicker ? `#company/${focusTicker}` : "#companies";
     return [
       { side: "out", name: "Findings", detail: `${fs.length} findings (${hi} high strength)${focusTicker ? " for " + focusTicker : ""}`, go: focusTicker ? `#company/${focusTicker}/findings` : "#library" },
@@ -2878,7 +2878,7 @@ page("crawler", "crawler", () => {
          <div class="cortex-card"><div class="k">01 · Ingestion</div><div class="v">${Number((D.sources || []).length).toLocaleString()}</div><div class="s">${okSources} official feeds answered on the last check.</div></div>
          <div class="cortex-card"><div class="k">02 · Recent Filings</div><div class="v">${Number(docsRead).toLocaleString()}</div><div class="s">Filings scanned in the last ${D.web?.days || 30} days across ${D.cos.length} companies.</div></div>
          <div class="cortex-card"><div class="k">03 · Signals Flagged</div><div class="v">${Number(counts.all).toLocaleString()}</div><div class="s">${counts.high} high-strength findings with verified source links.</div></div>
-         <div class="cortex-card"><div class="k">04 · Convergence</div><div class="v">${Number(D.findings.filter(f => f.r === "convergence").length).toLocaleString()}</div><div class="s">Independent source types aligning on the same company.</div></div>
+         <div class="cortex-card"><div class="k">04 · Convergence</div><div class="v">${Number(D.findings.filter(f => f.rule === "convergence").length).toLocaleString()}</div><div class="s">Independent source types aligning on the same company.</div></div>
        </div>
        <section class="cortex-feed" aria-label="Cortex live signal stream">
          <div class="cortex-feed-h"><b>Cortex Signal Stream</b><div class="cortex-feed-pills" id="cortexFeedPills"><button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="high" aria-pressed="false">High</button><button type="button" data-f="insider" aria-pressed="false">Insiders</button><button type="button" data-f="filing" aria-pressed="false">Filing Text</button></div></div>
