@@ -286,3 +286,4 @@ table.pos td.rc { white-space: nowrap; }
 .rng b { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--text); }
 td .n.hi, table.pos .hi { color: var(--amber, #f0b45a); }
 .poscharts { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: var(--s5) var(--s6); margin-top: var(--s6); }
+table.fx td.sp { width: 130px; }

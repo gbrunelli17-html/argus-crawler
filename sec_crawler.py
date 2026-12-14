@@ -67,6 +67,7 @@ from sources import eia   # oil and natural gas prices and stocks (EIA, needs EI
 from sources import grid   # how much electricity the lower 48 use (EIA's grid monitor, same key)
 from sources import pageviews   # daily Wikipedia views of each company's article (Wikimedia, no key)
 from sources import treasury   # the Treasury's daily yield curve (no key; public domain)
+from sources import fx   # ECB euro reference rates, daily (no key; free reuse, ECB cited)
 from sources import cot   # CFTC Commitments of Traders: who holds futures, weekly (no key; public domain)
 from sources import finnhub_news   # company headlines (Finnhub, needs FINNHUB_API_KEY; personal use only)
 from sources import fed_rss   # Federal Reserve press releases and speeches (RSS)
@@ -118,6 +119,7 @@ SHORT_INTEREST_FILE = DATA / "short_interest.json"   # FINRA short interest, wat
 ENERGY_FILE = DATA / "energy.json"   # EIA oil and gas prices and inventories (public domain)
 GRID_FILE = DATA / "grid.json"       # EIA grid monitor: daily and hourly electricity demand (public domain)
 PAGEVIEWS_FILE = DATA / "pageviews.json"   # Wikipedia views per company (CC0)
+FX_FILE = DATA / "fx.json"                 # ECB euro reference rates, 29 currencies, daily since 2016
 COT_FILE = DATA / "cot.json"               # CFTC Commitments of Traders, 8 markets, weekly since 2006 (public domain)
 TREASURY_FILE = DATA / "treasury.json"     # Treasury par yield curve, each trading day since 2016 (public domain)
 HEADLINES_FILE = DATA / "headlines.json"   # headlines from news sources (titles and links only)
@@ -824,6 +826,13 @@ def outside_data(public=False):
 def refresh_grid_and_views(ciks):
     """Electricity demand (EIA's grid monitor), the Treasury yield curve and Wikipedia views per company. None of
     them touches the SEC, so `python3 sec_crawler.py --grid-views` can run them on their own. One failing never stops the others."""
+    rates = load_cache(FX_FILE)
+    try:
+        new = fx.refresh(rates)
+        FX_FILE.write_text(json.dumps(rates))
+        print(f"ECB reference rates: {rates['status']['detail']} ({new} new days).")
+    except Exception as e:
+        print(f"Couldn't get the ECB reference rates: {str(e)[:150]}")
     positions = load_cache(COT_FILE)
     try:
         new = cot.refresh(positions)

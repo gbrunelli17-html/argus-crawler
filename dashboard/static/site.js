@@ -183,7 +183,7 @@ const crumbOf = (hub, name) => `<a href="#${hub}">${hub[0].toUpperCase() + hub.s
 const HUBS = {
   markets: { title: "Markets", line: "The watchlist today, and everything around it.", tint: "226 230 238", corner: [.9, .92], seed: 5, vals: () => spyLine ? spyLine.slice(-160) : weekly,
     subs: [["Today", "#today", "New, pinned, where to look first", 20, 42], ["Dashboards", "#dashboards", "One figure per panel", 50, 44], ["Calendar", "#calendar", "Reports due, our checks", 79, 41],
-      ["Companies", "#companies", `${D.cos.length} companies on one web`, 18, 64], ["Compare", "#compare", "Two companies side by side", 80, 66],
+      ["Companies", "#companies", `${D.cos.length} companies on one web`, 18, 64], ["FX", "#fx", "What a dollar buys, daily (ECB)", 50, 64], ["Compare", "#compare", "Two companies side by side", 80, 66],
       ["Fed and rates", "#fed", "The yield curve, the Fed's meetings and releases", PRIVATE ? 35 : 50, 84], ...(PRIVATE ? [["Recession watch", "#recession", "Four measures against their own past", 65, 84]] : [])],
     note: () => spyLine ? `The line: SPY's last ${Math.min(160, spyLine.length)} closes` : "The line: findings per week" },
   research: { title: "Research", line: "What each check found, and what came after.", tint: "200 190 245", corner: [.08, .95], seed: 8, vals: () => weekly,
@@ -1841,6 +1841,31 @@ function ratesHtml() {
       <div><span>10 years minus 2 years</span>${pp(s2)}<small class="note">${curNote(s2, run(R.runs2y))}</small></div></div>
       <p class="src">U.S. Department of the Treasury, Daily Par Yield Curve Rates: quotes taken near 3:30 PM each trading day, published by 6 PM Eastern. A U.S. government work, not subject to copyright.</p></div></div></div>`;
 }
+// ===================== Markets: FX (ECB reference rates) =====================
+// a rate with enough digits to read: 161.2 / 19.91 / 0.9242
+const fxNum = v => v >= 1000 ? Math.round(v).toLocaleString("en-US") : v >= 100 ? v.toFixed(1) : v >= 10 ? v.toFixed(2) : v.toFixed(4);
+const fxChg = v => v == null ? "–" : (v >= 0 ? "+" : "\u2212") + Math.abs(v * 100).toFixed(1) + "%";
+page("fx", "markets", () => {
+  const F = D.fx, crumb = crumbOf("markets", "FX"), lede = "What one US dollar buys in 28 other currencies, worked out from the European Central Bank's daily euro reference rates.";
+  if (!F) return { title: "FX", html: head(crumb, "FX", lede) + missing("Nothing saved yet: the next check (or <code>python3 sec_crawler.py --grid-views</code>) fetches the ECB's rates.") };
+  const eur = F.rows.find(r => r.cur === "USD");
+  const rows = F.rows.map(r => { const isEur = r.cur === "USD";
+    return `<tr><td>${isEur ? "Euro" : esc(r.name)}</td><td class="tk">${isEur ? "EUR" : r.cur}</td><td class="n">${fxNum(r.usd)}</td><td class="n note">${isEur ? "–" : fxNum(r.eur)}</td>
+      <td class="n">${fxChg(r.d1)}</td><td class="n">${fxChg(r.m1)}</td><td class="n">${fxChg(r.y1)}</td><td class="sp">${r.s.length > 1 ? spark(r.s, "l", null, 24) : ""}</td></tr>`; }).join("");
+  const html = head(crumb, "FX", lede) +
+    `<div class="two"><div>
+      <div class="block"><h3>US dollars for one euro, since ${fmt.day(F.first)} ${F.first.slice(0, 4)} <span class="note">as the ECB publishes it</span></h3>
+        ${tsLine([{ pts: F.eurusd }], { fmt: v => v.toFixed(2), label: "US dollars per euro, each working day", xl: (() => { let py = ""; return d => { const y = d.slice(0, 4); if (y === py || +y % 2) return ""; py = y; return y; }; })() })}</div>
+    </div><div><div class="block kf-block"><h3>${fmt.day(F.newest)} ${F.newest.slice(0, 4)}</h3><div class="kf">
+      <div><span>One euro</span>${eur ? "$" + eur.eur.toFixed(4) : "–"}</div><div><span>One dollar</span>${eur ? "\u20ac" + eur.usd.toFixed(4) : "–"}</div>
+      <div><span>Dollar against the euro, a year</span>${eur ? fxChg(eur.y1) : "–"}</div><div><span>Currencies</span>${F.rows.length + 1}</div></div>
+      <p class="src">Up means one dollar buys more of that currency than before.</p></div></div></div>
+    <div class="section-head"><h2 class="display d2">Against the US dollar</h2><span class="note">Calculated: each currency's euro rate divided by the dollar's</span></div>
+    <table class="fx"><thead><tr><th>Currency</th><th></th><th class="n">Per US dollar</th><th class="n">Per euro (ECB)</th><th class="n">Day</th><th class="n">Month</th><th class="n">Year</th><th>The last year</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="src">Day, month and year compare the newest rate with the last working day at least that far back. The ECB publishes around 16:00 CET each working day except TARGET closing days; its rates come from a daily concertation between central banks across Europe.</p>` +
+    legal(`Source: European Central Bank, euro foreign exchange reference rates (ECB Data Portal). Rates against the US dollar are calculated here from them. The ECB publishes them "for information purposes only".`, "Rates as published; no forecast.");
+  return { title: "FX", html };
+});
 page("fed", "markets", () => {
   const today = daysAgo(0), meetings = D.fed?.fomc || [], next = meetings.find(m => m.d >= today);
   const html = head(crumbOf("markets", "Fed and rates"), "Fed and rates", "What the U.S. government pays to borrow, from 1 month to 30 years, then the Federal Reserve: its meetings, its rate and its newest press releases. Other central banks (the ECB, the Bank of England, the Bank of Japan…) aren't fetched yet.") +
@@ -1920,7 +1945,7 @@ page("method", "about", () => ({ title: "Methodology", html: head("About / Metho
 
 // ===================== search palette and keys =====================
 function palette() {
-  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask the crawler": "#ask", Workflows: "#workflows", Power: "#data/power", Positioning: "#data/positioning", "Commitments of Traders": "#data/positioning", "Futures positions": "#data/positioning", "Fed and rates": "#fed", "Yield curve": "#fed", "Treasury yields": "#fed", "Central banks": "#fed", "Electricity demand": "#data/power", Attention: "#data/attention", "Wikipedia views": "#data/attention", Backtest: "#backtest", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
+  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask the crawler": "#ask", Workflows: "#workflows", Power: "#data/power", FX: "#fx", "Exchange rates": "#fx", Currencies: "#fx", Positioning: "#data/positioning", "Commitments of Traders": "#data/positioning", "Futures positions": "#data/positioning", "Fed and rates": "#fed", "Yield curve": "#fed", "Treasury yields": "#fed", "Central banks": "#fed", "Electricity demand": "#data/power", Attention: "#data/attention", "Wikipedia views": "#data/attention", Backtest: "#backtest", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
     Sources: "#sources", Coverage: "#coverage", Filings: "#filings", "Risk and correlation": "#lab/risk", "Drawdown and volatility": "#lab/drawdown", "Position size": "#lab/size", "Compare from 100": "#lab/compare", "Paper account": "#sim/paper", Replay: "#sim/replay", League: "#league", Crawler: "#crawler", Methodology: "#method", ...(PRIVATE ? { Prices: "#data/prices" } : {}) };
   const ITEMS = [...Object.entries(PAGES_LIST).map(([l, h]) => ({ g: "Pages", label: l, right: "", go: h })),
     ...D.cos.map(c => ({ g: "Companies", label: c.name, right: c.t, go: "#company/" + c.t })),

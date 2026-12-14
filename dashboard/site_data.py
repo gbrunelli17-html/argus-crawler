@@ -9,7 +9,7 @@ import json
 from datetime import date, timedelta
 
 import quant
-from sources import cot, grid as grid_source, pageviews, schedules, treasury
+from sources import cot, fx as fx_source, grid as grid_source, pageviews, schedules, treasury
 from dashboard.view import RULE_TITLES
 from dashboard.workspace import KIND, KIND_NAMES
 
@@ -172,6 +172,36 @@ def stats(prices, tickers):
 
 GRID_DAYS = 365     # daily demand shown, with its normal
 ATTN_DAYS = 365     # daily Wikipedia views shown per company
+
+
+FX_NAMES = {"USD": "US dollar", "JPY": "Japanese yen", "GBP": "British pound", "CHF": "Swiss franc", "CNY": "Chinese yuan",
+            "CAD": "Canadian dollar", "AUD": "Australian dollar", "MXN": "Mexican peso", "INR": "Indian rupee", "KRW": "South Korean won",
+            "BRL": "Brazilian real", "HKD": "Hong Kong dollar", "SGD": "Singapore dollar", "SEK": "Swedish krona", "NOK": "Norwegian krone",
+            "DKK": "Danish krone", "NZD": "New Zealand dollar", "ZAR": "South African rand", "TRY": "Turkish lira", "PLN": "Polish zloty",
+            "CZK": "Czech koruna", "HUF": "Hungarian forint", "RON": "Romanian leu", "ISK": "Icelandic krona", "ILS": "Israeli shekel",
+            "IDR": "Indonesian rupiah", "MYR": "Malaysian ringgit", "PHP": "Philippine peso", "THB": "Thai baht"}
+
+
+def fx_summary(store):
+    """ECB reference rates: euro per currency as published (EUR/USD since 2016 for the chart) and, worked out from
+    them, each currency per US dollar with its change over a day, a month and a year and a weekly year for the
+    sparkline. None when nothing is saved."""
+    days = (store or {}).get("days") or {}
+    if not days:
+        return None
+    ds = sorted(days)
+    newest = ds[-1]
+    year = [d for d in ds if d >= (date.fromisoformat(newest) - timedelta(days=365)).isoformat()]
+    rows = []
+    for cur in sorted(days[newest], key=lambda c: (list(FX_NAMES).index(c) if c in FX_NAMES else 99, c)):
+        now = fx_source.per_dollar(days[newest], cur)
+        if now is None:
+            continue
+        spark = [round(v, 6) for d in year[::5] if (v := fx_source.per_dollar(days[d], cur)) is not None]
+        rows.append({"cur": cur, "name": FX_NAMES.get(cur, cur), "eur": days[newest][cur], "usd": round(now, 6),
+                     "d1": fx_source.change(days, cur, 1), "m1": fx_source.change(days, cur, 30), "y1": fx_source.change(days, cur, 365), "s": spark})
+    return {"newest": newest, "first": ds[0], "rows": rows, "eurusd": [[d, days[d]["USD"]] for d in ds if "USD" in days[d]],
+            "status": store.get("status")}
 
 
 def positioning_summary(store):
@@ -525,6 +555,11 @@ def coverage_cards(filings, companies_saved, outside, public, prices=None):
                       f"{len(ok)} of {len(companies_saved)} companies", arts and f"{arts[0][0]}: \u201c{arts[0][1]['title'][:110]}\u201d", arts and arts[0][1].get("url", "")))
     gd = (outside.get("grid") or {}).get("daily") or {}
     last = max(gd) if gd else None
+    fd = (outside.get("fx") or {}).get("days") or {}
+    fday = max(fd) if fd else None
+    cards.append(card("Exchange rates", "ECB euro foreign exchange reference rates", "Each check", list(fd), f"{len(fd)} working days",
+                      fday and f"On {fday}: one euro = {fd[fday].get('USD', '?')} US dollars, {fd[fday].get('JPY', '?')} yen, {fd[fday].get('GBP', '?')} pounds",
+                      "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html"))
     cw = (outside.get("cot") or {}).get("weeks") or {}
     wti = cw.get("wti") or {}
     wk = max(wti) if wti else None
@@ -649,6 +684,7 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
     data["coverage"] = coverage_cards(filings, companies_saved, outside, public, None if public else extra.get("prices"))
     data["grid"] = grid_summary(outside.get("grid"))                                # EIA: public domain
     data["rates"] = rates_summary(outside.get("treasury"))                         # Treasury: public domain
+    data["fx"] = fx_summary(outside.get("fx"))                                       # ECB: free reuse, cited
     data["pos"] = positioning_summary(outside.get("cot"))                         # CFTC: public domain
     data["attn"] = attention_summary(outside.get("pageviews"), list(companies_saved))  # Wikimedia: CC0
     data["kpis"] = kpis(filings, found, data["q"], data["stories"], date.today())

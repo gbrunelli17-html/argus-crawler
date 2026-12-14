@@ -59,11 +59,13 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   `WIKIMEDIA_CONTACT` in `.env`), `treasury.py` (Treasury Daily Par Yield Curve Rates, XML feed, no key, since 2016;
   public domain, both copies; on `#fed`, now "Fed and rates"), `cot.py` (CFTC Commitments of Traders via publicreporting.cftc.gov,
   no key: 8 futures markets by contract code, weekly since 2006, only new weeks after the first fill; public domain, credit
-  the CFTC; `#data/positioning`, agent 09). `python3 sec_crawler.py --grid-views` fetches these four (no SEC)
+  the CFTC; `#data/positioning`, agent 09), `fx.py` (ECB euro reference rates via data-api.ecb.europa.eu, no key, 29 currencies daily
+  since 2016; free reuse with the ECB cited; per-dollar rates are calculated and labelled so; `#fx` on Markets).
+  `python3 sec_crawler.py --grid-views` fetches these five (no SEC)
   `schedules.py` (Fed FOMC, EIA weekly and FINRA short interest dates copied from their own calendars, checked
   2026-12-12; nothing past the last published date; FINRA rows private only; add new years by hand)
 - Caches (git-ignored) in `data/`: `filings.json`, `findings.json`, `news.json`, `shorts.json`, `short_interest.json`, `frames.json`,
-  `tickers_cache.json`, `insider_history.json`, `replay_findings.json`, `event_study.json`, `study/`, `paper/`, `holdings_13f.json`, `headlines.json`, `energy.json`, `grid.json`, `pageviews.json`, `treasury.json`, `cot.json`, `prices.json`, `predictions_log.jsonl` (append-only), `crawler.lock`, `findings_log.jsonl` (append-only, never rewritten). Paths are set once near the top of `sec_crawler.py`.
+  `tickers_cache.json`, `insider_history.json`, `replay_findings.json`, `event_study.json`, `study/`, `paper/`, `holdings_13f.json`, `headlines.json`, `energy.json`, `grid.json`, `pageviews.json`, `treasury.json`, `cot.json`, `fx.json`, `prices.json`, `predictions_log.jsonl` (append-only), `crawler.lock`, `findings_log.jsonl` (append-only, never rewritten). Paths are set once near the top of `sec_crawler.py`.
 The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 
 ## How the owner works
