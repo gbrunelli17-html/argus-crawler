@@ -12,9 +12,31 @@ Each trading day D (SPY's saved days), in this order:
 Whole shares only. Cash never goes below 0: an order that doesn't fit is skipped, with the reason logged.
 """
 import math
+from dataclasses import dataclass, fields, replace
+from typing import Optional
 
 import timing
 from paper import strategy as S
+
+
+@dataclass(frozen=True)
+class Settings:
+    start_cash: float
+    size: float
+    max_position: float
+    max_sector: float
+    hold_days: int
+    stop: Optional[float]
+    commission: float
+    slippage_bps: float
+    spread_bps: float
+
+    @classmethod
+    def from_strategy(cls, module):
+        return cls(**{f.name: getattr(module, f.name.upper()) for f in fields(cls)})
+
+    def replace(self, **changes):
+        return replace(self, **changes)
 
 
 def finding_id(f):
@@ -23,12 +45,12 @@ def finding_id(f):
     return f"{f['rule']}|{f['ticker']}|{docs}"
 
 
-def plan_orders(findings, trading_days):
+def plan_orders(findings, trading_days, rule_for=S.rule_for):
     """[order, ...] for every finding the rules act on, each with its earliest fill day.
     An order whose fill day isn't saved yet waits (fill None)."""
     orders, seen = [], set()
     for f in findings:
-        r = S.rule_for(f)
+        r = rule_for(f)
         if not r:
             continue
         fid = finding_id(f)
@@ -43,8 +65,14 @@ def plan_orders(findings, trading_days):
     return sorted(orders, key=lambda o: (o["fill_day"] or "9999", o["id"]))
 
 
-def simulate(orders, store, trading_days, start=None, cash=S.START_CASH):
+def simulate(orders, store, trading_days, start=None, settings=None, *, cash=None):
     """-> {"trades": [...], "equity": [...], "positions": {...}, "cash": x}. Nothing is saved here."""
+    # Older callers could pass starting cash as the fifth argument.
+    if isinstance(settings, (int, float)):
+        cash, settings = settings, None
+    settings = settings or Settings.from_strategy(S)
+    if cash is None:
+        cash = settings.start_cash
     closes = store.get("closes") or {}
     days = [d for d in trading_days if not start or d >= start]
     by_day = {}
@@ -52,7 +80,7 @@ def simulate(orders, store, trading_days, start=None, cash=S.START_CASH):
         if o["fill_day"]:
             by_day.setdefault(o["fill_day"], []).append(o)
     positions, trades, equity_rows, last_close = {}, [], [], {}
-    cost = S.cost_rate()
+    cost = (settings.slippage_bps + settings.spread_bps) / 10_000
     spy_tr, spy_prev = 1.0, None
 
     def price(t, d, k):
@@ -82,17 +110,17 @@ def simulate(orders, store, trading_days, start=None, cash=S.START_CASH):
         # 1. closes at the open
         for t in list(positions):
             p = positions[t]
-            due = i - p["opened_i"] >= S.HOLD_DAYS
-            stopped = last_close.get(t) is not None and last_close[t] <= p["entry"] * (1 + S.STOP)
+            due = i - p["opened_i"] >= settings.hold_days
+            stopped = settings.stop is not None and last_close.get(t) is not None and last_close[t] <= p["entry"] * (1 + settings.stop)
             o = price(t, d, "o")
             if (due or stopped) and o:
                 fill = o * (1 - cost)
-                cash += p["shares"] * fill - S.COMMISSION
-                price_pnl = p["shares"] * (fill - p["entry"]) - S.COMMISSION * 2
+                cash += p["shares"] * fill - settings.commission
+                price_pnl = p["shares"] * (fill - p["entry"]) - settings.commission * 2
                 div_pnl = p.get("div_total", 0.0)
                 trades.append({"kind": "close", "day": d, "ticker": t, "id": p["id"], "shares": p["shares"],
-                               "price": round(fill, 4), "open": o, "costs": round(p["shares"] * o * cost + S.COMMISSION, 2),
-                               "why": "stop: last close 15%+ under the entry" if stopped and not due else f"held {S.HOLD_DAYS} trading days",
+                               "price": round(fill, 4), "open": o, "costs": round(p["shares"] * o * cost + settings.commission, 2),
+                               "why": f"stop: last close {-settings.stop:.0%}+ under the entry" if stopped and not due else f"held {settings.hold_days} trading days",
                                "price_pnl": round(price_pnl, 2), "dividends": round(div_pnl, 2),
                                "pnl": round(price_pnl + div_pnl, 2)})
                 del positions[t]
@@ -105,20 +133,20 @@ def simulate(orders, store, trading_days, start=None, cash=S.START_CASH):
             in_sector = sum(p["shares"] * last_close.get(x, p["entry"]) for x, p in positions.items() if p["sector"] == o_["sector"])
             skip = ("no open price saved for that day" if not o else
                     "already holding a simulated position in this company" if t in positions else
-                    f"the sector would pass {S.MAX_SECTOR:.0%} of equity" if in_sector + eq * S.SIZE > eq * S.MAX_SECTOR else None)
+                    f"the sector would pass {settings.max_sector:.0%} of equity" if in_sector + eq * settings.size > eq * settings.max_sector else None)
             fill = o * (1 + cost) if o else None
-            spend = min(eq * S.SIZE, eq * S.MAX_POSITION, cash - S.COMMISSION)
+            spend = min(eq * settings.size, eq * settings.max_position, cash - settings.commission)
             shares = math.floor(spend / fill) if fill and spend > 0 else 0
             if not skip and shares < 1:
                 skip = "not enough simulated cash"
             if skip:
                 trades.append({**base, "kind": "skipped", "skip": skip})
                 continue
-            cash -= shares * fill + S.COMMISSION
+            cash -= shares * fill + settings.commission
             positions[t] = {"id": o_["id"], "shares": shares, "entry": fill, "opened": d, "opened_i": i,
                             "sector": o_["sector"], "div_total": 0.0}
             trades.append({**base, "shares": shares, "price": round(fill, 4), "open": o,
-                           "costs": round(shares * o * cost + S.COMMISSION, 2)})
+                           "costs": round(shares * o * cost + settings.commission, 2)})
         # 3. at the close: mark positions and SPY total-return benchmark
         for t, p in positions.items():
             day = (closes.get(t) or {}).get(d) or {}
@@ -136,13 +164,14 @@ def simulate(orders, store, trading_days, start=None, cash=S.START_CASH):
             "positions": {t: {k: v for k, v in p.items() if k != "opened_i"} for t, p in positions.items()}}
 
 
-def summary(result):
+def summary(result, settings=None):
     """Headline numbers for the Paper page: return vs SPY total return over the same days, Sharpe, max drawdown, trade counts."""
     import quant
+    settings = settings or Settings.from_strategy(S)
     eq = result["equity"]
     if len(eq) < 2:
         return {"days": len(eq)}
-    rets = {eq[0]["day"]: eq[0]["equity"] / S.START_CASH - 1} if S.START_CASH else {}
+    rets = {eq[0]["day"]: eq[0]["equity"] / settings.start_cash - 1} if settings.start_cash else {}
     for a, b in zip(eq, eq[1:]):
         if a["equity"]:
             rets[b["day"]] = b["equity"] / a["equity"] - 1
@@ -152,7 +181,7 @@ def summary(result):
                spy[-1]["spy"] / spy[0]["spy"] - 1 if len(spy) >= 2 else None)
     closed = [t for t in result["trades"] if t["kind"] == "close"]
     return {"days": len(eq), "first": eq[0]["day"], "last": eq[-1]["day"],
-            "start": S.START_CASH, "equity": eq[-1]["equity"], "return": eq[-1]["equity"] / S.START_CASH - 1,
+            "start": settings.start_cash, "equity": eq[-1]["equity"], "return": eq[-1]["equity"] / settings.start_cash - 1,
             "spy_return": spy_ret,
             "sharpe": quant.sharpe(rets, 0.0, last=len(rets), min_days=20), "drawdown": quant.max_drawdown(rets),
             "opened": sum(1 for t in result["trades"] if t["kind"] == "open"), "closed": len(closed),

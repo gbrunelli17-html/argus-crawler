@@ -26,6 +26,7 @@ from findings import log   # noqa: E402
 from paper import engine, strategy   # noqa: E402
 from research import event_study, runs   # noqa: E402
 
+SETTINGS = engine.Settings.from_strategy(strategy)
 FOLDER = argus_crawler.DATA / "paper"
 BACKTEST = FOLDER / "backtest"
 CONVENTIONS = ("Simulated, next trading day open, splits before exits, dividends to prior-close holders, "
@@ -98,7 +99,7 @@ def live(now=None, say=print, on_fills=None):
         return None
     append(trades_file, new)
     orders = engine.plan_orders(list(decided.values()), days)
-    result = engine.simulate(orders, store, days, start=started.date().isoformat())
+    result = engine.simulate(orders, store, days, start=started.date().isoformat(), settings=SETTINGS)
     done = {(r["kind"], r["id"], r.get("day")) for r in logged}
     fills = [{**t, "simulated": True} for t in result["trades"] if (t["kind"], t["id"], t["day"]) not in done]
     append(trades_file, fills)
@@ -106,7 +107,7 @@ def live(now=None, say=print, on_fills=None):
         on_fills(fills)
     have = {r["day"] for r in read_lines(equity_file, prior)}
     append(equity_file, [r for r in result["equity"] if r["day"] not in have])
-    summ = engine.summary(result)
+    summ = engine.summary(result, SETTINGS)
     state.update({"cash": round(result["cash"], 2), "positions": result["positions"], "summary": summ,
                   "updated": now.isoformat(), "label": "Live paper (simulated)"})
     argus_crawler.save_json(state_file, state, indent=1)
@@ -129,14 +130,14 @@ def backtest(say=print):
     live_f = (runs.load(argus_crawler.FINDINGS_FILE, inputs) or {}).get("findings", [])
     replay = runs.load(event_study.REPLAY, inputs, strict=True).get("findings", [])
     orders = engine.plan_orders(event_study.merge(live_f, replay), days)
-    result = engine.simulate(orders, store, days)
+    result = engine.simulate(orders, store, days, settings=SETTINGS)
     BACKTEST.mkdir(parents=True, exist_ok=True)
     summary, trades, equity = BACKTEST / "summary.json", BACKTEST / "trades.jsonl", BACKTEST / "equity.jsonl"
     if not runs.preserve("paper-backtest", summary, trades, equity):
         return None
     trades.write_text("".join(json.dumps({**t, "simulated": True}) + "\n" for t in result["trades"]))
     equity.write_text("".join(json.dumps(r) + "\n" for r in result["equity"]))
-    summ = {**engine.summary(result), "label": "Backtest (simulated, past data)", "orders": len(orders),
+    summ = {**engine.summary(result, SETTINGS), "label": "Backtest (simulated, past data)", "orders": len(orders),
             "made": datetime.now(timezone.utc).isoformat(), "rules": strategy.RULES}
     argus_crawler.save_json(summary, summ, indent=1)
     runs.record("paper-backtest", inputs, paper_rules(), [summary, trades, equity], CONVENTIONS,

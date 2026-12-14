@@ -99,3 +99,27 @@ class WeeklyTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ArenaEngineTest(unittest.TestCase):
+    def setUp(self):
+        self.settings = engine.Settings.from_strategy(S)
+        self.orders = engine.plan_orders([finding()], DAYS)
+
+    def test_simulate_same_with_explicit_settings(self):
+        result = engine.simulate(self.orders, flat_store(), DAYS)
+        self.assertEqual(result, engine.simulate(self.orders, flat_store(), DAYS, settings=self.settings))
+        self.assertEqual(engine.summary(result), engine.summary(result, self.settings))
+        self.assertEqual([(t["day"], t["shares"], t["price"]) for t in result["trades"]],
+                         [("2026-03-03", 49, 100.1), ("2026-03-31", 49, 99.9)])
+        self.assertEqual(engine.summary(result)["equity"], 99990.2)
+
+    def test_no_stop(self):
+        store = flat_store(extra={d: {"o": 50, "c": 50} for d in DAYS[2:]})
+        result = engine.simulate(self.orders, store, DAYS, settings=self.settings.replace(stop=None))
+        self.assertEqual(result["trades"][1]["day"], DAYS[1 + S.HOLD_DAYS])
+
+    def test_caps_lifted(self):
+        settings = self.settings.replace(size=1, max_position=1, max_sector=1)
+        result = engine.simulate(self.orders, flat_store(), DAYS, settings=settings)
+        self.assertEqual(result["trades"][0]["shares"], 999)
