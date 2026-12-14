@@ -68,6 +68,21 @@ header.top .tools .upd { color: var(--amber); }
 .web-tip { position: absolute; z-index: 3; pointer-events: none; }
 .co-table td .str { margin-left: var(--s2); }
 
+/* QuantPad-style full-bleed Workspace mode */
+html[data-ws-full="1"] main.wrap { max-width: none; padding: 0 16px; }
+html[data-ws-full="1"] header.top .wrap { max-width: none; padding: 0 20px; }
+.qp-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); flex-wrap: wrap; padding: 10px 4px 6px; }
+.qp-id { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.qp-tk { font: 700 20px/1 var(--mono); color: var(--text); letter-spacing: .02em; }
+.qp-co { font-size: 14px; color: var(--silver); font-weight: 500; }
+.qp-badge { font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--brand2); padding: 2px 7px; border-radius: 4px; background: rgb(56 189 248 / .1); border: 1px solid rgb(56 189 248 / .25); }
+.qp-px { font: 600 15px var(--mono); color: var(--text); font-variant-numeric: tabular-nums; margin-left: 6px; }
+.qp-px small { font-size: 12px; margin-left: 4px; }
+.qp-meta { display: flex; gap: 14px; flex-wrap: wrap; font: 12px var(--mono); color: var(--muted); }
+.qp-meta b { color: var(--amber); font-weight: 600; }
+.qp-tabs { margin: 4px 0 10px !important; gap: 4px; }
+.qp-tabs a { font-size: 12.5px; padding: 6px 10px; }
+
 /* a company page */
 .tabs { margin: var(--s4) 0 var(--s5); }
 .tab-body { margin-bottom: var(--s6); }

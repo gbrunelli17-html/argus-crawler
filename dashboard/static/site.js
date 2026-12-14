@@ -841,13 +841,22 @@ page("company", "workspace", (t, tab = "overview") => {
   const fsAll = fdOf(t), tabFn = { risk: riskTab, income: incomeTab, balance: balanceTab, peers: peersTab, memo: memoTab, news: newsTab, ahead: aheadTab,
     insiders: insidersTab, owners: ownersTab, shorts: shortsTab }[tab] || (() => findList(fsAll) + `<p class="legal">Says what happened. Not investment advice.</p>`);
   const tabOut = tab === "overview" ? "" : tabFn(t), tabBody = typeof tabOut === "string" ? tabOut : tabOut.html, tabAfter = typeof tabOut === "string" ? null : tabOut.after;
-  const sentence = `${fs.length ? `${fs.length} finding${fs.length === 1 ? "" : "s"}${fs.some(f => f.s === "high") ? `, ${fs.filter(f => f.s === "high").length} high` : ""}` : "No findings"}; insiders made ${c.buys} open-market buy${c.buys === 1 ? "" : "s"} and ${c.sales} sale${c.sales === 1 ? "" : "s"} in 12 months of saved Form 4s${c.due ? `; next ${c.dueForm} expected around ${fmt.day(c.due)}` : ""}.`;
-  const price = s?.close != null ? `<div class="price"><span class="big">$${s.close.toFixed(2)}</span> <span class="${dirc(s.return_1y)}">${pct(s.return_1y)} in a year</span> <span class="note">close of ${s.last}, ${PX} (private)</span></div>` : "";
-  const html = head(`<a href="#markets">Markets</a> / <a href="#companies">Companies</a> / ${t}`, c.name, esc(sentence), `<p class="note">${t} · ${esc(c.sector)}</p>${price}<div class="acts"><a class="act" href="#company/${t}/memo">Read the memo</a><a class="act" href="#company/${t}/findings">${fs.length ? `Its ${fs.length} finding${fs.length === 1 ? "" : "s"}` : "Its findings"}</a></div>`) +
-    `<nav class="tabs" role="tablist">${TABS.map(([k, n]) => `<a href="#company/${t}/${k}" role="tab" aria-selected="${k === tab}">${n}</a>`).join("")}</nav>` +
-    (tab === "overview" ? "" : `<div class="tab-body">${tabBody}</div>`);
+  const hi = fs.filter(f => f.s === "high").length;
+  const navTabs = `<nav class="tabs qp-tabs" role="tablist">${TABS.map(([k, n]) => `<a href="#company/${t}/${k}" role="tab" aria-selected="${k === tab}">${n}</a>`).join("")}</nav>`;
+  const html = tab === "overview"
+    ? `<div class="qp-bar">
+         <div class="qp-id"><span class="qp-tk">${esc(t)}</span><span class="qp-co">${esc(c.name)}</span><span class="qp-badge">${esc(c.sector)}</span>${s?.close != null ? `<span class="qp-px">$${s.close.toFixed(2)} <small class="${dirc(s.return_1y)}">${pct(s.return_1y)} 1Y</small></span>` : ""}</div>
+         <div class="qp-meta"><span>${fs.length} findings${hi ? ` · <b>${hi} high</b>` : ""}</span><span>${c.buys}B / ${c.sales}S (12M)</span>${c.due ? `<span>Next ${esc(c.dueForm)} ~${fmt.day(c.due)}</span>` : ""}</div>
+       </div>${navTabs}`
+    : head(`<a href="#ws">Workspace</a> / <a href="#company/${t}">${t}</a> / ${tab}`, c.name,
+        `${fs.length ? `${fs.length} finding${fs.length === 1 ? "" : "s"}${hi ? `, ${hi} high` : ""}` : "No findings"}; insiders made ${c.buys} open-market buy${c.buys === 1 ? "" : "s"} and ${c.sales} sale${c.sales === 1 ? "" : "s"} in 12 months of saved Form 4s${c.due ? `; next ${c.dueForm} expected around ${fmt.day(c.due)}` : ""}.`,
+        `<p class="note">${t} · ${esc(c.sector)}</p>${s?.close != null ? `<div class="price"><span class="big">$${s.close.toFixed(2)}</span> <span class="${dirc(s.return_1y)}">${pct(s.return_1y)} in a year</span> <span class="note">close of ${s.last}, ${PX} (private)</span></div>` : ""}`) +
+      `${navTabs}<div class="tab-body">${tabBody}</div>`;
   const same = lastCo === t; lastCo = t;
-  return { title: t, html, keepScroll: same, blocks: tab === "overview" ? ["ws"] : [], after: () => {
+  document.documentElement.dataset.wsFull = tab === "overview" ? "1" : "0";
+  return { title: t, html, keepScroll: same, blocks: tab === "overview" ? ["ws"] : [],
+    stop: () => { document.documentElement.dataset.wsFull = "0"; },
+    after: () => {
     if (tab === "overview" && window.wsSelect) window.wsSelect(t);
     tabAfter?.();
     if (tab === "risk" && s?.px && ST) {
