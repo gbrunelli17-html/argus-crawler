@@ -460,6 +460,7 @@ JS = r"""
     } else if (it.kind === "doc") {
       const ask = "Looking for: " + it.asked.join(", ");
       h = `<div class="cohead">${esc(it.company)}</div><div class="ssub ask" title="${esc(ask)}">${esc(ask)}</div>`;
+      const hitByK = Object.fromEntries((it.hits || []).map(h => [h.k, h]));
       it.view.forEach(v => {
         if (v.type === "page") h += `<div class="pgmark" data-h data-p="${v.page}">Page ${v.page}</div>`;
         else if (v.type === "gap") h += `<div class="gapmark">· · ·</div>`;
@@ -469,9 +470,12 @@ JS = r"""
           h += r ? `<div class="tr d4 ctx"><span class="lab">${esc(r.label)}</span>${r.nums.map(n => `<span class="num">${esc(n)}</span>`).join("")}${"<span></span>".repeat(4 - r.nums.length)}</div>`
                  : `<div class="tline">${esc(v.text)}</div>`;
         }
-        else if (v.h.nums.length) h += `<div class="tr d4"><span class="lab" data-k="${v.h.k}">${esc(v.h.label)}</span>
-            <span class="num" data-k="${v.h.k}" data-v="now">${esc(v.h.nums[0])}</span>${v.h.nums[1] ? `<span class="num" data-k="${v.h.k}" data-v="before">${esc(v.h.nums[1])}</span>` : "<span></span>"}<span></span><span></span></div>`;
-        else h += `<div class="tline hitline"><span class="num txt" data-k="${v.h.k}" data-v="now">${esc(v.h.line || v.h.snippet)}</span></div>`;   // the line exactly as it is in the filing
+        else {
+          const hh = v.h || hitByK[v.k]; if (!hh) return;
+          if (hh.nums.length) h += `<div class="tr d4"><span class="lab" data-k="${hh.k}">${esc(hh.label)}</span>
+              <span class="num" data-k="${hh.k}" data-v="now">${esc(hh.nums[0])}</span>${hh.nums[1] ? `<span class="num" data-k="${hh.k}" data-v="before">${esc(hh.nums[1])}</span>` : "<span></span>"}<span></span><span></span></div>`;
+          else h += `<div class="tline hitline"><span class="num txt" data-k="${hh.k}" data-v="now">${esc(hh.line || hh.snippet)}</span></div>`;   // the line exactly as it is in the filing
+        }
       });
     } else {
       h += `<div class="sttl" data-h>Form 8-K · Current Report</div>` + para(4, 1);

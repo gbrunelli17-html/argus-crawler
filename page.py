@@ -515,6 +515,18 @@ def refresh_tag(seconds):
             f'<noscript><meta http-equiv="refresh" content="{seconds}"></noscript>')
 
 
+def pack_stage_item(item):
+    """Avoid repeating each hit object inside `view`: keep only its key `k` when `item['hits']` already has it.
+    Both dashboard/crawler.py and dashboard/view.py resolve `v.h || hitByK[v.k]`."""
+    if not item or not item.get("view") or not item.get("hits"):
+        return item
+    keys = {h["k"] for h in item["hits"] if isinstance(h, dict) and "k" in h}
+    view = [{"type": "hit", "k": v["h"]["k"]}
+            if v.get("type") == "hit" and isinstance(v.get("h"), dict) and v["h"].get("k") in keys else v
+            for v in item["view"]]
+    return {**item, "view": view}
+
+
 def write_dashboard(filings, companies, updating=False, public=False):
     """public=True: the copy for a public website, in public/index.html. It leaves out FINRA data and the FRED
     slot, never refreshes itself, and refuses to save if FINRA content got in anyway."""
@@ -697,9 +709,9 @@ def write_dashboard(filings, companies, updating=False, public=False):
         "FOOT_SOURCES": "Data from SEC EDGAR and GDELT" if public else "Data from SEC EDGAR, FINRA, GDELT, EIA, Tiingo and Finnhub (personal use)",
         "SETTINGS_PANEL": dashboard_settings.PANEL_HTML.replace("__PAPER_TOGGLE__", ""),
         "RUN_PANEL": "" if public else controls.PANEL_HTML,
-        "CRAWLER_JS": crawler_view.JS.replace("__STAGE__", json.dumps(stage).replace("</", "<\\/"))
+        "CRAWLER_JS": crawler_view.JS.replace("__STAGE__", json.dumps([pack_stage_item(x) for x in stage], separators=(",", ":")).replace("</", "<\\/"))
                       .replace("__SPIDER_COLORS__", themes.SPIDERS_JSON)
-                      .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", json.dumps(fdocs).replace("</", "<\\/"))
+                      .replace("__FINDINGS_JS__", findings_view.JS.replace("__FDOCS__", json.dumps({a: pack_stage_item(it) for a, it in fdocs.items()}, separators=(",", ":")).replace("</", "<\\/"))
                                + tape_view.JS + headlines_view.JS + compare_view.JS
                                + ("" if public else controls.JS + workspace_view.PAPER_JS) + workspace_view.JS),
         "SETTINGS_JS": dashboard_settings.JS,
