@@ -66,10 +66,10 @@ __SITE_CSS__
 </style>
 __VENDOR__</head>
 <body>
-<canvas id="sky" aria-hidden="true"></canvas>
+<canvas id="sky" aria-hidden="true"></canvas><canvas id="twinkle" aria-hidden="true"></canvas>
 <a class="skip" href="#app">Skip to the page</a>
 <header class="top"><div class="wrap">
-  <a class="mark" href="#home" aria-label="SEC Crawler, home"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2.4"/><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1"/></g></svg>SEC Crawler</a>
+  <a class="mark" href="#home" aria-label="SEC Crawler, home"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"><path d="M12 9.5L6 3L2 6M12 9.5L18 3L22 6M12 10.5L5 8L1 11M12 10.5L19 8L23 11M12 11.5L5 13L1 16M12 11.5L19 13L23 16M12 12.5L6 17L3 21M12 12.5L18 17L21 21"/><ellipse cx="12" cy="10" rx="1.8" ry="2.1"/><ellipse cx="12" cy="14.2" rx="2.4" ry="3.2"/></g><circle cx="12" cy="14.2" r=".7" fill="currentColor"/></svg>SEC Crawler</a>
   <nav class="main" aria-label="Sections">
     <a href="#markets" data-nav="markets">Markets</a><a href="#research" data-nav="research">Research</a><a href="#data" data-nav="data">Data</a><a href="#tools" data-nav="tools">Tools</a><a href="#crawler" data-nav="crawler">Crawler</a>
   </nav>
@@ -106,9 +106,9 @@ __VENDOR__</head>
 <footer class="foot"><div class="wrap">
   <div class="foot-cols">
     <div><h5>Markets</h5><a href="#today">Today</a><a href="#dashboards">Dashboards</a><a href="#calendar">Calendar</a><a href="#companies">Companies</a><a href="#compare">Compare</a></div>
-    <div><h5>Research</h5><a href="#notes">Daily note</a><a href="#library">Findings library</a><a href="#study">Event study</a><a href="#chart">Chart of the day</a><a href="#insiders">Insider history</a><a href="#reader">Filing reader</a></div>
+    <div><h5>Research</h5><a href="#notes">Daily note</a><a href="#library">Findings library</a><a href="#study">Event study</a><a href="#chart">Chart of the day</a><a href="#insiders">Insider history</a><a href="#reader">Filing reader</a><a href="#ask">Ask the crawler</a><a href="#workflows">Workflows</a></div>
     <div><h5>Data</h5><a href="#data">Sources at a glance</a><a href="#coverage">Coverage</a><a href="#filings">Filings</a>__PRICES_LINK__</div>
-    <div><h5>Tools</h5><a href="#lab/risk">Risk and correlation</a><a href="#lab/drawdown">Drawdown and volatility</a><a href="#lab/compare">Compare from 100</a>__SIM_LINKS__</div>
+    <div><h5>Tools</h5><a href="#lab/risk">Risk and correlation</a><a href="#lab/drawdown">Drawdown and volatility</a><a href="#lab/compare">Compare from 100</a><a href="#lab">Calculators</a><a href="#games">Games</a>__SIM_LINKS__</div>
     <div><h5>About</h5><a href="#method">Methodology</a><a href="#sources">Sources</a><a href="#crawler">Crawler</a></div>
   </div>
   <div class="foot-legal"><span>__FOOT_SOURCES__</span><span>Says what happened. Not investment advice.</span></div>

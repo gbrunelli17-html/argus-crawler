@@ -29,9 +29,23 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   (rules on the past, point in time), `research/event_study.py` (frozen rules: `docs/event-study-rules.md`; held-out
   2026 run once on 2026-12-12), `paper/` (simulated trading: `strategy.py` rules, `engine.py`, `weekly.py`;
   `python3 -m paper [--backtest]`), `findings/news_flags.py` (stories, 8-K without news, news without 8-K)
+- Lab calculators: maths in `quant.py`, the page's copy in `dashboard/static/calc.js` (`tests/test_calc.py` checks
+  they agree via node); pages `#lab`, `#lab/options|dcf|growth|real|var|pair`; `#recession` (private, FRED live),
+  `#fed` (Central banks: Fed only); `#workflows` (Research: findings around each 10-Q/10-K, sector outliers,
+  insider sales by the fed funds rate's direction: private, FRED live at /api/rates); Coverage cards (`site_data.coverage_cards`);
+  the Income tab's split view (revenue alone | with inventory); `#backtest` (private: every kind from the event study at 5/20/60 days beside its
+  paper-prediction rule, `predictions.by_rule`); `#games` (Higher or lower from `D.q`, Name the filing from
+  `site_data.filing_snippets`; scores in localStorage)
+- `mcp_server.py`: stdio MCP server, standard library only, read-only tools over `data/*.json` (findings, company,
+  insider trades, filings); never imports `sec_crawler` or reads `.env`; FINRA and prices only with `--private`.
+  Speaks MCP 2026-07-28 (no handshake, `_meta` version) and 2025-11-25 and earlier (`initialize`); spec checked 2026-12-13
+- `tools/us_dots.py`: run by hand; turns Natural Earth's public-domain state outlines into `dashboard/static/us-dots.json`
+  (the Data page's agents map; the one committed JSON). Companies' states: `state`/`city` from the SEC submissions
+  business address (`company_info`). One spider moves at a time: `Web.spider` token in `web.js` (Live crawl wins)
 - `sources/`: `tiingo_prices.py` (past daily prices, needs `TIINGO_API_KEY`; "Internal Use Only": private page only;
   five years per ticker plus SPY (the benchmark), then gaps; `prices.merge_day` never overwrites a saved day), `sec_documents.py` (reads the actual filing documents; fetches via `sec_crawler.get`), `sec_text.py` (press releases, risk factors, red flags), `xbrl_series.py` (quarterly history),
-  `news.py` (GDELT), `shorts.py` (FINRA off-exchange short volume), `short_interest.py` (FINRA short interest, twice a month), `macro.py` (FRED, needs `FRED_API_KEY`; in memory only),
+  `news.py` (GDELT), `shorts.py` (FINRA off-exchange short volume), `short_interest.py` (FINRA short interest, twice a month), `macro.py` (FRED, needs `FRED_API_KEY`; in memory only: the economy box, Recession watch and FRED's release
+  calendar, served by `server.py` at /api/economy, /api/recession, /api/rates, /api/release-dates),
   `frames.py` (SEC frames: every large company's revenue and margins, to place the watched ones),
   `insider_history.py` (SEC insider data sets, 12 quarters, watched companies only; history for the insider rules)
   `holdings_13f.py` (SEC Form 13F data sets: big funds' holdings, newest two quarters; CUSIPs from each company's own 13G/13Ds)
@@ -39,6 +53,8 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   `gdelt_topics.py` (GDELT oil/gas/economy/world searches), `finnhub_news.py` (needs `FINNHUB_API_KEY`; personal use only,
   never public), `prices.py` (daily closes from Finnhub's quote, same key; a close is saved only after the session ends),
   `eia.py` (oil and gas prices and stocks; needs `EIA_API_KEY`; the key is in EIA's URL, so errors are scrubbed)
+  `schedules.py` (Fed FOMC, EIA weekly and FINRA short interest dates copied from their own calendars, checked
+  2026-12-12; nothing past the last published date; FINRA rows private only; add new years by hand)
 - Caches (git-ignored) in `data/`: `filings.json`, `findings.json`, `news.json`, `shorts.json`, `short_interest.json`, `frames.json`,
   `tickers_cache.json`, `insider_history.json`, `replay_findings.json`, `event_study.json`, `study/`, `paper/`, `holdings_13f.json`, `headlines.json`, `energy.json`, `prices.json`, `predictions_log.jsonl` (append-only), `crawler.lock`, `findings_log.jsonl` (append-only, never rewritten). Paths are set once near the top of `sec_crawler.py`.
 The plan and what was checked about each API are in `docs/plan-next-stages.md`.

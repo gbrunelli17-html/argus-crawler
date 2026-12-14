@@ -285,6 +285,11 @@ def get_ciks(tickers):
     return ciks
 
 
+US_STATES = {"AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY",
+             "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH",
+             "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY"}
+
+
 def company_info(ticker, cik):
     """Company details + its recent filings."""
     data = get(f"https://data.sec.gov/submissions/CIK{cik}.json").json()
@@ -314,8 +319,13 @@ def company_info(ticker, cik):
             "accession": acc, "link": f"{folder}/{doc}", "folder": folder,
             "doc": doc, "items": col("items", i), "new": False, **({"amend": amend} if form in ("13G", "13D", "4") else {}),
         })
+    # where the company says its business is (the agents map draws beams to the state). The SEC puts a 2-letter
+    # code here: a US state, or its own code for a country (e.g. "L2" Ireland), which is kept but isn't a state
+    biz = (data.get("addresses") or {}).get("business") or {}
+    code = biz.get("stateOrCountry") or ""
     info = {
         "ticker": ticker, "name": data["name"], "cik": cik,
+        "state": code if code in US_STATES else None, "country_code": code or None, "city": biz.get("city") or None,
         "category": data.get("category") or "", "fye": data.get("fiscalYearEnd") or "",
         "deadline": next_deadline(last_report, data.get("category") or "", data.get("fiscalYearEnd") or ""),
         "more_files": bool(data["filings"].get("files")),   # older filings were moved to extra files (not fetched)

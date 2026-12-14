@@ -68,6 +68,18 @@ class EventStudyTest(unittest.TestCase):
         self.assertTrue(s["r"][1]["too_small"])
         self.assertEqual(s["r"][1]["n"], 5)
 
+    def test_sixty_days_is_development_only(self):
+        # registered 2026-12-13, after the 2026 held-out run of the shorter windows: no 2026 held-out for it
+        days = [f"2025-06-{i:02d}" for i in range(1, 29)]
+        measured = [{"rule": "r", "ticker": "X", "entry": "2025-06-01", "excess": {1: 0.0, 5: 0.0, 20: 0.0, 60: 0.02}, "source": "replayed"},
+                    {"rule": "r", "ticker": "X", "entry": "2026-03-02", "excess": {1: 0.0, 5: 0.0, 20: 0.0, 60: 0.05}, "source": "live"}]
+        dev = es.summarize(measured, days + ["2026-03-02"], held_out=False)
+        self.assertEqual(dev["r"][60]["n"], 1)
+        self.assertAlmostEqual(dev["r"][60]["mean"], 0.02)
+        held = es.summarize(measured, days + ["2026-03-02"], held_out=True)
+        self.assertNotIn(60, held["r"])
+        self.assertIn(20, held["r"])
+
 
 if __name__ == "__main__":
     unittest.main()

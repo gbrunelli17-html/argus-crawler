@@ -45,8 +45,9 @@ def css():
 
 
 def js():
-    """The web drawing (a `Web` object in the page's script)."""
-    return _read(STATIC / "web.js")
+    """The web drawing (a `Web` object) and the Lab calculators' sums (a `Calc` object, calc.js) and the
+    Ask-the-crawler rules (an `Ask` object, ask.js)."""
+    return _read(STATIC / "web.js") + "\n" + _read(STATIC / "calc.js") + "\n" + _read(STATIC / "ask.js")
 
 
 def tokens():

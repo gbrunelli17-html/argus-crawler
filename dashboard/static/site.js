@@ -50,8 +50,13 @@ function lineChart(host, opts) {
         "text-anchor": opts.yRight === false ? "end" : "start" });
       t.textContent = opts.money ? "$" + Math.round(v / 1000) + "k" : v.toFixed(0); svg.append(t);
     }
-    // month ticks along the bottom
+    // ticks along the bottom: years on a chart over four years long (spaced so labels never touch), else months
     let last = "";
+    const years = (new Date(opts.dates[n - 1]) - new Date(opts.dates[0])) / 3.156e10;
+    if (years > 4) { const step = Math.max(1, Math.ceil(years * 44 / (W - m.l - m.r)));
+      opts.dates.forEach((d, i) => { const yr = d.slice(0, 4); if (yr !== last && i > 0 && +yr % step === 0) {
+        const t = el("text", { x: x(i), y: H - m.b + 15, class: "axis", "text-anchor": "middle" }); t.textContent = yr; svg.append(t); } last = yr; });
+    } else
     opts.dates.forEach((d, i) => { const mo = d.slice(0, 7); if (mo !== last && i > 3) {
       const every = n > 400 ? 6 : 2; if (+d.slice(5, 7) % every === 1 || every === 1) {
         const t = el("text", { x: x(i), y: H - m.b + 15, class: "axis", "text-anchor": "middle" });
@@ -178,22 +183,46 @@ const crumbOf = (hub, name) => `<a href="#${hub}">${hub[0].toUpperCase() + hub.s
 const HUBS = {
   markets: { title: "Markets", line: "The watchlist today, and everything around it.", tint: "226 230 238", corner: [.9, .92], seed: 5, vals: () => spyLine ? spyLine.slice(-160) : weekly,
     subs: [["Today", "#today", "New, pinned, where to look first", 20, 42], ["Dashboards", "#dashboards", "One figure per panel", 50, 44], ["Calendar", "#calendar", "Reports due, our checks", 79, 41],
-      ["Companies", "#companies", `${D.cos.length} companies on one web`, 18, 64], ["Compare", "#compare", "Two companies side by side", 80, 66]] },
+      ["Companies", "#companies", `${D.cos.length} companies on one web`, 18, 64], ["Compare", "#compare", "Two companies side by side", 80, 66],
+      ["Central banks", "#fed", "The Fed's meetings, rate and releases", PRIVATE ? 35 : 50, 84], ...(PRIVATE ? [["Recession watch", "#recession", "Four measures against their own past", 65, 84]] : [])],
+    note: () => spyLine ? `The line: SPY's last ${Math.min(160, spyLine.length)} closes` : "The line: findings per week" },
   research: { title: "Research", line: "What each check found, and what came after.", tint: "200 190 245", corner: [.08, .95], seed: 8, vals: () => weekly,
     subs: [["Daily note", "#notes", "Each check's new findings", 20, 42], ["Findings library", "#library", `All ${D.findings.length} findings`, 50, 44], ["Event study", "#study", "What followed each kind", 80, 41],
-      ["Filing reader", "#reader", "Drop a filing, the spider reads it", 23, 66], ["Chart of the day", "#chart", "One chart, one sentence", 50, 76], ["Insider history", "#insiders", "Every saved buy and sale", 78, 66]] },
-  data: { title: "Data", line: "Where every number comes from, and how much of it is saved.", tint: "245 215 160", corner: [.1, .1], seed: 11, vals: () => weekly,
+      ["Filing reader", "#reader", "Drop a filing, the spider reads it", 23, 66], ["Chart of the day", "#chart", "One chart, one sentence", 50, 76], ["Insider history", "#insiders", "Every saved buy and sale", 78, 66], ["Ask the crawler", "#ask", "A question in plain words", 35, 92], ["Workflows", "#workflows", "Three ready-made questions", 65, 92]],
+    note: () => "The line: findings per week" },
+  data: { title: "Data", line: "Where every number comes from, and how much of it is saved.", tint: "245 215 160", corner: [.1, .1], seed: 11, vals: () => filedPerDay().length > 1 ? filedPerDay() : weekly,
+    note: () => filedPerDay().length > 1 ? `The line: SEC filings saved per day, the last ${D.web.days} days` : "The line: findings per week",
     subs: [["Sources", "#sources", "Each source and its terms", 20, 42], ["Coverage", "#coverage", "What each source saved", 50, 44], ["Filings", "#filings", "Everything the crawler read", 80, 41],
       ...(PRIVATE ? [["Prices", "#data/prices", "Days saved per company", 50, 70]] : [])] },
-  tools: { title: "Tools", line: "Calculators on the watchlist's own prices, and a strategy run with fake money.", tint: "170 205 245", corner: [.92, .1], seed: 13, vals: () => spyLine ? spyLine.slice(-200) : weekly,
+  tools: { title: "Tools", line: "Calculators on the watchlist's own prices, and a strategy run with fake money.", tint: "170 205 245", corner: [.92, .1], seed: 13,
+    vals: () => spyLine ? spyLine.slice(-200) : bigRevenue()?.vals || weekly,
+    note: () => spyLine ? `The line: SPY's last ${Math.min(200, spyLine.length)} closes` : bigRevenue() ? `The line: ${bigRevenue().t}'s quarterly revenue (SEC XBRL)` : "The line: findings per week",
     subs: [["Risk and correlation", "#lab/risk", "Which companies move together", 21, 40], ["Drawdown and volatility", "#lab/drawdown", "How far and how often it fell", 52, 46], ["Position size", "#lab/size", "How the paper strategy sizes", 81, 40],
-      ["Paper account", "#sim/paper", "The rules-run simulated account", 19, 66], ["Replay", "#sim/replay", "The backtest, day by day", 48, 77], ["League", "#league", "Each rule against plain guesses", 78, 66]] },
+      ["Calculators", "#lab", "Options, DCF, growth, real return", PRIVATE ? 22 : 35, 92], ["Games", "#games", "Higher or lower, name the filing", PRIVATE ? 50 : 65, 92], ...(PRIVATE ? [["Backtest", "#backtest", "Every kind against SPY", 78, 92]] : []), ["Paper account", "#sim/paper", "The rules-run simulated account", 19, 66], ["Replay", "#sim/replay", "The backtest, day by day", 48, 77], ["League", "#league", "Each rule against plain guesses", 78, 66]] },
 };
+// FRED, asked from this Mac's own server (python3 sec_crawler.py --serve): the private copy only, kept in memory.
+// Any failure (a file:// page, no server, no key) comes back as a status, never an error on the page
+const FRED_NOTICE = "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.";
+const live = url => !PRIVATE ? Promise.resolve({ status: "not here" }) : fetch(url, { cache: "no-store" }).then(r => r.ok ? r.json() : { status: "failed" }).catch(() => ({ status: "no server" }));
+const liveWhy = d => d.status === "no key" ? "there's no FRED key in .env" : d.status === "no server" ? "the page isn't served by python3 sec_crawler.py --serve (FRED is only asked live, by this Mac)" : "FRED didn't answer just now";
+// what some hub lines draw: filings saved per day (Data) and the largest company's quarterly revenue (Tools, public)
+const filedPerDay = () => { const w = D.web; if (!w?.rows.length) return []; const by = {}; w.rows.forEach(r => by[r[2]] = (by[r[2]] || 0) + 1);
+  const out = []; for (let k = w.days - 1; k >= 0; k--) { const d = new Date(D.made + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - k); out.push(by[d.toISOString().slice(0, 10)] || 0); } return out; };
+const bigRevenue = () => { const rows = Object.entries(D.q || {}).map(([t, q]) => [t, q.s.Revenue]).filter(([, r]) => r?.length > 3);
+  if (!rows.length) return null; rows.sort((a, b) => b[1][b[1].length - 1][1] - a[1][a[1].length - 1][1]); return { t: rows[0][0], vals: rows[0][1].map(x => x[1]) }; };
+// the KPI strip (Markets): six figures from saved data, each with its last 12 weeks; built in site_data.kpis
+const compactUsd = v => (v < 0 ? "−" : "") + "$" + (Math.abs(v) >= 1e12 ? (Math.abs(v) / 1e12).toFixed(2) + "T" : Math.abs(v) >= 1e9 ? (Math.abs(v) / 1e9).toFixed(1) + "B" : Math.abs(v) >= 1e6 ? (Math.abs(v) / 1e6).toFixed(1) + "M"
+  : Math.abs(v) >= 1e3 ? (Math.abs(v) / 1e3).toFixed(0) + "K" : Math.abs(v).toFixed(0));
+const kpiStrip = () => !(D.kpis || []).length ? "" : `<div class="kpis" aria-label="Key figures from saved data">${D.kpis.map(k =>
+  `<div class="kpi"><span class="lab">${esc(k.label)}</span><b>${k.unit === "$" ? compactUsd(k.v) : k.v.toLocaleString("en-US")}</b>
+   ${k.spark ? bars(k.id === "net" ? k.spark.map(v => -v) : k.spark, k.id === "net", 30) : `<span class="nospark">${esc(k.nospark || "")}</span>`}<small>${esc(k.cap)}</small></div>`).join("")}
+  <p class="note kpi-note">Each small chart: the last 12 weeks, one bar a week${D.kpis.some(k => k.id === "net") ? "; in net selling, a bar below the line is a week with more selling than buying" : ""}. Counts of what was saved, not a full record.</p></div>`;
 function hubPage(key) {
   const h = HUBS[key];
   const html = `<section class="hub"><canvas id="hubCv" aria-hidden="true"></canvas>
-    <div class="title"><h1 class="display d1">${h.title}</h1><p>${h.line}</p></div>
+    <div class="title"><h1 class="display d1">${h.title}</h1><p>${h.line}</p>${h.note ? `<p class="hub-note">${esc(h.note())}</p>` : ""}</div>
     ${h.subs.map(([n, href, d, x, y]) => `<a class="sub" href="${href}" style="left:${x}%;top:${y}%"><b>${n}</b><span>${esc(d)}</span></a>`).join("")}</section>
+    ${key === "markets" ? kpiStrip() : ""}
     <div class="hub-list"><ul class="rows">${h.subs.map(([n, href, d]) => `<li class="click" data-go="${href}"><span class="t">${n}</span><span class="note">${esc(d)}</span></li>`).join("")}</ul></div>`;
   let sp;
   return { title: h.title, html, stop: () => sp?.stop(), after: () => { sp = webScene($("#hubCv"), { ...h, vals: h.vals() }); } };
@@ -233,9 +262,10 @@ const SCENES = [
     go: [["Risk and correlation", "#lab/risk"], ["Compare from 100", "#lab/compare"]],
     web: { cx: .74, cy: .42, R: .4, rot: 2.9, tilt: .8, tint: "240 200 140", drops: 0, line: 1, agents: 0 } },
   { id: "crawler", kicker: "Crawler", h: "Watch it read",
-    p: "A spider walks down a real filing and marks each line it uses, then checks every number against the SEC's own data.",
+    p: (D.web?.rows.length ? `Each strand is one kind of filing: ${D.web.rows.length} filed in the last ${D.web.days} days, further out is newer, and the newest day (${fmt.day(D.web.newest)}) is lit. ` : "")
+       + "In Live crawl a spider walks down a real filing and marks each line it uses, then checks every number against the SEC's own data.",
     go: [["The crawler", "#crawler"], ["Read your own filing", "#reader"]],
-    web: { cx: .28, cy: .5, R: .44, rot: 3.6, tilt: 1, tint: "226 230 238", drops: 0, line: 0, agents: 0 } },
+    web: { cx: .3, cy: .52, R: .36, rot: 3.6, tilt: 1, tint: "226 230 238", drops: 0, line: 0, agents: 0, strands: 1 } },
 ];
 const lerp = (a, b, f) => a + (b - a) * f;
 const mixTint = (a, b, f) => { const x = a.split(" ").map(Number), y = b.split(" ").map(Number); return x.map((v, k) => Math.round(lerp(v, y[k], f))).join(" "); };
@@ -263,7 +293,7 @@ page("home", "home", () => {
     els.forEach((el, k) => { if (el.offsetTop <= mid) i = k; });
     const a = els[i], next = els[i + 1];
     if (next) f = Math.max(0, Math.min(1, (mid - a.offsetTop - a.offsetHeight * .5) / (a.offsetHeight * .6)));
-    const A = SCENES[i].web, B = (SCENES[i + 1] || SCENES[i]).web, m = k => lerp(A[k], B[k], f);
+    const A = SCENES[i].web, B = (SCENES[i + 1] || SCENES[i]).web, m = k => lerp(A[k] ?? 0, B[k] ?? 0, f);
     const light = root.dataset.mode === "light", tint = light ? null : mixTint(A.tint, B.tint, f);
     const glow = +getComputedStyle(root).getPropertyValue("--glow"), silk = silkNow(tint);
     const o = { cx: W * m("cx"), cy: H * m("cy"), R: Math.min(W, H) * m("R"), rot: m("rot"), tilt: m("tilt"), spokes: 16, rings: 11, seed: 11, tint, t: spun };
@@ -283,12 +313,42 @@ page("home", "home", () => {
       c.strokeStyle = `rgb(${col} / .6)`; c.beginPath(); c.ellipse(ax, ay, 11, 4, -.3, 0, 7); c.stroke();
       if (W >= 680) { c.font = "12px " + getComputedStyle(root).getPropertyValue("--font"); c.fillStyle = `rgb(${col} / .8)`; c.textAlign = "center"; c.fillText(ag.name.replace(/^SEC /, ""), ax, ay - 14); }
       c.globalAlpha = 1; });
+    // the last scene: one strand per kind of SEC filing, a node for each filing of the last 30 days (further out =
+    // newer; bigger = more that day), the newest day's lit amber. A spider walks out to the newest one as you scroll
+    // in, if no other spider is moving (web.js token); with motion off it is simply standing there.
+    const strandsA = m("strands");
+    if (strandsA > .02 && D.web?.rows.length) {
+      const { at } = Web.draw(c, { ...o, alpha: 0, drops: null });   // the same web's geometry
+      // the five spokes furthest left (away from the words on the right), top to bottom, spaced one apart
+      const left = [...Array(16).keys()].sort((p, q) => at(p, 1)[0] - at(q, 1)[0]).slice(0, 9).sort((p, q) => at(p, 1)[1] - at(q, 1)[1]);
+      const SP = [0, 2, 4, 6, 8].map(k => left[k]);
+      const today = new Date(D.made + "T12:00:00"), ago = d => (today - new Date(d + "T12:00:00")) / 864e5;
+      const groups = {}; D.web.rows.forEach(([t, sid, d]) => { const k = sid + "|" + d; (groups[k] ??= { sid, d, n: 0, ts: [] }).n++; groups[k].ts.push(t); });
+      const font = getComputedStyle(root).getPropertyValue("--font");
+      c.globalAlpha = strandsA;
+      D.web.strands.forEach(([sid, name, n], k) => { const [x, y] = at(SP[k], 1.1), cs = Math.cos(Math.atan2(y - o.cy, x - o.cx));
+        c.font = "12px " + font; c.fillStyle = light ? "#3a3f46" : "rgb(226 230 238 / .85)"; c.textAlign = Math.abs(cs) < .2 ? "center" : cs > 0 ? "left" : "right";
+        c.fillText(`${name} · ${n}`, x, y + 4); });
+      let goal = null;
+      Object.values(groups).forEach(g => { const k = D.web.strands.findIndex(x => x[0] === g.sid), fr = .18 + .78 * (1 - Math.min(30, ago(g.d)) / 30);
+        const [x, y] = at(SP[k], fr), lit = g.d === D.web.newest, col = lit ? "#f0b45a" : light ? "#6b7178" : "#8d9396";
+        c.fillStyle = col; c.shadowColor = col; c.shadowBlur = lit && !light ? 8 : 0;
+        c.beginPath(); c.arc(x, y, Math.min(7, 1.6 + Math.sqrt(g.n) * .9), 0, 7); c.fill(); c.shadowBlur = 0;
+        if (lit && (!goal || g.n > goal.n)) goal = { k, fr, n: g.n }; });
+      c.globalAlpha = 1;
+      if (goal) {
+        const walking = strandsA < .999 && !Web.reduce() && Web.spider.take("home");
+        if (!walking) Web.spider.give("home");
+        const p = walking ? strandsA : 1, fr = (goal.fr - .05) * p,   /* it stops just short, so the lit node shows */ [x, y] = at(SP[goal.k], Math.max(.02, fr)), [x0, y0] = at(SP[goal.k], 0);
+        Web.walker(c, x, y, Math.atan2(y - y0, x - x0), p * 40, 1.1, light);
+      }
+    }
     const cur = f > .5 && next ? i + 1 : i;
     $$(".ladder a").forEach((l, k) => l.setAttribute("aria-current", k === cur));
   };
   const onScroll = () => { if (!raf) raf = requestAnimationFrame(paint); };
   const mo = new MutationObserver(onScroll);
-  return { title: "", html, stop: () => { alive = false; removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); mo.disconnect(); },
+  return { title: "", html, stop: () => { alive = false; Web.spider.give("home"); removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); mo.disconnect(); },
     after: () => {
       addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll);
       mo.observe(root, { attributes: true, attributeFilter: ["data-mode"] });
@@ -299,11 +359,58 @@ page("home", "home", () => {
 });
 
 // ===================== Markets =====================
-page("today", "markets", () => ({ title: "Today", html: head(crumbOf("markets", "Today"), "Today",
-  "New since you last looked, your pinned companies, where to look first, recent checks and the newest high findings.") }), ["big"]);
+// ---- Today: what the rest of the site shows, in one screen: counts, what is far from its own normal, the largest
+// companies, the newest research. Then the Big picture block (new since you looked, pins, where to look first).
+function farFromNormal() {
+  // the latest quarter's operating margin, in standard deviations from the company's own earlier quarters (8+ needed)
+  const out = [];
+  D.cos.forEach(c => { const q = QS(c.t), r = q["Revenue"], o = q["Operating income"]; if (!r || !o) return;
+    const m = r.map(([e, v]) => { const x = o.find(p => p[0] === e); return x && v > 0 ? [e, x[1] / v * 100] : null; }).filter(Boolean);
+    if (m.length < 9 || m.some(p => Math.abs(p[1]) > 100)) return;   // a margin past ±100%: revenue too small for the ratio to mean anything
+    const past = m.slice(0, -1).map(p => p[1]), last = m[m.length - 1], z = (last[1] - mean(past)) / (sd(past) || 1);
+    out.push({ t: c.t, z, what: `operating margin ${last[1].toFixed(1)}% in the quarter to ${fmt.day(last[0])}, against ${mean(past).toFixed(1)}% on average in its ${past.length} quarters before`, link: `#company/${c.t}/income` }); });
+  return out.sort((a, b) => Math.abs(b.z) - Math.abs(a.z)).slice(0, 6);
+}
+function movesFromNormal() {
+  // private: the last day's price move, in units of the company's own daily moves over the 90 days before
+  if (!ST) return [];
+  return D.cos.map(c => { const px = ST.co[c.t]?.px; if (!px || px.length < 92) return null;
+    const r = []; for (let i = px.length - 91; i < px.length; i++) if (px[i] != null && px[i - 1] != null) r.push(px[i] / px[i - 1] - 1);
+    if (r.length < 60) return null; const last = r[r.length - 1], z = last / (sd(r.slice(0, -1)) || 1);
+    return { t: c.t, z, what: `${pct(last)} on ${fmt.day(ST.days[ST.days.length - 1])}, ${Math.abs(z).toFixed(1)} times its usual daily move`, link: `#company/${c.t}/risk` }; })
+    .filter(Boolean).sort((a, b) => Math.abs(b.z) - Math.abs(a.z)).slice(0, 6);
+}
+page("today", "markets", () => {
+  const last = D.checks?.[0], wkHigh = D.findings.filter(f => f.s === "high" && f.d >= daysAgo(7)).length;
+  const due = D.cos.filter(c => c.due && c.due >= daysAgo(0) && c.due <= daysAgo(-14)).length;
+  const storiesWk = Object.values(D.stories || {}).flat().filter(s => s.first.slice(0, 10) >= daysAgo(7)).length;
+  const far = farFromNormal(), moves = movesFromNormal();
+  const biggest = D.cos.map(c => ({ c, r: ttm(QS(c.t)["Revenue"]), pts: QS(c.t)["Revenue"] })).filter(x => x.r).sort((a, b) => b.r - a.r).slice(0, 8);
+  const zRow = x => `<li class="click" data-go="${x.link}"><span class="d">${x.t}</span><span class="t">${esc(x.what)}</span><span class="num ${x.z > 0 ? "up" : "down"}">${x.z > 0 ? "+" : "−"}${Math.abs(x.z).toFixed(1)}σ</span></li>`;
+  const cod = chartCandidates(), day = Math.floor(Date.now() / 864e5), pick = cod.length ? cod[day % cod.length] : null;
+  const html = head(crumbOf("markets", "Today"), "Today", "What the rest of the site shows, on one screen. Then: new since you last looked, your pinned companies and where to look first.") +
+    askBox("", "askToday") + `<div class="counts"><a href="#notes"><b>${last ? last.new.length : 0}</b><span>new in the last check${last ? `, ${fmt.day(last.day)}` : ""}</span></a>
+      <a href="#library"><b>${wkHigh}</b><span>high findings this week</span></a><a href="#calendar"><b>${due}</b><span>reports due in 14 days</span></a>
+      <a href="#company/${D.cos[0].t}/news"><b>${storiesWk}</b><span>news stories this week</span></a></div>
+    <div class="two-col" style="margin-top:var(--s7)"><div>
+      <div class="block"><h3>Furthest from their own normal</h3>${far.length ? `<ul class="rows">${far.map(zRow).join("")}</ul>` : missing("Not enough quarters saved yet.")}
+        <p class="note">σ: how many standard deviations the latest quarter sits from the company's own earlier quarters. Unusual, not good or bad. Companies with a margin past ±100% in any quarter are left out (their revenue is too small for the ratio to mean anything).</p></div>
+      ${PRIVATE && moves.length ? `<div class="block"><h3>The last day's moves, against each company's usual</h3><ul class="rows">${moves.map(zRow).join("")}</ul>
+        <p class="note">The last close's change ÷ the standard deviation of its daily changes over the 90 days before. ${PX} closes, private copy.</p></div>` : ""}
+    </div><aside>
+      <h3>Largest by revenue, last 4 quarters</h3><ul class="rows bigco">${biggest.map(x => `<li class="click" data-go="#company/${x.c.t}/income"><span class="d">${x.c.t}</span><span class="t">${big(x.r)}</span><span class="sp">${spark(x.pts.map(p => p[1]), "l", null, 22)}</span></li>`).join("")}</ul>
+      <h3 style="margin-top:var(--s6)">Latest research</h3><ul class="rows">${(D.checks || []).slice(0, 3).map(c => `<li class="click" data-go="#notes/${c.day}"><span class="d">${fmt.day(c.day)}</span><span class="t">Daily note: ${c.new.length} new</span></li>`).join("")}
+        ${pick ? `<li class="click" data-go="#chart"><span class="d">Today</span><span class="t">Chart of the day: ${esc(pick.title)}</span></li>` : ""}</ul>
+    </aside></div>` + legal("SEC XBRL company facts and the crawler's findings" + (PRIVATE ? `; ${PX} closes (private)` : "") + ".") +
+    `<div class="section-head"><h2 class="display d2">Where to look</h2></div>`;
+  return { title: "Today", html };
+}, ["big"]);
 
+// each panel's kind, for the Dashboards filter row
+const panelKind = title => /Insider/.test(title) ? "Insiders" : /Reports due/.test(title) ? "Filings" : /News/.test(title) ? "News"
+  : /SPY|Paper|Event study/.test(title) ? "Prices and research" : "Findings";
 function panel(title, fig, sub, sentence, chart, src) {
-  return `<div class="pnl dash-p"><h3>${title}</h3><div class="fig">${fig}${sub ? ` <small>${sub}</small>` : ""}</div><p>${sentence}</p>${chart || ""}<p class="src">${src}</p></div>`;
+  return `<div class="pnl dash-p" data-k="${panelKind(title)}"><h3>${title}</h3><div class="fig">${fig}${sub ? ` <small>${sub}</small>` : ""}</div><p>${sentence}</p>${chart || ""}<p class="src">${src}</p></div>`;
 }
 page("dashboards", "markets", () => {
   const wk = D.findings.filter(f => f.d >= daysAgo(7)).length, prev = D.findings.filter(f => f.d >= daysAgo(14) && f.d < daysAgo(7)).length;
@@ -315,7 +422,7 @@ page("dashboards", "markets", () => {
   const ps = [
     panel("Findings this week", wk, (wk - prev >= 0 ? "+" : "−") + Math.abs(wk - prev), `${wk} findings dated in the last 7 days, against ${prev} the 7 days before.`, bars(weekly.slice(-20), false), "Findings, by the date of the event."),
     panel("High strength", counts.high, `of ${counts.all}`, "Findings the rules rate high. Each one names the rule and the numbers that set it.", "", "Findings."),
-    panel("Insider trades, 12 months", `${buys} <small class="up">buys</small> · ${sales} <small class="down">sales</small>`, "", "Open-market Form 4 lines saved across the watchlist. Saved Form 4s are capped per company, so not a complete history.", bars([buys, sales], false, 40), "SEC Form 4."),
+    panel("Insider trades, 12 months", `${buys} <small class="up">buys</small> · ${sales} <small class="down">sales</small>`, "", "Open-market Form 4 lines saved across the watchlist. Saved Form 4s are capped per company, so not a complete history.", `<div class="split" role="img" aria-label="${buys} buys and ${sales} sales"><span class="up-bg" style="flex:${buys}"></span><span class="down-bg" style="flex:${sales}"></span></div><p class="note">Buys ${(100 * buys / ((buys + sales) || 1)).toFixed(1)}% of the trades, sales ${(100 * sales / ((buys + sales) || 1)).toFixed(1)}%.</p>`, "SEC Form 4."),
     panel("Reports due in 14 days", due.length, "", due.length ? due.slice(0, 6).map(c => c.t).join(", ") + (due.length > 6 ? " …" : "") : "No 10-Q or 10-K is expected in the next two weeks.", "", "Estimated from each company's last report and its filer category."),
     panel("Kinds of finding", ks.length, "", ks.slice(0, 4).map(([k, n]) => `${esc(k)} ${n}`).join(" · "), bars(ks.map(k => k[1]), false, 40), "Findings, grouped by the source they read."),
     panel("News stories this week", storiesWk, "", "Headlines about watched companies, copies of one story counted once. Titles and links only.", "", "GDELT" + (NEWS2 ? ` and ${NEWS2} (private)` : "") + "."),
@@ -330,41 +437,76 @@ page("dashboards", "markets", () => {
     ps.push(panel("Event study", ok, `of ${Object.keys(D.study.development).length} kinds`, "Kinds of finding with 30+ events in the development years (5-day window).", "", "research/event_study.py (private copy only).")); }
   return { title: "Dashboards", html: `<div class="page-head center"><p class="crumb">${crumbOf("markets", "Dashboards")}</p><h1 class="display d1">Dashboards</h1><p class="lede">${ps.length} panels. Each one shows one figure, says what happened, and names its source.</p></div>
     <div class="wall-stage"><div class="wall">${ps.slice(0, 9).join("")}</div></div><p class="note center">Hover the wall to straighten it.</p>
-    <div class="section-head"><h2 class="display d2">All dashboards</h2></div><div class="grid3">${ps.join("")}</div>` };
+    <div class="section-head"><h2 class="display d2">All dashboards</h2></div>
+    <div class="filters" id="dashF">${[["All", ps.length], ...Object.entries(ps.reduce((m, p) => { const k = p.match(/data-k="([^"]+)"/)[1]; m[k] = (m[k] || 0) + 1; return m; }, {}))].map(([k, n]) =>
+      `<button type="button" data-k="${k}" aria-pressed="${k === "All"}">${k === "All" ? "Every kind" : k}<b>${n}</b></button>`).join("")}</div>
+    <div class="grid3" id="dashAll">${ps.join("")}</div>`, after: () => {
+      $("#dashF").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; $$("#dashF button").forEach(x => x.setAttribute("aria-pressed", x === b));
+        $$("#dashAll .pnl").forEach(p => p.hidden = b.dataset.k !== "All" && p.dataset.k !== b.dataset.k); }); } };
 });
 
-// ---- Calendar: every expected report as an event; a live countdown to the next one, a strip of the coming weeks
+// ---- Calendar: the watched companies' expected reports (SEC deadlines) and the official release calendars (Fed,
+// EIA; FINRA on the private copy), with a live countdown to the next one and a strip of the coming weeks
+// a New York wall-clock time as a moment: the offset (EST or EDT) is read from the browser's own time-zone data
+function nyTime(d, hhmm) {
+  const [h, m] = hhmm.split(":").map(Number), guess = Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10), h + 5, m);
+  const nyHour = +new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(guess);
+  return new Date(guess - (nyHour - h) * 36e5);
+}
+const CAL_KINDS = [["all", "Everything"], ["10-Q", "10-Q"], ["10-K", "10-K"], ["fed", "The Fed"], ["eia", "Energy"], ...(PRIVATE ? [["fred", "Data releases"], ["finra", "FINRA"]] : [])];
+// FRED's release calendar: asked from this Mac's server when the Calendar opens (private copy), kept in memory only
+let fredDates = null, calRedraw = false;   // null: not asked yet; {status, rows}
 page("calendar", "markets", (wk) => {
   const today = daysAgo(0), until = daysAgo(-56);
-  const items = D.cos.filter(c => c.due && c.due >= today && c.due <= until).map(c => ({ d: c.due, t: c.t, form: c.dueForm, sector: c.sector, period: c.duePeriod })).sort((a, b) => a.d.localeCompare(b.d) || a.t.localeCompare(b.t));
+  const filings = D.cos.filter(c => c.due && c.due >= today && c.due <= until).map(c => ({ d: c.due, time: null, kind: c.dueForm, t: c.t,
+    what: `${esc(coBy[c.t]?.name || c.t)}: ${c.dueForm} expected`, note: `for the period ending ${c.duePeriod ? fmt.day(c.duePeriod) : "?"}; the SEC deadline, by the end of the day`, label: c.sector }));
+  const sched = (D.sched || []).filter(e => e.d >= today).map(e => ({ ...e, what: esc(e.what), label: { fed: "Federal Reserve", eia: "EIA", finra: "FINRA" }[e.kind] }));
+  const fred = (fredDates?.rows || []).filter(r => r.date >= today && r.date <= until).map(r => ({ d: r.date, time: null, kind: "fred", what: esc(r.name),
+    note: "the day FRED lists for it (dates come from each agency and can move; no time listed)", label: "FRED", src: `https://fred.stlouisfed.org/release?rid=${r.id}` }));
+  const items = [...filings, ...sched, ...fred].sort((a, b) => a.d.localeCompare(b.d) || (a.time || "99").localeCompare(b.time || "99"));
+  // when each one happens: a published time in New York; a filing deadline at the end of its day; otherwise the day's start
+  const at = e => e.time ? nyTime(e.d, e.time) : nyTime(e.d, e.t ? "23:59" : "00:00");
+  const next = items.find(e => at(e) > Date.now());
   const monday = d => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
   const weeks = []; for (let k = 0; k < 8; k++) { const x = new Date(monday(today) + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + 7 * k); weeks.push(x.toISOString().slice(0, 10)); }
-  let week = weeks.includes(wk) ? wk : (items.length ? monday(items[0].d) : weeks[0]), form = "all";
-  const next = items[0];
-  const list = () => { const end = new Date(week + "T12:00:00Z"); end.setUTCDate(end.getUTCDate() + 6); const e = end.toISOString().slice(0, 10);
-    const xs = items.filter(i => i.d >= week && i.d <= e && (form === "all" || i.form === form));
-    return xs.map(i => `<li class="click" data-go="#company/${i.t}/ahead"><span class="d when">${fmt.day(i.d)}</span><div><span class="t"><b>${i.t}</b> ${esc(coBy[i.t]?.name || i.t)}: ${i.form} expected</span><span class="note"> for the period ending ${i.period ? fmt.day(i.period) : "?"}</span></div><span class="note">${esc(i.sector)}</span></li>`).join("")
-      || `<li><span></span><span class="note">No ${form === "all" ? "report" : form} is expected that week.</span></li>`; };
+  const endOf = w => { const e = new Date(w + "T12:00:00Z"); e.setUTCDate(e.getUTCDate() + 6); return e.toISOString().slice(0, 10); };
+  let week = weeks.includes(wk) ? wk : next && weeks.includes(monday(next.d)) ? monday(next.d) : weeks[0], kind = "all";   // opens on the next event's week
+  const list = () => { const xs = items.filter(i => i.d >= week && i.d <= endOf(week) && (kind === "all" || i.kind === kind));
+    return xs.map(i => `<li${i.t ? ` class="click" data-go="#company/${i.t}/ahead"` : ""}><span class="d when">${fmt.day(i.d)}${i.time ? `<br><span class="note">${i.time} ET</span>` : ""}</span>
+      <div><span class="t">${i.t ? `<b>${i.t}</b> ` : ""}${i.what}</span><span class="note"> ${esc(i.note)}</span></div>
+      <span class="note">${i.src ? `<a href="${esc(i.src)}" target="_blank" rel="noopener">${esc(i.label)} ↗</a>` : esc(i.label)}</span></li>`).join("")
+      || `<li><span></span><span class="note">Nothing of this kind that week.</span></li>`; };
   const html = `<div class="page-head center"><p class="crumb">${crumbOf("markets", "Calendar")}</p><h1 class="display d1">Calendar</h1>
-      <p class="lede">The reports the watched companies are expected to file in the next eight weeks. Each date is the SEC's deadline worked out from the company's last report and filer category: a company can file earlier, and none of these dates were announced by the companies.</p>
-      ${next ? `<p class="cap" style="margin-top:var(--s6)">Next deadline</p><div class="count" id="countdown">–</div>
-      <h2 class="next-ev">${esc(coBy[next.t]?.name || next.t)}, ${next.form}</h2><p class="note">${fmt.day(next.d)}, by the end of the day. ${items.filter(i => i.d === next.d).length > 1 ? `${items.filter(i => i.d === next.d).length} companies share that deadline.` : ""}</p>` : ""}</div>
-    ${items.length ? `<div class="week" id="week">${weeks.map(w => { const e = new Date(w + "T12:00:00Z"); e.setUTCDate(e.getUTCDate() + 6); const n = items.filter(i => i.d >= w && i.d <= e.toISOString().slice(0, 10)).length;
-        return `<button type="button" data-w="${w}" aria-pressed="${w === week}">Week of<b>${fmt.day(w)}</b><span class="note">${n} expected</span></button>`; }).join("")}</div>
-    <div class="filters" id="calF" style="margin:var(--s5) 0 var(--s4)">${[["all", "Every report"], ["10-Q", "10-Q"], ["10-K", "10-K"]].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === form}">${l}</button>`).join("")}</div>
-    <ul class="rows cal" id="calList">${list()}</ul>` : missing("No report deadlines fall in the next eight weeks for the saved companies.")}` +
-    legal("SEC filing deadlines: 40 days after the quarter for a 10-Q and 60 days after the year for a 10-K (large accelerated filers), longer for smaller filers. Fed, FINRA and EIA dates are left out: their schedules aren't fetched, so they aren't guessed.");
+      <p class="lede">What's due in the next eight weeks: the watched companies' expected reports, the Fed's meetings and EIA's weekly releases${D.names?.shorts?.cal || ""}. Times in New York.</p>
+      ${next ? `<p class="cap" style="margin-top:var(--s6)">Next</p><div class="count" id="countdown">–</div>
+      <h2 class="next-ev">${next.t ? `<b>${next.t}</b> ` : ""}${next.what}</h2><p class="note">${fmt.day(next.d)}${next.time ? `, ${next.time} ET` : ""}. ${esc(next.note)}</p>` : ""}
+      ${D.daily ? `<p class="note">Our own check runs every day at ${D.daily} on this Mac.</p>` : ""}
+      ${PRIVATE ? `<p class="note" id="fredNote">${fredDates === null ? "Asking FRED for the data release dates…" : fredDates.status === "ok" ? `Data releases from FRED's release calendar, fetched ${fmt.day(fredDates.fetched.slice(0, 10))} and kept in memory only. ${FRED_NOTICE}`
+        : `No data release dates: ${fredDates.status === "no key" ? "there's no FRED key in .env" : "FRED didn't answer, or the page isn't served by python3 sec_crawler.py --serve"}.`}</p>` : ""}</div>
+    ${items.length ? `<div class="week" id="week">${weeks.map(w => { const n = items.filter(i => i.d >= w && i.d <= endOf(w)).length;
+        return `<button type="button" data-w="${w}" aria-pressed="${w === week}">Week of<b>${fmt.day(w)}</b><span class="note">${n} event${n === 1 ? "" : "s"}</span></button>`; }).join("")}</div>
+    <div class="filters" id="calF" style="margin:var(--s5) 0 var(--s4)">${CAL_KINDS.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === kind}">${l}<b>${k === "all" ? items.length : items.filter(i => i.kind === k).length}</b></button>`).join("")}</div>
+    <ul class="rows cal" id="calList">${list()}</ul>` : missing("Nothing scheduled in the next eight weeks.")}` +
+    legal(`Company reports: the SEC's deadline worked out from each company's last report and filer category (40 days after the quarter for a 10-Q, 60 after the year for a 10-K for large accelerated filers, longer for smaller ones); a company can file earlier, and none of these dates were announced by the companies. The Fed, EIA${PRIVATE ? " and FINRA" : ""} dates are copied from their own published calendars (checked 2026-12-12, each row links to its page); past the last date they publish, nothing is shown.`);
   let timer;
-  return { title: "Calendar", html, stop: () => clearInterval(timer), after: () => {
-    if (next) { const end = new Date(next.d + "T23:59:59-05:00");
-      const tick = () => { let left = Math.max(0, Math.floor((end - Date.now()) / 1000)); const d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60), sec = left % 60;
+  const redraw = calRedraw; calRedraw = false;   // only the redraw when FRED's dates arrive keeps the scroll
+  return { title: "Calendar", html, keepScroll: redraw, stop: () => clearInterval(timer), after: () => {
+    if (PRIVATE && fredDates === null) live("/api/release-dates").then(d => { fredDates = d; if (location.hash.startsWith("#calendar")) { calRedraw = true; route(); } });
+    if (next) { const end = at(next);
+      const tick = () => { const left = Math.max(0, Math.floor((end - Date.now()) / 1000)), d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60), sec = left % 60;
         const el = $("#countdown"); if (el) el.textContent = `${d}d ${String(h).padStart(2, "0")}h ${String(m).padStart(2, "0")}m ${String(sec).padStart(2, "0")}s`; };
       tick(); if (!Web.STILL) timer = setInterval(tick, 1000); }
     $("#week")?.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; week = b.dataset.w; $$("#week button").forEach(x => x.setAttribute("aria-pressed", x === b)); $("#calList").innerHTML = list(); });
-    $("#calF")?.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; form = b.dataset.k; $$("#calF button").forEach(x => x.setAttribute("aria-pressed", x === b)); $("#calList").innerHTML = list(); });
+    $("#calF")?.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; kind = b.dataset.k; $$("#calF button").forEach(x => x.setAttribute("aria-pressed", x === b)); $("#calList").innerHTML = list(); });
   } };
 });
 // ---- Companies: the watchlist web, then a sortable table ----
+let coColour = null;
+const dayMove = t => { const px = ST?.co[t]?.px; if (!px || px.length < 2) return null; const a = px[px.length - 2], b = px[px.length - 1]; return a && b ? b / a - 1 : null; };
+const dot = v => `<svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="${v}"/></svg>`;
+const coLegend = () => (coColour ??= ST ? "move" : "findings") === "move"
+  ? `<span>${dot("var(--up)")}Up on ${fmt.day(ST.days[ST.days.length - 1])} (+)</span><span>${dot("var(--down)")}Down (−)</span><span>${dot("#6b7075")}No close saved</span><span class="note">${PX} closes, private copy</span>`
+  : `<span>${dot("var(--amber)")}Has a high finding</span><span>${dot("#a3a8aa")}Has findings</span><span>${dot("#555b60")}None</span>`;
 let coSort = { k: "n", dir: -1 }, coSec = "All", coQ = "";
 function coTable() {
   const rows = D.cos.filter(c => (coSec === "All" || c.sector === coSec) && (!coQ || (c.t + " " + c.name).toLowerCase().includes(coQ))).sort((a, b) => { const k = coSort.k, x = a[k] ?? -Infinity, y = b[k] ?? -Infinity; return (x > y ? 1 : x < y ? -1 : 0) * coSort.dir || a.t.localeCompare(b.t); });
@@ -375,8 +517,10 @@ function coTable() {
 }
 page("companies", "markets", () => {
   D.cos.forEach(c => c.r1 = ST?.co[c.t]?.return_1y ?? null);
-  const html = head(crumbOf("markets", "Companies"), "Companies", `The ${D.cos.length} watched companies on one web: each spoke a sector, each drop a company, amber when it has a high finding.`) +
+  const html = head(crumbOf("markets", "Companies"), "Companies", `The ${D.cos.length} watched companies on one web: each spoke a sector, each drop a company${ST ? ", coloured by the last day's move or by its findings (switch below the web)" : ", amber when it has a high finding"}.`) +
     `<section class="hub co-web"><canvas id="coCv" aria-label="The watchlist as a web: one spoke per sector"></canvas><div class="tip web-tip" id="webLabels" hidden></div></section>
+     ${ST ? `<div class="filters center-row" id="coColour"><button type="button" data-k="move" aria-pressed="${coColour === "move"}">The last day's move</button><button type="button" data-k="findings" aria-pressed="${coColour === "findings"}">Findings</button></div>` : ""}
+     <div class="legend center-row" id="coLegend">${coLegend()}</div>
      <div class="section-head"><h2 class="display d2">Every company</h2><span class="note">Click a heading to sort. Insider lines are the last 12 months of saved Form 4s.</span></div>
      <div class="searchbox"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="coSearch" placeholder="Search by ticker or name" aria-label="Search companies" value="${esc(coQ)}"></div>
      <div class="filters" id="secF">${["All", ...D.sectors.filter(x => D.cos.some(c => c.sector === x))].map(x => `<button type="button" aria-pressed="${x === coSec}" data-s="${esc(x)}">${x === "All" ? "All sectors" : esc(x)}<b>${x === "All" ? D.cos.length : D.cos.filter(c => c.sector === x).length}</b></button>`).join("")}</div>
@@ -390,9 +534,17 @@ page("companies", "markets", () => {
     $("#secF").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; coSec = b.dataset.s; $$("#secF button").forEach(x => x.setAttribute("aria-pressed", x === b)); $("#coTable").innerHTML = coTable(); });
     const secs = D.sectors.filter(s => D.cos.some(c => c.sector === s));
     const spokes = Math.max(secs.length, 3), drops = [];
-    secs.forEach((s, i) => D.cos.filter(c => c.sector === s).forEach((c, j, all) => drops.push({ spoke: i, at: .3 + .65 * (j + 1) / (all.length + 1), colour: c.top === "high" ? "#f0b45a" : c.n ? "#a3a8aa" : "#555b60", t: c.t })));
+    secs.forEach((s, i) => D.cos.filter(c => c.sector === s).forEach((c, j, all) => drops.push({ spoke: i, at: .3 + .65 * (j + 1) / (all.length + 1), t: c.t })));
+    // the drops' colour: findings (amber for a high one) or, on the private copy, the last day's move (teal up, orange down)
+    const colour = () => { const css = getComputedStyle(root), up = css.getPropertyValue("--up").trim(), down = css.getPropertyValue("--down").trim(), amber = css.getPropertyValue("--amber").trim();
+      drops.forEach(dp => { const c = coBy[dp.t], m = dayMove(dp.t);
+        dp.colour = coColour === "move" ? (m == null ? "#6b7075" : m >= 0 ? up : down) : c.top === "high" ? amber : c.n ? "#a3a8aa" : "#555b60"; }); };
+    colour();
+    $("#coColour")?.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; coColour = b.dataset.k;
+      $$("#coColour button").forEach(x => x.setAttribute("aria-pressed", x === b)); $("#coLegend").innerHTML = coLegend(); colour(); sp?.redo(); });
     let hits = [];
     sp = Web.spin($("#coCv"), (c, W, H, t) => {
+      colour();   // each draw: a switch of colouring or of dark/light mode takes effect at once
       const res = Web.draw(c, { cx: W / 2, cy: H / 2, R: Math.min(W, H) * .4, spokes, rings: 9, seed: 21, t, tint: root.dataset.mode === "light" ? null : "226 230 238", rot: 0, drops, labels: secs });
       hits = res.hits;
     });
@@ -402,7 +554,8 @@ page("companies", "markets", () => {
     cv.addEventListener("mousemove", ev => { const h = near(ev); cv.style.cursor = h ? "pointer" : "";
       if (!h) { lab.hidden = true; return; } const c = coBy[h.dp.t];
       lab.hidden = false; lab.style.left = h.x + 12 + "px"; lab.style.top = h.y - 10 + "px";
-      lab.innerHTML = `<b>${c.t}</b> ${esc(c.name)}<br><span class="note">${c.n} finding${c.n === 1 ? "" : "s"}${c.top ? ", strongest " + c.top : ""}</span>`; });
+      const m = dayMove(c.t);
+      lab.innerHTML = `<b>${c.t}</b> ${esc(c.name)}<br>${m != null ? `<span class="${dirc(m)}">${pct(m)}</span> on ${fmt.day(ST.days[ST.days.length - 1])}<br>` : ""}<span class="note">${c.n} finding${c.n === 1 ? "" : "s"}${c.top ? ", strongest " + c.top : ""}</span>`; });
     cv.addEventListener("mouseleave", () => lab.hidden = true);
     cv.addEventListener("click", ev => { const h = near(ev); if (h) location.hash = "#company/" + h.dp.t; });
   } };
@@ -410,23 +563,114 @@ page("companies", "markets", () => {
 
 // ---- one company: header, then tabs. Overview holds the Workspace (chart, findings rail, panels) ----
 const TABS = [["overview", "Overview"], ["income", "Income"], ["balance", "Balance and cash"], ["peers", "Against its peers"], ["risk", "Price and risk"],
-  ["findings", "Findings"], ["news", "News"], ["ahead", "Ahead"], ["memo", "Memo"]];
+  ["insiders", "Insiders"], ["owners", "Funds"], ...(PRIVATE ? [["shorts", "Short selling"]] : []), ["findings", "Findings"], ["news", "News"], ["ahead", "Ahead"], ["memo", "Memo"]];
+// money of any size: $1.2B, $34M, $560K, $900
+const usd = v => v == null ? "–" : Math.abs(v) >= 1e6 ? big(v) : (v < 0 ? "−" : "") + "$" + (Math.abs(v) >= 1e3 ? (Math.abs(v) / 1e3).toFixed(0) + "K" : Math.abs(v).toFixed(0));
+const shares = v => v == null ? "–" : v >= 1e9 ? (v / 1e9).toFixed(2) + "B" : v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e3 ? (v / 1e3).toFixed(1) + "K" : String(Math.round(v));
+// ---- insiders: every open-market buy and sale in the last year, by month and one by one
+function insidersTab(t) {
+  const xs = D.trades?.[t] || [];
+  if (!xs.length) return missing(`No open-market insider buys or sales saved for ${t} in the last year. Grants, option exercises and gifts aren't counted.`) + legal("SEC Form 4.");
+  const buys = xs.filter(x => x.buy), sales = xs.filter(x => !x.buy), sum = a => a.reduce((s, x) => s + (x.v || 0), 0);
+  const planned = sales.filter(x => x.plan).length, people = new Set(xs.map(x => x.who)).size;
+  // twelve months of bars: sales hang down in the "down" colour, buys stand up in the "up" colour
+  const months = []; for (let k = 11; k >= 0; k--) { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - k); months.push(d.toISOString().slice(0, 7)); }
+  const per = months.map(m => ({ m, b: sum(buys.filter(x => x.d.startsWith(m))), s: sum(sales.filter(x => x.d.startsWith(m))) }));
+  const top = Math.max(1, ...per.map(p => Math.max(p.b, p.s))), W = 560, H = 190, mid = 95, bw = W / 12;
+  const svg = `<svg class="qchart" viewBox="0 0 ${W} ${H + 18}" role="img" aria-label="Insider buys and sales by month, by value"><line class="zero" x1="0" x2="${W}" y1="${mid}" y2="${mid}"/>${per.map((p, i) => {
+    const x = i * bw + bw * .2, w = bw * .6, hb = (mid - 12) * p.b / top, hs = (mid - 12) * p.s / top, lab = new Date(p.m + "-15").toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
+    return (p.b ? `<rect class="qb up" x="${x}" y="${mid - hb}" width="${w}" height="${Math.max(1, hb)}"><title>${lab}: bought ${usd(p.b)}</title></rect>` : "") +
+      (p.s ? `<rect class="qb neg" x="${x}" y="${mid}" width="${w}" height="${Math.max(1, hs)}"><title>${lab}: sold ${usd(p.s)}</title></rect>` : "") +
+      (i % 2 === 1 ? `<text class="axis" x="${x + w / 2}" y="${H + 14}" text-anchor="middle">${lab}</text>` : ""); }).join("")}</svg>`;
+  const shown = xs.slice(0, 100);
+  const left = `<div class="block"><h3>By month, by value</h3>${svg}<p class="note">Buys above the line, sales below, each month's total value.</p></div>
+    <div class="block"><h3>Each trade</h3><table><thead><tr><th>Traded</th><th>Who</th><th></th><th class="n">Shares</th><th class="n">Price</th><th class="n">Value</th><th></th></tr></thead><tbody>${shown.map(x =>
+      `<tr><td>${fmt.day(x.d)}</td><td>${esc(x.who)}<div class="note">${esc(x.role || "")}</div></td><td class="${x.buy ? "up" : "down"}">${x.buy ? "Buy" : "Sale"}${x.plan && !x.buy ? ' <span class="note">plan</span>' : ""}</td>
+       <td class="n">${shares(x.sh)}</td><td class="n">${x.px ? "$" + x.px.toFixed(2) : "–"}</td><td class="n">${usd(x.v)}</td><td>${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">Form 4 ↗</a>` : ""}</td></tr>`).join("")}</tbody></table>
+      ${xs.length > shown.length ? `<p class="note">The newest ${shown.length} of ${xs.length}.</p>` : ""}</div>`;
+  const right = `<h3>Key figures</h3>` + kf([["Open-market buys", `<b class="up">${buys.length}</b>`], ["Bought", usd(sum(buys))], ["Sales", `<b class="down">${sales.length}</b>`], ["Sold", usd(sum(sales))],
+      ["People trading", people], ["Sales under a 10b5-1 plan", sales.length ? `${planned} of ${sales.length}` : "–"]]) +
+    `<p class="note">A 10b5-1 plan is a schedule of trades set up in advance; the filing says when a sale was made under one. The last 12 months of saved Form 4s, which are capped per company: never a complete history.</p>`;
+  return `<div class="two-col"><div>${left}</div><aside>${right}</aside></div>` + legal("SEC Form 4, as filed. Trade dates, not filing dates.");
+}
+// ---- funds: what the big investment managers reported holding at the last two quarter ends (Form 13F)
+function ownersTab(t) {
+  const o = D.owners?.[t];
+  if (!o || !o.filers) return missing(`No Form 13F holdings matched for ${t}: its CUSIP wasn't found in the saved quarters.`) + legal("SEC Form 13F data sets.");
+  const ch = (a, b) => a != null && b ? a / b - 1 : null, topMax = Math.max(...o.top.map(h => h.shares));
+  const left = `<div class="block"><h3>The ten largest holders at ${fmt.day(o.period)}</h3><table><thead><tr><th>Fund</th><th class="n">Shares</th><th></th><th class="n">Value</th><th class="n">Since ${fmt.day(o.before)}</th></tr></thead><tbody>${o.top.map(h =>
+      `<tr><td>${esc(h.name)}</td><td class="n">${shares(h.shares)}</td><td style="width:22%"><span class="hbar" style="width:${(100 * h.shares / topMax).toFixed(1)}%"></span></td><td class="n">${usd(h.value)}</td>
+       <td class="n ${dirc(ch(h.shares, h.shares_before))}">${h.shares_before ? pct(ch(h.shares, h.shares_before)) : "new"}</td></tr>`).join("")}</tbody></table>
+      <p class="note">"New": not reported at the quarter before. Value as the fund reported it, at the quarter end.</p></div>`;
+  const right = `<h3>Key figures</h3>` + kf([["Funds reporting it", o.filers.toLocaleString()], [`At ${fmt.day(o.before)}`, (o.filers_before || 0).toLocaleString()],
+      ["Shares they held", shares(o.shares)], ["Change in a quarter", pct(ch(o.shares, o.shares_before))]]) +
+    `<p class="note">Form 13F is filed by managers with $100M+ in US stocks, up to 45 days after each quarter, so it shows the quarter end, not today. Long positions only. ${o.left_out ? `${o.left_out} filings whose value per share was far from everyone else's were left out as likely typing errors.` : ""}</p>`;
+  return `<div class="two-col"><div>${left}</div><aside>${right}</aside></div>` + legal("SEC Form 13F data sets; the company's CUSIP from its own 13G/13D filings.");
+}
+// ---- short selling (private only): two different measures, never mixed up. Their words come from D.names.shorts,
+// which only the private copy has, so the public page never names them.
+function shortsTab(t) {
+  const N = D.names?.shorts;
+  if (!PRIVATE || !N) return privateOnly("This data's terms allow personal use only, so it shows on the private copy only.");
+  const s = D.shorts?.[t];
+  if (!s || (!s.vol.length && !s.si.length)) return missing(N.none);
+  const v = s.vol, si = s.si, lastSi = si[si.length - 1], avg = v.length ? mean(v.map(p => p[1])) : null;
+  const left = `<div class="block"><h3>${N.vol}</h3>${v.length > 1 ? `<div class="chart-host" id="svChart"></div>` : missing("Fewer than two days saved.")}<p class="note">${N.volNote}</p></div>
+    <div class="block"><h3>${N.si}</h3>${si.length ? `<table><thead><tr><th>Settlement date</th><th class="n">Shares sold short</th><th class="n">Change</th><th class="n">Days to cover</th></tr></thead><tbody>${[...si].reverse().map(([d, n, b, dtc]) =>
+      `<tr><td>${fmt.day(d)}</td><td class="n">${shares(n)}</td><td class="n">${b ? pct(n / b - 1) : "–"}</td><td class="n">${dtc == null ? "–" : dtc.toFixed(1)}</td></tr>`).join("")}</tbody></table>` : missing(N.noSi)}<p class="note">${N.siNote}</p></div>`;
+  const right = `<h3>Key figures</h3>` + kf([[N.volShare, v.length ? size(v[v.length - 1][1]) : "–"], [`Average, ${v.length} days`, size(avg)],
+      [N.siLatest, lastSi ? shares(lastSi[1]) : "–"], ["Days to cover", lastSi?.[3] == null ? "–" : lastSi[3].toFixed(1)]]);
+  return { html: `<div class="two-col"><div>${left}</div><aside>${right}</aside></div>` + legal(N.src),
+    after: () => v.length > 1 && lineChart($("#svChart"), { dates: v.map(p => p[0]), series: [{ name: t, values: v.map(p => p[1] * 100), cls: "price" }], height: 220, label: `${t}: ${N.vol}, %` }) };
+}
+
 
 // ---- the quarterly numbers (SEC XBRL): one bar per quarter; a quarter worked out as the year minus nine months is
 // drawn hollow and footnoted, a loss in the "down" colour with its sign. Values in billions or millions.
 const QS = t => D.q?.[t]?.s || {};
 const big = v => v == null ? "–" : (v < 0 ? "−" : "") + "$" + (Math.abs(v) >= 1e9 ? (Math.abs(v) / 1e9).toFixed(Math.abs(v) >= 1e11 ? 0 : 1) + "B" : (Math.abs(v) / 1e6).toFixed(0) + "M");
 const qLabel = e => { const d = new Date(e + "T12:00:00Z"); return d.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }) + " ’" + String(d.getUTCFullYear()).slice(2); };
-function qBars(pts, title, note = "") {
-  if (!pts || pts.length < 2) return `<div class="block"><h3>${title}</h3>${missing("Not in the company's XBRL data.")}</div>`;
-  const W = 560, H = 170, m = { t: 18, b: 26, l: 4, r: 4 }, vals = pts.map(p => p[1]), hi = Math.max(0, ...vals), lo = Math.min(0, ...vals);
+// the quarterly bars as one SVG. opts.hi: share a top with another chart; opts.line: points [[end, value]] drawn as a
+// silver line over the bars, matched to the bars by quarter end (a quarter without a value leaves a gap)
+function qSvg(pts, label, opts = {}) {
+  const W = 560, H = 170, m = { t: 18, b: 26, l: 4, r: 4 }, vals = pts.map(p => p[1]), hi = Math.max(0, opts.hi ?? 0, ...vals), lo = Math.min(0, ...vals);
   const y = v => m.t + (H - m.t - m.b) * (hi - v) / ((hi - lo) || 1), bw = (W - m.l - m.r) / pts.length;
   const bars = pts.map((p, i) => { const x = m.l + i * bw + bw * .18, w = bw * .64, y0 = y(0), y1 = y(p[1]), last = i === pts.length - 1;
     const cls = p[1] < 0 ? "neg" : last ? "last" : "";
     return `<rect class="qb ${cls} ${p[2] ? "der" : ""}" x="${x.toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1, Math.abs(y1 - y0)).toFixed(1)}"><title>${qLabel(p[0])}: ${big(p[1])}${p[2] ? " (year minus nine months)" : ""}</title></rect>` +
       (i % 2 === pts.length % 2 || last ? `<text class="axis" x="${(x + w / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle">${qLabel(p[0])}</text>` : "") +
-      (last ? `<text class="vlab" x="${(x + w / 2).toFixed(1)}" y="${(Math.min(y0, y1) - 5).toFixed(1)}" text-anchor="middle">${big(p[1])}</text>` : ""); }).join("");
-  return `<div class="block"><h3>${title}</h3><svg class="qchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)} by quarter"><line class="zero" x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}"/>${bars}</svg>${note ? `<p class="note">${note}</p>` : ""}</div>`;
+      (last && !opts.line ? `<text class="vlab" x="${(x + w / 2).toFixed(1)}" y="${(Math.min(y0, y1) - 5).toFixed(1)}" text-anchor="middle">${big(p[1])}</text>` : ""); }).join("");
+  let line = "";
+  if (opts.line) {
+    const at = Object.fromEntries(opts.line.map(p => [p[0], p[1]]));
+    const segs = []; let cur = [];
+    pts.forEach((p, i) => { const v = at[p[0]], x = m.l + (i + .5) * bw;
+      if (v == null) { if (cur.length) segs.push(cur); cur = []; } else cur.push([x, y(v), p[0], v]); });
+    if (cur.length) segs.push(cur);
+    line = segs.map(sg => `<polyline class="invl" points="${sg.map(q => q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" ")}"/>` +
+      sg.map(q => `<circle class="invd" cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="3"><title>${qLabel(q[2])}: inventory ${big(q[3])}</title></circle>`).join("")).join("");
+  }
+  return `<svg class="qchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}"><line class="zero" x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}"/>${bars}${line}</svg>`;
+}
+function qBars(pts, title, note = "") {
+  if (!pts || pts.length < 2) return `<div class="block"><h3>${title}</h3>${missing("Not in the company's XBRL data.")}</div>`;
+  return `<div class="block"><h3>${title}</h3>${qSvg(pts, title + " by quarter")}${note ? `<p class="note">${note}</p>` : ""}</div>`;
+}
+// Revenue with a divider: left of it, revenue alone; right of it, the same bars with inventory as a line, on one
+// shared scale. The divider is a native range input stretched over the chart, so mouse, touch and arrow keys all move it
+function revenueSplit(rev, inv, note) {
+  if (!rev || rev.length < 2) return qBars(rev, "Revenue", note);
+  const matched = (inv || []).filter(p => rev.some(r => r[0] === p[0]));
+  if (matched.length < 2) return qBars(rev, "Revenue", (note ? note + " " : "") + "No quarterly inventory in the company's XBRL data, so there's no split view.");
+  const hi = Math.max(...rev.map(p => p[1]), ...matched.map(p => p[1]));
+  return `<div class="block"><h3>Revenue, and revenue with inventory</h3>
+    <div class="split-view" style="--cut:50%">
+      <div class="sv-a">${qSvg(rev, "Revenue by quarter", { hi })}</div>
+      <div class="sv-b" aria-hidden="true">${qSvg(rev, "Revenue by quarter with inventory", { hi, line: matched })}</div>
+      <span class="sv-line" aria-hidden="true"></span><span class="sv-tag a" aria-hidden="true">Revenue alone</span><span class="sv-tag b" aria-hidden="true">With inventory</span>
+      <input class="sv-range" type="range" min="0" max="100" value="50" aria-label="Move the divider: left shows revenue alone, right adds inventory">
+    </div>
+    <p class="note">Bars: revenue each quarter. Line: inventory at each quarter's end, on the same dollar scale. Drag the divider, or use the arrow keys.${note ? " " + note : ""}</p></div>`;
 }
 // trailing twelve months: the last four quarters added up (flows only), and the four before them
 const ttm = (pts, back = 0) => { if (!pts || pts.length < 4 + back) return null; const xs = pts.slice(pts.length - 4 - back, pts.length - back); return xs.reduce((a, p) => a + p[1], 0); };
@@ -439,7 +683,7 @@ function incomeTab(t) {
   const q = QS(t), rev = q["Revenue"];
   if (!rev) return missing("The SEC's XBRL data has no quarterly revenue for this company (banks and some others report it under other names).");
   const r4 = ttm(rev), r4b = ttm(rev, 4), gp = ttm(q["Gross profit"]), op = ttm(q["Operating income"]), ni = ttm(q["Net income"]);
-  const left = qBars(rev, "Revenue", derivedNote(t)) + qBars(q["Operating income"], "Operating income") + qBars(q["Net income"], "Net income");
+  const left = revenueSplit(rev, q["Inventory"], derivedNote(t)) + qBars(q["Operating income"], "Operating income") + qBars(q["Net income"], "Net income");
   const right = `<h3>Key figures</h3>` + kf([["Revenue, last 4 quarters", big(r4)], ["A year earlier", big(r4b)], ["Change", pct(ratio(r4, r4b) == null ? null : r4 / r4b - 1)],
     ["Gross margin", size(ratio(gp, r4))], ["Operating margin", r4 && op != null ? pct(op / r4) : "–"], ["Net margin", r4 && ni != null ? pct(ni / r4) : "–"]]) +
     `<p class="note">Margins over the last four quarters added up. A dash means the company doesn't report that line in a form the SEC's data can read.</p>`;
@@ -574,14 +818,18 @@ function aheadTab(t) {
 page("company", "markets", (t, tab = "overview") => {
   t = (t || "").toUpperCase(); if (!coBy[t]) t = topCos[0]?.t || D.cos[0].t;
   const c = coBy[t], fs = fdOf(t), s = ST?.co[t];
+  const fsAll = fdOf(t), tabFn = { risk: riskTab, income: incomeTab, balance: balanceTab, peers: peersTab, memo: memoTab, news: newsTab, ahead: aheadTab,
+    insiders: insidersTab, owners: ownersTab, shorts: shortsTab }[tab] || (() => findList(fsAll) + `<p class="legal">Says what happened. Not investment advice.</p>`);
+  const tabOut = tab === "overview" ? "" : tabFn(t), tabBody = typeof tabOut === "string" ? tabOut : tabOut.html, tabAfter = typeof tabOut === "string" ? null : tabOut.after;
   const sentence = `${fs.length ? `${fs.length} finding${fs.length === 1 ? "" : "s"}${fs.some(f => f.s === "high") ? `, ${fs.filter(f => f.s === "high").length} high` : ""}` : "No findings"}; insiders made ${c.buys} open-market buy${c.buys === 1 ? "" : "s"} and ${c.sales} sale${c.sales === 1 ? "" : "s"} in 12 months of saved Form 4s${c.due ? `; next ${c.dueForm} expected around ${fmt.day(c.due)}` : ""}.`;
   const price = s?.close != null ? `<div class="price"><span class="big">$${s.close.toFixed(2)}</span> <span class="${dirc(s.return_1y)}">${pct(s.return_1y)} in a year</span> <span class="note">close of ${s.last}, ${PX} (private)</span></div>` : "";
-  const html = head(`<a href="#markets">Markets</a> / <a href="#companies">Companies</a> / ${t}`, c.name, esc(sentence), `<p class="note">${t} · ${esc(c.sector)}</p>${price}`) +
+  const html = head(`<a href="#markets">Markets</a> / <a href="#companies">Companies</a> / ${t}`, c.name, esc(sentence), `<p class="note">${t} · ${esc(c.sector)}</p>${price}<div class="acts"><a class="act" href="#company/${t}/memo">Read the memo</a><a class="act" href="#company/${t}/findings">${fs.length ? `Its ${fs.length} finding${fs.length === 1 ? "" : "s"}` : "Its findings"}</a></div>`) +
     `<nav class="tabs" role="tablist">${TABS.map(([k, n]) => `<a href="#company/${t}/${k}" role="tab" aria-selected="${k === tab}">${n}</a>`).join("")}</nav>` +
-    (tab === "overview" ? "" : `<div class="tab-body">${({ risk: riskTab, income: incomeTab, balance: balanceTab, peers: peersTab, memo: memoTab, news: newsTab, ahead: aheadTab }[tab] || (() => findList(fs) + `<p class="legal">Says what happened. Not investment advice.</p>`))(t)}</div>`);
+    (tab === "overview" ? "" : `<div class="tab-body">${tabBody}</div>`);
   const same = lastCo === t; lastCo = t;
   return { title: t, html, keepScroll: same, blocks: tab === "overview" ? ["ws"] : [], after: () => {
     if (tab === "overview" && window.wsSelect) window.wsSelect(t);
+    tabAfter?.();
     if (tab === "risk" && s?.px && ST) {
       lineChart($("#pxChart"), { dates: ST.days, series: [{ name: t, values: rebase(s.px), cls: "price" }, { name: "SPY", values: rebase(ST.spy), cls: "spy", dash: "4 3" }], labelEnds: true, height: 290, label: `${t} and SPY from 100, with its filings, insider trades, findings and news below`, events: chartEvents(t) });
       lineChart($("#uwChart"), { dates: ST.days, series: [{ name: "Below high", values: underwater(s.px).map(v => v * 100), cls: "down" }], height: 150, label: `${t} below its high, %` });
@@ -592,6 +840,13 @@ page("compare", "markets", () => ({ title: "Compare", html: head(crumbOf("market
   "Two companies side by side, from what's already saved." + (PRIVATE ? ' Their prices from 100 are in <a href="#lab/compare">the Lab</a>.' : "")) }), ["compare"]);
 
 // ===================== Research =====================
+// a check's headline: its strongest new finding in words, then how many more; a quiet check says so
+const RANK = { high: 0, medium: 1, low: 2 };
+function noteHeadline(c) {
+  if (!c.new.length) return "A quiet check: nothing new stood out";
+  const top = [...c.new].sort((a, b) => RANK[a.s] - RANK[b.s])[0], more = c.new.length - 1;
+  return `${top.t}: ${(top.title || top.rule).replace(/^./, ch => ch.toLowerCase())} (${top.s})${more ? `, and ${more} more` : ""}`;
+}
 // every check as a glowing point on SPY's line (or on a plain time axis), bigger with more new findings; click one to open it
 function noteLine(cs, pick) {
   const days = [...cs].reverse(), first = days[0].day, lastD = days[days.length - 1].day;
@@ -618,7 +873,7 @@ page("notes", "research", id => {
     findList(pick.new.map(n => ({ ...n, title: n.title || n.rule, why: n.why || "" }))) +
     `<div class="section-head"><h2 class="display d2">Every check</h2></div>` +
     Object.entries(months).map(([m, list]) => `<div class="month"><h4>${new Date(m + "-15T12:00:00Z").toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}</h4><ul class="rows">${list.map(c =>
-      `<li class="click" data-go="#notes/${c.day}"><span class="d">${fmt.day(c.day)}</span><span class="t">${c.new.length} new finding${c.new.length === 1 ? "" : "s"}${c.new.length ? ": " + esc(c.new.slice(0, 3).map(n => n.t).join(", ")) : ""}</span><span class="arrow">→</span></li>`).join("")}</ul></div>`).join("");
+      `<li class="click" data-go="#notes/${c.day}"><span class="d">${fmt.day(c.day)}</span><span class="t">${esc(noteHeadline(c))}</span><span class="arrow">→</span></li>`).join("")}</ul></div>`).join("");
   return { title: "Daily note", html };
 });
 // ---- chart of the day: one chart and one sentence, a different one each day, every one from the saved data
@@ -668,7 +923,7 @@ page("insiders", "research", () => ({ title: "Insider history", html: head(crumb
 page("reader", "research", () => ({ title: "Filing reader", html: head(crumbOf("research", "Filing reader"), "Filing reader",
   "Drop in any filing. The spider reads it in your browser; nothing is uploaded.") }), ["read", "crawl"]);
 
-const W_LABEL = { 1: "1 day", 5: "5 days", 20: "20 days" };
+const W_LABEL = { 1: "1 day", 5: "5 days", 20: "20 days", 60: "60 days" };
 function studyTable(sum, w) {
   const rows = Object.entries(sum).map(([rule, by]) => [rule, by[w]]).filter(r => r[1]).sort((a, b) => b[1].n - a[1].n);
   return `<table class="study"><thead><tr><th>Kind of finding</th><th class="n">Events</th><th class="n">Companies</th><th class="n">Average</th><th class="n">Median</th><th class="n">Beat SPY</th><th>95% range of the average</th></tr></thead><tbody>${rows.map(([rule, s]) => {
@@ -683,16 +938,315 @@ page("study", "research", (w = "5") => {
   let body;
   if (!PRIVATE) body = privateOnly("The event study measures returns from licensed prices (internal use only), so it shows on the private copy only.");
   else if (!S || !S.development) body = missing("Not run yet. Run <code>python3 research/replay.py --accounting</code>, then <code>python3 research/event_study.py</code>.");
-  else body = `<div class="filters" role="group" aria-label="Window">${[1, 5, 20].map(k => `<button aria-pressed="${String(k) === String(w)}" data-go="#study/${k}">${W_LABEL[k]}</button>`).join("")}</div>
+  else body = `<div class="filters" role="group" aria-label="Window">${[1, 5, 20, 60].map(k => `<button aria-pressed="${String(k) === String(w)}" data-go="#study/${k}">${W_LABEL[k]}</button>`).join("")}</div>
     <div class="section-head"><h2 class="display d2">Development years</h2><span class="note">Entries before 2026. Excess return = the stock minus SPY over the same days, from the first open after the finding was public.</span></div>
     ${studyTable(S.development, w)}
-    ${S.held_out ? `<div class="section-head"><h2 class="display d2">Held-out year</h2><span class="note">Entries in 2026, run once (${S.held_out_made}).</span></div>${studyTable(S.held_out, w)}` : `<p class="note">The held-out year (2026) hasn't been run yet; it's run once, after the development numbers are written down.</p>`}
+    ${String(w) === "60" ? `<p class="note">The 60-day window was registered on 2026-12-13, after the held-out 2026 run of the others, so it has no 2026 held-out: its held-out year is 2027, run once from 2028-04-01. <a href="#backtest/60">All kinds at once ↗</a></p>` : S.held_out ? `<div class="section-head"><h2 class="display d2">Held-out year</h2><span class="note">Entries in 2026, run once (${S.held_out_made}).</span></div>${studyTable(S.held_out, w)}` : `<p class="note">The held-out year (2026) hasn't been run yet; it's run once, after the development numbers are written down.</p>`}
     <p class="src">${S.events} findings measured (${S.sources.live} live, ${S.sources.replayed} replayed on past data, point in time). Prices ${S.prices_from} to ${S.prices_to}. Under ${S.min_events} events: "sample too small", and the average is not a conclusion. If the 95% range includes 0, the average could easily be chance.
       The universe is today's watched companies (survivorship bias). Rules frozen before any result: docs/event-study-rules.md.</p>
     <p class="legal">Says what happened after each kind of finding. A difference doesn't show the finding caused it. Not investment advice.</p>`;
   return { title: "Event study", html: head(crumbOf("research", "Event study"), "Event study", "How each kind of finding's stock did against SPY after it became public.") + body };
 });
 
+// ===================== Ask the crawler =====================
+// A question in plain words, turned into a filter by written rules (ask.js; no AI, nothing leaves the page). What
+// it understood comes back as chips, and the words it didn't use are listed, so nothing is guessed silently.
+const ASK_CTX = { today: D.made, cos: D.cos.map(c => ({ t: c.t, name: c.name, sector: c.sector })), sectors: D.sectors,
+  rules: Object.values(Object.fromEntries(D.findings.map(f => [f.rule, { rule: f.rule, title: f.title, kind: f.kind }]))) };
+const ASK_EXAMPLES = ["insider sales over $1M this month", "high findings in banks", "risk factors since November", "accounting at chip companies in the last 90 days", "first buys this quarter"];
+const askBox = (q = "", id = "askIn") => `<form class="ask" data-ask="${id}" role="search"><label for="${id}" class="cap">Ask the crawler</label>
+  <div class="ask-row"><input id="${id}" value="${esc(q)}" placeholder="e.g. ${esc(ASK_EXAMPLES[0])}" autocomplete="off"><button type="submit">Ask</button></div>
+  <p class="note">Plain words: a company or sector, high/medium/low, a kind of finding, buys or sales, a time ("this month", "since Dec 1", "last 30 days"), an amount ("over $10M").
+    Try: ${ASK_EXAMPLES.slice(1, 4).map(x => `<a href="#ask/${encodeURIComponent(x)}">${esc(x)}</a>`).join(" · ")}</p></form>`;
+document.addEventListener("submit", e => { const f = e.target.closest("form[data-ask]"); if (!f) return; e.preventDefault();
+  const v = $("#" + f.dataset.ask).value.trim(); if (v) location.hash = "#ask/" + encodeURIComponent(v); });
+page("ask", "research", (...parts) => {
+  const q = parts.join("/"), html0 = head(crumbOf("research", "Ask the crawler"), "Ask the crawler", "Ask in plain words; it shows what it understood before it shows anything else.") + askBox(q);
+  if (!q.trim()) return { title: "Ask the crawler", html: html0 + `<p class="src">Or open a ready-made question: <a href="#workflows">Workflows</a>.</p>` };
+  const { f, chips, ignored } = Ask.parse(q, ASK_CTX), r = Ask.run(f, D);
+  const chipHtml = `<div class="chips understood"><span class="cap">Understood</span>${chips.length ? chips.map(([k, l]) => `<span class="chip"><i>${k}</i> ${esc(l)}</span>`).join("") : `<span class="note">nothing it knows: showing no filter</span>`}
+    ${ignored.length ? `<span class="note">Not used: ${ignored.map(esc).join(", ")}</span>` : ""}</div>`;
+  const anyFilter = chips.length > 0;
+  const fRows = r.findings.slice(0, 200).map(x => `<li class="click" data-go="#company/${x.t}/findings"><span class="d">${fmt.day(x.d)}</span><span class="t"><b>${x.t}</b> · ${esc(x.title)}. ${esc(x.text)}</span>${strength(x.s)}</li>`).join("");
+  const tRows = r.trades.slice(0, 200).map(x => `<tr class="click" data-go="#company/${x.t}/insiders"><td>${fmt.day(x.d)}</td><td><b>${x.t}</b></td><td>${esc(x.who)}${x.role ? `<span class="note">, ${esc(x.role)}</span>` : ""}</td>
+    <td class="${x.buy ? "up" : "down"}">${x.buy ? "Buy (+)" : "Sale (−)"}</td><td class="n">${x.sh != null ? Math.round(x.sh).toLocaleString() : "–"}</td><td class="n">${x.v != null ? compactUsd(x.v) : "–"}</td><td>${x.plan ? "10b5-1 plan" : ""}</td></tr>`).join("");
+  const html = html0 + chipHtml + (!anyFilter ? missing("Nothing in that question matched a company, sector, strength, kind, side, time or amount, so there's nothing to show. Try one of the examples.")
+    : (f.trades ? `<div class="section-head"><h2 class="display d2">Insider trades</h2><span class="note">${r.trades.length} open-market Form 4 trade${r.trades.length === 1 ? "" : "s"} saved for the last 12 months${r.trades.length > 200 ? ", the newest 200 shown" : ""}</span></div>
+        ${r.trades.length ? `<table><thead><tr><th>Day</th><th>Company</th><th>Who</th><th>Side</th><th class="n">Shares</th><th class="n">Value</th><th></th></tr></thead><tbody>${tRows}</tbody></table>` : missing("No saved trades match.")}` : "")
+      + `<div class="section-head"><h2 class="display d2">Findings</h2><span class="note">${r.findings.length} match${r.findings.length === 1 ? "es" : ""}</span></div>
+        ${r.findings.length ? `<ul class="rows find-rows">${fRows}</ul>` : missing("No findings match.")}`)
+    + legal("Saved findings and SEC Form 4 trades only; a trade's value is shares × price as filed. Matching is by written rules, word by word.");
+  return { title: "Ask the crawler", html };
+});
+// the split-view divider: the range input's value becomes the cut, a CSS variable the overlay is clipped by
+document.addEventListener("input", e => { const r = e.target.closest?.(".sv-range"); if (r) r.parentElement.style.setProperty("--cut", r.value + "%"); });
+// ===================== Backtest: every kind of finding at once, from the frozen event study (private) =====================
+// Nothing is picked: every kind the study measured is listed, the small ones too, greyed. The numbers are the
+// pre-registered ones only (docs/event-study-rules.md), and each kind sits beside its written paper-prediction rule
+const BT_WINDOWS = [5, 20, 60];
+function rangeRow(s, held, lim) {
+  // one row of the range plot: the 95% range as a bar, the average as a dot (hollow when the sample is too small),
+  // zero as a line, and the held-out year's average as an open diamond when there is one
+  const W = 300, H = 26, x = v => W / 2 + (W / 2 - 8) * Math.max(-1, Math.min(1, v / lim));
+  const r = s.range95, m = s.mean, cls = s.too_small ? "small" : dirc(m);
+  return `<svg class="rrow" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line class="z" x1="${W / 2}" x2="${W / 2}" y1="0" y2="${H}"/>
+    ${r ? `<line class="rg ${s.too_small ? "small" : ""}" x1="${x(r[0]).toFixed(1)}" x2="${x(r[1]).toFixed(1)}" y1="13" y2="13"/>` : ""}
+    ${m != null ? `<circle class="mn ${cls}" cx="${x(m).toFixed(1)}" cy="13" r="4.5"/>` : ""}
+    ${held?.mean != null ? `<path class="ho" d="M${x(held.mean).toFixed(1)} 6 l5 7 l-5 7 l-5 -7 z"/>` : ""}</svg>`;
+}
+page("backtest", "tools", (w = "20") => {
+  const top = head(crumbOf("tools", "Backtest"), "Backtest", "Every kind of finding at once: how its stock did against SPY over the next 5, 20 and 60 trading days, on past data, by rules written down before any result.",
+    `<p class="lede-tags"><span class="sim">Historical, hypothetical</span></p>`);
+  const S = D.study;
+  if (!PRIVATE) return { title: "Backtest", html: top + privateOnly("It measures returns from licensed prices (internal use only), so it shows on the private copy only.") };
+  if (!S?.development) return { title: "Backtest", html: top + missing("Not run yet. Run <code>python3 research/replay.py --accounting</code>, then <code>python3 research/event_study.py</code>.") };
+  w = BT_WINDOWS.includes(+w) ? +w : 20;
+  const dev = S.development, held = w === 60 ? null : S.held_out, rules = D.pred?.rules || {};
+  const rows = Object.entries(dev).map(([rule, by]) => [rule, by[w]]).filter(([, s]) => s && s.n > 0).sort((a, b) => (a[1].too_small - b[1].too_small) || b[1].n - a[1].n);
+  const none = Object.entries(dev).filter(([, by]) => !by[w] || !by[w].n).map(([rule]) => TITLE[rule] || rule);
+  // one shared scale for every row: the widest range, rounded up to a whole 5%, at most 30%
+  const lim = Math.min(.3, Math.max(.05, Math.ceil(Math.max(...rows.flatMap(([, s]) => (s.range95 || [s.mean || 0]).map(Math.abs))) * 20) / 20));
+  const pr = rule => { const p = rules[rule]; if (!p) return `<span class="note">no paper rule</span>`;
+    const scored = p.right + p.wrong;
+    return `${esc(p.guess)}<span class="sub">${p.calls ? `${p.calls} call${p.calls === 1 ? "" : "s"} logged; ${scored ? `${p.right} of ${scored} right at 5 days` : "none scored yet"}` : "no calls logged yet"} · <a href="#league">League</a></span>`; };
+  const table = `<table class="bt"><thead><tr><th>Kind of finding</th><th class="n">Events</th><th class="n">Average</th><th class="n">Beat SPY</th>
+    <th class="rcol"><span class="ax3"><i>−${Math.round(lim * 100)}%</i><i>0</i><i>+${Math.round(lim * 100)}%</i></span></th><th>Its paper-prediction rule</th></tr></thead><tbody>${rows.map(([rule, s]) => {
+      const h = held?.[rule]?.[w];
+      return `<tr class="${s.too_small ? "too-small" : ""}"><td><a href="#library">${esc(TITLE[rule] || rule)}</a>${s.too_small ? '<span class="sub">sample too small</span>' : s.range95 && s.range95[0] <= 0 && 0 <= s.range95[1] ? '<span class="sub">range includes 0</span>' : ""}</td>
+        <td class="n">${s.n}<span class="sub">${s.companies} co.</span></td><td class="n ${s.too_small ? "" : dirc(s.mean)}">${pct(s.mean, 2)}</td><td class="n">${s.hit == null ? "–" : Math.round(s.hit * 100) + "%"}</td>
+        <td class="rcol">${rangeRow(s, h && h.n ? h : null, lim)}</td><td class="prule">${pr(rule)}</td></tr>`; }).join("")}</tbody></table>`;
+  const html = top + `<div class="filters" role="group" aria-label="Window">${BT_WINDOWS.map(k => `<button aria-pressed="${k === w}" data-go="#backtest/${k}">${k} trading days</button>`).join("")}</div>
+    <div class="section-head"><h2 class="display d2">${w} trading days</h2><span class="note">Development years: entries before 2026.${w === 60 ? " The 60-day window was registered on 2026-12-13; its held-out year is 2027, run once from 2028-04-01." : held ? ` ◇ marks the held-out year (2026), run once on ${esc(S.held_out_made)}.` : ""}</span></div>
+    ${rows.length ? table : missing("No kind has events in this window.")}
+    <p class="note">Dot: the average excess return (the stock minus SPY over the same days, from the first open after the finding was public). Bar: the 95% range of that average, drawing whole companies at random 2,000 times. Hollow dot: under ${S.min_events} events, never a conclusion. A bar that crosses 0 means the average could easily be chance.</p>
+    ${none.length ? `<p class="src">No events in this window yet: ${none.map(esc).join(", ")}. Most rest on sources saved only recently.</p>` : ""}
+    <p class="src">${S.events} findings measured (${S.sources.live} live, ${S.sources.replayed} replayed on past data, point in time). Prices ${S.prices_from} to ${S.prices_to}. The universe is today's watched companies, so companies that shrank or vanished are missing (survivorship bias). Rules: docs/event-study-rules.md, frozen 2026-12-11. Paper-prediction rules: version ${D.pred?.version ?? "–"}, ${D.pred?.logged ?? 0} calls logged in all.</p>
+    <p class="legal">Historical and hypothetical: what happened after each kind of finding, on past data. A difference doesn't show the finding caused it. Not a forecast and not investment advice.</p>`;
+  return { title: "Backtest", html };
+});
+// ===================== Games: two quizzes on what's already filed. Never a forecast; scores stay in this browser =====================
+const GAME_KEY = { hl: "secCrawler.game.hl", name: "secCrawler.game.name" };
+const gScore = k => { try { return JSON.parse(localStorage.getItem(GAME_KEY[k])) || { played: 0, right: 0, streak: 0, best: 0 }; } catch { return { played: 0, right: 0, streak: 0, best: 0 }; } };
+const gSave = (k, ok) => { const s = gScore(k); s.played++; if (ok) { s.right++; s.streak++; s.best = Math.max(s.best, s.streak); } else s.streak = 0;
+  try { localStorage.setItem(GAME_KEY[k], JSON.stringify(s)); } catch { /* private browsing: the score just isn't kept */ } return s; };
+const gLine = s => s.played ? `${s.right} right of ${s.played} · streak ${s.streak} · best ${s.best}` : "Not played yet";
+const pick = xs => xs[Math.floor(Math.random() * xs.length)];
+// higher or lower: four real quarters of one company's revenue; was the next one higher or lower? (equal quarters skipped)
+const hlPool = () => Object.entries(D.q || {}).map(([t, q]) => [t, q.s.Revenue]).filter(([, r]) => r?.length >= 6);
+let hlRound = null, nameRound = null;
+function hlNew() {
+  const pool = hlPool(); if (!pool.length) return null;
+  for (let tries = 0; tries < 50; tries++) {
+    const [t, r] = pick(pool), i = 3 + Math.floor(Math.random() * (r.length - 4));
+    if (r[i + 1] && r[i + 1][1] !== r[i][1]) return { t, shown: r.slice(i - 3, i + 1), next: r[i + 1], done: null };
+  }
+  return null;
+}
+function hlBars(pts, reveal) {
+  const all = reveal ? [...pts, reveal] : pts, W = 560, H = 190, hi = Math.max(...all.map(p => p[1]), 0), n = pts.length + 1, bw = (W - 20) / n;
+  const y = v => 22 + (H - 52) * (1 - v / (hi || 1));
+  return `<svg class="qchart hl" viewBox="0 0 ${W} ${H}" role="img" aria-label="Revenue for four quarters, then the hidden one">
+    ${all.map((p, i) => { const x = 10 + i * bw + bw * .18, w = bw * .64, last = i === pts.length, cls = last ? (p[1] > pts[pts.length - 1][1] ? "up" : "neg") : i === pts.length - 1 ? "last" : "";
+      return `<rect class="qb ${cls}" x="${x.toFixed(1)}" y="${y(p[1]).toFixed(1)}" width="${w.toFixed(1)}" height="${(H - 30 - y(p[1])).toFixed(1)}"/>
+        <text class="vlab" x="${(x + w / 2).toFixed(1)}" y="${(y(p[1]) - 6).toFixed(1)}" text-anchor="middle">${big(p[1])}</text>
+        <text class="axis" x="${(x + w / 2).toFixed(1)}" y="${H - 10}" text-anchor="middle">${qLabel(p[0])}</text>`; }).join("")}
+    ${reveal ? "" : `<rect class="hl-q" x="${(10 + pts.length * bw + bw * .18).toFixed(1)}" y="40" width="${(bw * .64).toFixed(1)}" height="${H - 70}"/><text class="hl-qm" x="${(10 + pts.length * bw + bw / 2).toFixed(1)}" y="${H / 2 + 6}" text-anchor="middle">?</text>
+      <text class="axis" x="${(10 + pts.length * bw + bw / 2).toFixed(1)}" y="${H - 10}" text-anchor="middle">next</text>`}</svg>`;
+}
+function hlHtml() {
+  if (!hlRound) return missing("No company has six quarters of revenue saved yet.");
+  const R = hlRound, last = R.shown[R.shown.length - 1], up = R.next[1] > last[1], c = coBy[R.t];
+  const head2 = `<h3>${esc(R.t)}${c ? ` <span class="note">${esc(c.name)}</span>` : ""}</h3><p class="note">Revenue each quarter, as filed with the SEC. Was the next quarter's revenue higher or lower than ${big(last[1])}?</p>`;
+  if (!R.done) return head2 + hlBars(R.shown) + `<div class="g-btns"><button class="g-btn" data-g="hl:up">Higher</button><button class="g-btn" data-g="hl:down">Lower</button></div>`;
+  return head2 + hlBars(R.shown, R.next) + `<p class="g-res"><b>${R.done === (up ? "up" : "down") ? "Right." : "Not this time."}</b> ${qLabel(R.next[0])}: ${big(R.next[1])}, ${up ? "up" : "down"} ${pct(Math.abs(R.next[1] / last[1] - 1)).replace(/^[+−]/, "")} from ${big(last[1])}.${R.next[2] ? " (That quarter is worked out as the full year minus the first nine months.)" : ""}</p>
+    <div class="g-btns"><button class="g-btn" data-g="hl:next">Next round</button><a class="act" href="#company/${R.t}/income">${esc(R.t)}'s income</a></div>`;
+}
+// name the filing: clues from one real saved filing, its form's name left out; four choices
+const TELL = { "4": "Insiders (officers, directors, 10% owners) report each trade on Form 4, within two business days.",
+  "144": "Form 144 is a notice of a planned sale of restricted or control shares, filed when the order is placed.",
+  "8-K": "An 8-K reports a major event, item by item, within four business days.",
+  "13D/G": "Anyone holding more than 5% of a company's shares files a Schedule 13D (if it may seek influence) or 13G (if passive).",
+  "10-Q": "A 10-Q covers one quarter: the revenue period is about three months.",
+  "10-K": "A 10-K covers the whole fiscal year: the revenue period is about twelve months." };
+function nameNew() {
+  const all = D.game?.filings || []; if (!all.length) return null;
+  // the look-alike is always among the choices (a 10-Q with the 10-K, a Form 4 with the Form 144), so the clue decides
+  const TWIN = { "10-Q": "10-K", "10-K": "10-Q", "4": "144", "144": "4", "8-K": "10-Q", "13D/G": "4" };
+  const f = pick(all), rest = Object.keys(D.game.forms).filter(k => k !== f.a && k !== TWIN[f.a]).sort(() => Math.random() - .5);
+  const others = [TWIN[f.a], ...rest].filter(Boolean).slice(0, 3);
+  return { f, opts: [f.a, ...others].sort(() => Math.random() - .5), done: null };
+}
+function nameHtml() {
+  if (!nameRound) return missing("No saved filings with enough detail yet.");
+  const { f, opts, done } = nameRound, F = D.game.forms;
+  const clues = `<h3>${esc(f.t)} <span class="note">filed ${fmt.day(f.d)} ${f.d.slice(0, 4)}</span></h3><ul class="g-clues">${f.clues.map(c => `<li>${esc(c)}</li>`).join("")}</ul>`;
+  if (!done) return clues + `<p class="note">Which kind of filing is this?</p><div class="g-btns">${opts.map(o => `<button class="g-btn" data-g="name:${o}">${esc(F[o])}</button>`).join("")}</div>`;
+  return clues + `<p class="g-res"><b>${done === f.a ? "Right." : "Not this time."}</b> It's a ${esc(F[f.a])}. ${TELL[f.a]}</p>
+    <div class="g-btns"><button class="g-btn" data-g="name:next">Next round</button><a class="act" href="${esc(f.link)}" target="_blank" rel="noopener">The filing</a></div>`;
+}
+const GAMES = {
+  hl: { title: "Higher or lower", what: "Four real quarters of a company's revenue. Was the next one higher or lower?", html: hlHtml, start: () => { hlRound = hlNew(); } },
+  name: { title: "Name the filing", what: "Clues from a real filing, its name hidden. Which kind is it?", html: nameHtml, start: () => { nameRound = nameNew(); } },
+};
+page("games", "tools", (k) => {
+  if (GAMES[k]) {
+    const G = GAMES[k]; if (!(k === "hl" ? hlRound : nameRound)) G.start();
+    return { title: G.title, html: head(crumbOf("tools", `<a href="#games">Games</a> / ${G.title}`), G.title, G.what) +
+      `<p class="cap g-score" id="gScore">${gLine(gScore(k))}</p><div class="g-box" id="gBox">${G.html()}</div>` +
+      legal(k === "hl" ? "Quarterly revenue from the SEC's XBRL company facts, as filed. Every quarter shown has already been reported." : "Clues from filings the crawler saved from SEC EDGAR, newest 30 of each kind.",
+        "A quiz on what's already filed, not a forecast. The score is kept in this browser only.") };
+  }
+  return { title: "Games", html: head(crumbOf("tools", "Games"), "Games", "Two quizzes built from real filings. Nothing is made up and nothing is a forecast.") +
+    `<div class="grid3 wf">${Object.entries(GAMES).map(([key, G]) => `<a class="pnl wf-card" href="#games/${key}"><h3>${G.title}</h3><div class="fig">${esc(gLine(gScore(key)).split(" · ")[0])}</div><p>${esc(G.what)}</p><span class="act">Play</span></a>`).join("")}</div>` };
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest?.("[data-g]"); if (!b) return;
+  const [k, v] = b.dataset.g.split(":");
+  if (v === "next") GAMES[k].start();
+  else if (k === "hl" && hlRound && !hlRound.done) { hlRound.done = v; gSave("hl", v === (hlRound.next[1] > hlRound.shown[hlRound.shown.length - 1][1] ? "up" : "down")); }
+  else if (k === "name" && nameRound && !nameRound.done) { nameRound.done = v; gSave("name", v === nameRound.f.a); }
+  const box = $("#gBox"); if (box) { box.innerHTML = GAMES[k].html(); $("#gScore").textContent = gLine(gScore(k)); box.querySelector(".g-btn")?.focus(); }
+});
+// ===================== Workflows: three ready-made questions, each answered from saved data =====================
+// Each one says how it was worked out and what it can't say. Timing lining up is never read as one thing causing another.
+const dayDiff = (a, b) => Math.round((Date.parse(a + "T12:00:00Z") - Date.parse(b + "T12:00:00Z")) / 864e5);
+const WINDOW = 10;   // days either side of a report
+function aroundReports() {
+  // every finding against its company's nearest 10-Q or 10-K: how many days after (+) or before (−) it was filed
+  const out = { by: {}, rows: [], fromReport: 0, outside: 0, noReports: 0 };
+  for (let o = -WINDOW; o <= WINDOW; o++) out.by[o] = 0;
+  for (const f of D.findings) {
+    if (f.rep) { out.fromReport++; continue; }
+    const reps = D.reports?.[f.t] || [];
+    if (!reps.length) { out.noReports++; continue; }
+    const near = reps.map(([d, form]) => ({ d, form, off: dayDiff(f.d, d) })).sort((a, b) => Math.abs(a.off) - Math.abs(b.off))[0];
+    if (Math.abs(near.off) > WINDOW) { out.outside++; continue; }
+    out.by[near.off]++; out.rows.push({ f, ...near });
+  }
+  const sum = test => out.rows.filter(r => test(r.off)).length;
+  out.before = sum(o => o < 0); out.on = sum(o => o === 0); out.after = sum(o => o > 0);
+  return out;
+}
+function offsetBars(by) {
+  // one bar per day from 10 before to 10 after; the report's own day amber, the rest gray
+  const W = 1200, H = 190, n = 2 * WINDOW + 1, bw = (W - 40) / n, top = Math.max(1, ...Object.values(by));
+  const bars = Object.entries(by).map(([o, v]) => { o = +o; const h = (H - 40) * v / top, x = 20 + (o + WINDOW) * bw;
+    return `<rect class="${o === 0 ? "on" : "ob"}" x="${(x + 2).toFixed(1)}" y="${(H - 22 - h).toFixed(1)}" width="${(bw - 4).toFixed(1)}" height="${Math.max(h, v ? 1 : 0).toFixed(1)}"><title>${o === 0 ? "On the report's day" : `${Math.abs(o)} day${Math.abs(o) === 1 ? "" : "s"} ${o < 0 ? "before" : "after"}`}: ${v} finding${v === 1 ? "" : "s"}</title></rect>
+      ${v ? `<text class="ov" x="${(x + bw / 2).toFixed(1)}" y="${(H - 27 - h).toFixed(1)}">${v}</text>` : ""}`; }).join("");
+  const tick = (o, l, a = "middle") => `<text class="ot" text-anchor="${a}" x="${(a === "start" ? 20 : a === "end" ? W - 20 : 20 + (o + WINDOW + .5) * bw).toFixed(1)}" y="${H - 6}">${l}</text>`;
+  return `<svg class="offbars" viewBox="0 0 ${W} ${H}" role="img" aria-label="Findings by day, from ${WINDOW} days before a report to ${WINDOW} after">
+    <line class="base" x1="20" x2="${W - 20}" y1="${H - 22}" y2="${H - 22}"/>${bars}${tick(-10, "10 days before", "start")}${tick(-5, "5")}${tick(0, "report filed")}${tick(5, "5")}${tick(10, "10 days after", "end")}</svg>`;
+}
+const WF = {
+  reports: {
+    title: "Before and after each report", short: "Findings around each 10-Q and 10-K",
+    figure: () => { const a = aroundReports(); return [`${a.before} · ${a.after}`, `findings in the ${WINDOW} days before a report · in the ${WINDOW} days after`]; },
+    page() {
+      const a = aroundReports(), kinds = {};
+      a.rows.forEach(r => { const k = kinds[r.f.kind] ||= [0, 0, 0]; k[r.off < 0 ? 0 : r.off === 0 ? 1 : 2]++; });
+      const firstF = D.findings.map(f => f.d).sort()[0], allReps = Object.values(D.reports || {}).flat().map(r => r[0]).sort();
+      const rows = a.rows.sort((x, y) => y.f.d.localeCompare(x.f.d)).map(r => `<li class="click" data-go="#company/${r.f.t}/findings"><span class="d">${fmt.day(r.f.d)}</span>
+        <span class="t"><b>${r.f.t}</b> · ${esc(r.f.title)}. <span class="note">${r.off === 0 ? "the day" : `${Math.abs(r.off)} day${Math.abs(r.off) === 1 ? "" : "s"} ${r.off < 0 ? "before" : "after"}`} its ${r.form} of ${fmt.day(r.d)}</span></span>${strength(r.f.s)}</li>`).join("");
+      return head(crumbOf("research", `<a href="#workflows">Workflows</a> / Reports`), "Before and after each report",
+        `Every finding set against its company's nearest quarterly (10-Q) or annual (10-K) report: was it dated in the ${WINDOW} days before it, on the day, or in the ${WINDOW} days after?`) +
+        kfs([[`${WINDOW} days before`, `<b class="kfig">${a.before}</b>`], ["On the report's day", `<b class="kfig">${a.on}</b>`], [`${WINDOW} days after`, `<b class="kfig">${a.after}</b>`],
+          ["Further from any report", a.outside], ["Made from the report itself (left out)", a.fromReport], ["Company with no saved report", a.noReports]]) +
+        `<div class="block">${offsetBars(a.by)}<p class="src">Days counted on the calendar. Findings made from a report (its numbers, its risk factors) are left out: they land on its day by construction.</p></div>
+        <div class="section-head"><h2 class="display d2">By kind</h2></div>
+        ${Object.keys(kinds).length ? `<table><thead><tr><th>Kind</th><th class="n">Before</th><th class="n">On the day</th><th class="n">After</th></tr></thead><tbody>${Object.entries(kinds).sort((x, y) => (y[1][0] + y[1][1] + y[1][2]) - (x[1][0] + x[1][1] + x[1][2]))
+          .map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${v[0]}</td><td class="n">${v[1]}</td><td class="n">${v[2]}</td></tr>`).join("")}</tbody></table>` : missing("No findings fall within ten days of a saved report.")}
+        <div class="section-head"><h2 class="display d2">The findings</h2><span class="note">${a.rows.length}, newest first</span></div>
+        ${a.rows.length ? `<ul class="rows find-rows">${rows}</ul>` : ""}` +
+        legal(`Saved findings (from ${firstF ? fmt.day(firstF) + " " + firstF.slice(0, 4) : "–"}) and the 10-Q and 10-K filings the crawler saved (${allReps.length}, from ${allReps[0] ? allReps[0].slice(0, 4) : "–"}). Amended reports don't count as new ones.`,
+          "Timing overlap, not cause: a finding near a report isn't explained by it.");
+    } },
+  outliers: {
+    title: "Sector outliers this quarter", short: "Far from the middle of their own sector",
+    figure: () => { const o = sectorOutliers(); return [String(o.rows.length), `outliers among ${o.cos} companies, on ${SECT_MEASURES.length} measures`]; },
+    page() {
+      const o = sectorOutliers();
+      const rows = o.rows.map(r => `<div class="block ol"><h3><a href="#company/${r.t}/peers">${r.t}</a> · ${esc(r.measure)}</h3>
+        <p class="note">${r.v.toFixed(1)}% against a ${esc(r.sector)} middle of ${r.med.toFixed(1)}%: ${r.z.toFixed(1)} typical spreads ${r.v > r.med ? "above" : "below"}.${r.wide ? ` Higher than ${r.wide}% of every large company ($1B+ quarterly revenue).` : ""}</p>
+        ${strip(r.vals, r.v, `${r.measure}, ${r.sector}`, r.vals.length)}</div>`).join("");
+      return head(crumbOf("research", `<a href="#workflows">Workflows</a> / Sector outliers`), "Sector outliers this quarter",
+        `Each company's last four quarters against the others in its sector, on ${SECT_MEASURES.length} measures. An outlier is more than three typical spreads from its sector's middle.`) +
+        kfs([["Outliers", `<b class="kfig">${o.rows.length}</b>`], ["Companies counted", o.cos], ["Newest quarters ending", o.span], ["Sectors with too few companies", o.small.join(", ") || "none"]]) +
+        `<details class="formula"><summary>How "a typical spread" is measured</summary><p class="note">The middle is the sector's median. The typical spread is the median distance from it, times 1.4826 (so it matches a standard deviation when values are bell-shaped), and one extreme company can't stretch it. A sector needs ${OUT_MIN} companies with the measure; a company counts only if its newest quarter ended within ${OUT_RECENT} days of the newest one saved.</p></details>
+        ${o.rows.length ? rows : missing("No company is that far from its sector's middle on any of the measures.")}` +
+        legal("Quarterly numbers from the SEC's XBRL data (company facts), as filed. The wider ranking: SEC frames, every company with $1B+ quarterly revenue.", "An outlier is a description, not a judgement.");
+    } },
+  rates: {
+    title: "Insider selling and the rate's direction", short: "Months the fed funds rate rose, fell or held", private: true,
+    figure: () => { const m = D.insiderMonths?.months || []; return [String(m.length), `whole months of insider trades saved${PRIVATE ? "; the rate's direction from FRED, live" : ""}`]; },
+    page() {
+      const top = head(crumbOf("research", `<a href="#workflows">Workflows</a> / Rates`), "Insider selling and the rate's direction",
+        "Open-market insider sales at the watched companies, month by month, set beside whether the fed funds rate was rising, falling or steady that month.");
+      if (!PRIVATE) return top + privateOnly("The rate comes from FRED, asked live by your own copy (python3 sec_crawler.py --serve) and never saved.");
+      return top + `<div id="wfRates">${ratesBody()}</div>` + legal("Insider trades: SEC Form 4 (the SEC's insider data sets for the last 12 quarters, then every Form 4 saved since; never a complete history). Rate: FRED series DFF, averaged by month, live, not saved.",
+        "Timing overlap, not cause: months line up on a calendar, nothing more.");
+    } },
+};
+const OUT_MIN = 5, OUT_RECENT = 120, OUT_Z = 3;
+const PLACE_KEY = { "Revenue growth, last 4 quarters vs the 4 before": "growth", "Operating margin": "op_margin", "Net margin": "net_margin" };
+function sectorOutliers() {
+  // the newest quarter end saved anywhere; companies whose own newest quarter is much older aren't "this quarter"
+  const ends = D.cos.map(c => QS(c.t)["Revenue"]?.slice(-1)[0]?.[0]).filter(Boolean).sort(), newest = ends[ends.length - 1];
+  const fresh = c => { const e = QS(c.t)["Revenue"]?.slice(-1)[0]?.[0]; return e && newest && dayDiff(newest, e) <= OUT_RECENT; };
+  const cos = D.cos.filter(fresh), rows = [], small = new Set();
+  for (const sector of D.sectors) {
+    const inS = cos.filter(c => c.sector === sector);
+    for (const [measure, fn] of SECT_MEASURES) {
+      const vals = inS.map(c => [c.t, fn(QS(c.t))]).filter(([, v]) => v != null && isFinite(v));
+      if (vals.length < OUT_MIN) { if (inS.length) small.add(sector); continue; }
+      const med = median(vals.map(v => v[1])), spread = 1.4826 * median(vals.map(v => Math.abs(v[1] - med)));
+      if (!spread) continue;
+      vals.forEach(([t, v]) => { const z = Math.abs(v - med) / spread;
+        if (z > OUT_Z) { const pl = D.place?.co?.[t]?.measures?.[PLACE_KEY[measure]];
+          rows.push({ t, sector, measure, v, med, z, vals: vals.map(x => x[1]), wide: pl?.pct != null ? Math.round(pl.pct) : null }); } });
+    }
+  }
+  const fe = cos.map(c => QS(c.t)["Revenue"].slice(-1)[0][0]).sort();
+  return { rows: rows.sort((a, b) => b.z - a.z), cos: cos.length, small: [...small], span: fe.length ? `${fmt.day(fe[0])} to ${fmt.day(fe[fe.length - 1])} ${fe[fe.length - 1].slice(0, 4)}` : "–" };
+}
+let ratesLive = null;
+function ratesBody() {
+  if (!ratesLive) return missing("Asking FRED…");
+  if (ratesLive.status !== "ok") return missing(`No data: ${liveWhy(ratesLive)}.`);
+  const dir = Object.fromEntries(ratesLive.months.map(([m, v, d]) => [m, [v, d]]));
+  const months = (D.insiderMonths?.months || []).filter(r => dir[r[0]]).map(r => ({ m: r[0], sales: r[1], n: r[3], rate: dir[r[0]][0], d: dir[r[0]][1] }));
+  if (!months.length) return missing("No month has both saved insider trades and a fed funds average.");
+  const groups = ["falling", "steady", "rising"].map(d => { const g = months.filter(x => x.d === d);
+    return [d, g.length, g.length ? median(g.map(x => x.sales)) : null, g.length ? median(g.map(x => x.n)) : null, g.reduce((s, x) => s + x.sales, 0)]; });
+  // the chart: one bar per month (sales, orange: sales are the "down" colour), the rate as a silver line, and under
+  // each month a gray mark for the rate's direction (a word in the hover, never a colour that could read as a signal)
+  const W = 1200, H = 260, n = months.length, bw = (W - 100) / n, top = Math.max(...months.map(x => x.sales)), rs = months.map(x => x.rate), rLo = Math.min(...rs), rHi = Math.max(...rs);
+  const y = v => 190 - 170 * v / top, ry = v => 190 - 170 * (v - rLo) / ((rHi - rLo) || 1), cx = i => 40 + (i + .5) * bw;
+  const svg = `<svg class="ratebars" viewBox="0 0 ${W} ${H}" role="img" aria-label="Insider sales by month, with the fed funds rate">
+    ${months.map((x, i) => `<rect class="sb" x="${(cx(i) - bw * .38).toFixed(1)}" y="${y(x.sales).toFixed(1)}" width="${(bw * .76).toFixed(1)}" height="${(190 - y(x.sales)).toFixed(1)}"><title>${x.m}: ${compactUsd(x.sales)} of sales (${x.n}); rate ${x.rate.toFixed(2)}%, ${x.d}</title></rect>
+      <text class="dm" x="${cx(i).toFixed(1)}" y="208">${x.d === "rising" ? "▲" : x.d === "falling" ? "▼" : "–"}</text>`).join("")}
+    <polyline class="rl" points="${months.map((x, i) => `${cx(i).toFixed(1)},${ry(x.rate).toFixed(1)}`).join(" ")}"/>
+    <text class="ax" x="4" y="24">${compactUsd(top)}</text><text class="ax rax" x="${W - 4}" y="${ry(rHi) + 4}">${rHi.toFixed(2)}%</text><text class="ax rax" x="${W - 4}" y="${ry(rLo) + 4}">${rLo.toFixed(2)}%</text>
+    ${months.map((x, i) => x.m.endsWith("-01") || i === 0 ? `<text class="ax" x="${cx(i).toFixed(1)}" y="${H - 22}" text-anchor="middle">${x.m.slice(0, 4)}</text>` : "").join("")}
+    </svg><p class="note">Bars: insider sales a month. Line: the fed funds rate, monthly average. Under each month: ▲ rising, ▼ falling, – steady.</p>`;
+  const lo = D.insiderMonths?.left_out || [];
+  return kfs(groups.map(([d, k, med, mn]) => [`Rate ${d} (${k} month${k === 1 ? "" : "s"})`, med == null ? "–" : `<b class="kfig">${compactUsd(med)}</b> <span class="note">middle month, ${Math.round(mn)} sales</span>`])) +
+    `<div class="block">${svg}${lo.length ? `<details class="formula"><summary>${lo.length} trade${lo.length === 1 ? "" : "s"} left out of the sums</summary><p class="note">Each is priced hundreds of times above its company's usual trade price: a slip in the filing, or another share class. Counted, they would swamp every other month.</p><ul class="rows">${lo.map(x => `<li><span class="d">${fmt.day(x.d)} ${x.d.slice(0, 4)}</span><span class="t"><b>${x.t}</b> · filed at ${money(x.price, 0)} a share, against a usual ${money(x.usual, 0)}: ${compactUsd(x.v)} as filed</span><a class="note" href="${esc(x.link)}" target="_blank" rel="noopener">filing ↗</a></li>`).join("")}</ul></details>` : ""}
+    <p class="src">A month counts as rising or falling when its average rate moved more than ${ratesLive.steady} points from the month before. ${months.length} months from ${months[0].m} to ${months[n - 1].m}; the month still running is left out. Middle month = the median, so one huge sale can't set it.</p></div>
+    <p class="src">${FRED_NOTICE} <a href="https://fred.stlouisfed.org/docs/api/terms_of_use.html" target="_blank" rel="noopener">FRED API terms of use</a>. Fetched ${esc(ratesLive.fetched || "")}, kept in memory only.</p>`;
+}
+page("workflows", "research", (k) => {
+  const list = Object.entries(WF).filter(([, w]) => PRIVATE || !w.private);
+  if (k && WF[k]) {   // the rates page opens on the public copy too, to say it is private only
+    const w = WF[k];
+    return { title: w.title, html: w.page(), after: () => {
+      if (k === "rates" && PRIVATE && !ratesLive) live("/api/rates").then(d => { ratesLive = d; const el = $("#wfRates"); if (el) el.innerHTML = ratesBody(); });
+    } };
+  }
+  return { title: "Workflows", html: head(crumbOf("research", "Workflows"), "Workflows", "Three questions the crawler can answer from what it has saved, each worked out the same way every time.") +
+    `<div class="grid3 wf">${list.map(([key, w]) => { const [fig, cap] = w.figure();
+      return `<a class="pnl wf-card" href="#workflows/${key}"><h3>${esc(w.title)}</h3><div class="fig">${esc(fig)}</div><p>${esc(cap)}</p><span class="act">Open</span></a>`; }).join("")}</div>` +
+    `<p class="src">Or ask your own question: <a href="#ask">Ask the crawler</a>.</p>` };
+});
 // ===================== Data =====================
 const statusWord = s => ({ ok: "ok", partly: "partly", failed: "failed", "key missing": "key missing", "not fetched": "not fetched" }[s] || s || "unknown");
 function sourcesTable() {
@@ -701,7 +1255,23 @@ function sourcesTable() {
 }
 page("sources", "data", () => ({ title: "Sources", html: head(crumbOf("data", "Sources"), "Sources", "Every outside source, what it gives, how the last fetch went, and the terms it comes with.") + sourcesTable() +
   `<p class="src">Official APIs and public data files only. No scraping, no paywalls, no article text saved.</p>` }));
-page("coverage", "data", () => ({ title: "Coverage", html: head(crumbOf("data", "Coverage"), "Coverage", "What each source has saved, on one time axis, with its limits.") }), ["coverage"]);
+// one card per dataset: the span saved leads (it's what the page is for), then how often it's refreshed, how much,
+// and one real row from it, newest first, with its link. Nothing saved: the card says so instead of a sample
+const monthYear = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+function coverageCard(c) {
+  const span = c.first ? (c.first.slice(0, 7) === c.last.slice(0, 7) ? monthYear(c.first) : `${monthYear(c.first)} – ${monthYear(c.last)}`) : "no dates";
+  const months = c.first ? (+c.last.slice(0, 4) - +c.first.slice(0, 4)) * 12 + (+c.last.slice(5, 7) - +c.first.slice(5, 7)) + 1 : null;
+  const long = months == null ? "" : months >= 24 ? `${Math.floor(months / 12)} years` : `${months} month${months === 1 ? "" : "s"}`;
+  return `<div class="pnl covc"><p class="cap">${esc(c.source)}${c.private ? ' <span class="private">Private copy only</span>' : ""}</p><h3>${esc(c.name)}</h3>
+    <div class="fig">${esc(span)}</div><p class="note">${long ? long + " saved" : "Saved as quarters, not days"}</p>
+    ${kfs([["Refreshed", esc(c.every)], ["Saved", esc(c.n)]])}
+    ${c.sample ? `<p class="covs"><span class="cap">Newest row</span>${esc(c.sample)}${c.link ? ` <a href="${esc(c.link)}" target="_blank" rel="noopener">source ↗</a>` : ""}</p>`
+      : `<p class="covs note">${c.link ? `No single row to show: it's a whole data set. <a href="${esc(c.link)}" target="_blank" rel="noopener">About it ↗</a>` : "Nothing saved yet."}</p>`}</div>`;
+}
+page("coverage", "data", () => ({ title: "Coverage", html: head(crumbOf("data", "Coverage"), "Coverage", "What each source has saved: how far back, how often it's refreshed, and one real row from each. Then all of them on one time axis, with their limits.") +
+  ((D.coverage || []).length ? `<div class="grid3 covg">${D.coverage.map(coverageCard).join("")}</div>` : missing("No datasets saved yet: run a check first.")) +
+  `<p class="src">${PRIVATE ? "FRED isn't here: its numbers are never saved, only asked live." : "FINRA data and prices are left out of the public copy; FRED numbers are never saved."}</p>
+  <div class="section-head"><h2 class="display d2">On one time axis</h2></div>` }), ["coverage"]);
 page("filings", "data", () => ({ title: "Filings", html: head(crumbOf("data", "Filings"), "Filings", "Everything the crawler saved, newest first. Open one to see what it said. Press / to search.") }), ["filings"]);
 page("data/prices", "data", () => {
   const rows = D.priceCoverage || [];
@@ -716,35 +1286,107 @@ page("data/prices", "data", () => {
 // ---- the Data hub: every source as an "agent" hanging over a web that lies flat, beams down to the companies it
 // reads about, then a strip with each one's latest state. Amber agents failed on their last fetch.
 const SRC_TINTS = ["226 230 238", "200 190 245", "170 205 245", "245 215 160", "180 230 215", "240 200 170", "210 215 225", "190 210 250"];
+// ---- Data: six agents over a dotted map of the US. Each agent is one kind of data the crawler gathers; its beams go
+// to the states the companies it has data for say their business is in (the SEC's own address field). Hover an
+// agent (or tab to it) and a spider crawls its beam; with nothing hovered it crawls the beam of an agent with
+// filings on the newest day. The map: Natural Earth's public-domain outlines turned into dots (tools/us_dots.py).
+const strandCos = sid => [...new Set((D.web?.rows || []).filter(r => r[1] === sid).map(r => r[0]))];
+const AGENTS = [
+  { n: "01", name: "Form 4", what: "insider buys and sales", sid: "4", src: "sec-edgar-filings", go: "#insiders" },
+  { n: "02", name: "Form 144", what: "planned insider sales", sid: "144", src: "sec-edgar-filings", go: "#filings" },
+  { n: "03", name: "13D / 13G", what: "stakes over 5%", sid: "13", src: "sec-edgar-filings", go: "#filings" },
+  { n: "04", name: "XBRL", what: "quarterly numbers", cos: () => Object.keys(D.q || {}), src: "sec-xbrl-frames", go: "#coverage" },
+  { n: "05", name: "News", what: "GDELT stories", cos: () => Object.keys(D.stories || {}), src: "gdelt-company-news", go: "#data/src/gdelt-company-news" },
+  { n: "06", name: "Macro", what: "rates, prices, jobs (FRED)", national: true, src: "fred", go: "#data/src/fred" },
+].map(a => {
+  const tickers = a.national ? [] : a.sid ? strandCos(a.sid) : a.cos();
+  const byState = {}, abroad = [];
+  tickers.forEach(t => { const c = coBy[t]; if (!c) return; if (c.st) (byState[c.st] ??= []).push(t); else abroad.push(t); });
+  const src = (D.sources || []).find(x => x.id === a.src);
+  const fresh = a.sid ? (D.web?.rows || []).some(r => r[1] === a.sid && r[2] === D.web.newest) : false;
+  return { ...a, tickers, byState, abroad, status: src ? src.status : null, fresh };
+});
+const agentLine = a => a.national ? (a.status ? "The whole US: national series, fetched live when the page is served, never saved." : "Not on this copy: FRED is fetched live on your own copy only.")
+  : !a.tickers.length ? `No ${a.name} data saved${a.sid ? ` in the last ${D.web?.days || 30} days` : ""}.`
+  : `${a.tickers.length} compan${a.tickers.length === 1 ? "y" : "ies"} in ${Object.keys(a.byState).length} state${Object.keys(a.byState).length === 1 ? "" : "s"}`
+    + (a.abroad.length ? `, ${a.abroad.length} based outside the US (${a.abroad.join(", ")})` : "") + (a.sid ? `, filed in the last ${D.web.days} days` : "") + ".";
 page("data", "data", () => {
   const src = D.sources || [], tint = (a, k) => a.status === "ok" || a.status === "live" ? SRC_TINTS[k % SRC_TINTS.length] : "240 180 90";
   const html = `<div class="page-head" style="padding-bottom:0;position:relative;z-index:2"><p class="crumb">Data</p><h1 class="display d1">Data</h1>
-      <p class="lede">Where every number comes from: ${src.length} sources, what each one gives, how its last fetch went, and what its terms let this page show.</p></div>
-    <div class="agents" id="agents"><canvas id="agCv" aria-hidden="true"></canvas>${src.map((a, k) => `<a class="agent" data-k="${k}" href="#data/src/${a.id}"><b>${esc(a.name)}</b></a>`).join("")}</div>
+      <p class="lede">Where every number comes from: six agents gather it, ${src.length} sources answer them. The beams go to the states the companies give the SEC as their business address.</p></div>
+    <div class="agents usmap" id="agents"><canvas id="agCv" aria-hidden="true"></canvas>${AGENTS.map((a, k) => `<a class="agent" data-k="${k}" href="${a.go}"
+      aria-describedby="agLine"><span class="ag-n">AGENT ${a.n}</span><b>${esc(a.name)}</b><small>${esc(a.what)}</small></a>`).join("")}
+      <p class="ag-line" id="agLine" aria-live="polite"></p></div>
     <div class="srcstrip">${src.map((a, k) => `<a href="#data/src/${a.id}"><span class="lab"><i style="background:rgb(${tint(a, k)})"></i>${esc(a.name)}${a.private ? " · private" : ""}</span>
       <b class="${a.status === "ok" || a.status === "live" ? "" : "warn"}">${esc(statusWord(a.status))}</b><small>${esc(a.saved || a.detail || a.every)}</small></a>`).join("")}</div>
     <div class="section-head"><h2 class="display d2">Every source</h2><span class="note"><a href="#coverage">What each one has saved, on one time axis →</a></span></div>${sourcesTable()}` +
-    legal("Official APIs and public data files only. Private sources (FINRA, licensed prices) never reach the public copy; FRED is fetched when the page opens and never saved.");
-  let sp;
-  return { title: "Data", html, stop: () => sp?.stop(), after: () => {
-    const cv = $("#agCv"), drops = D.cos.map((c, k) => ({ spoke: k % 18, at: .25 + ((k * 29) % 70) / 100, colour: c.top === "high" ? "#f0b45a" : "#8d9396", r: 2.6 }));
-    sp = Web.spin(cv, (c, W, H, t) => {
-      const light = root.dataset.mode === "light", glow = +getComputedStyle(root).getPropertyValue("--glow"), small = W < 680;
-      const o = { cx: W * .5, cy: H * .7, R: Math.min(W * .46, H * 1.1), spokes: 18, rings: 12, seed: 21, rot: .2, tilt: .3, t, tint: light ? null : "200 205 215", drops };
-      if (small) { o.R = W * .5; o.cy = H * .74; }
-      const { hits, at } = Web.draw(c, o);
-      const pts = drops.map(dp => at(dp.spoke % 18, dp.at));
-      src.forEach((ag, k) => {
-        const n = src.length, cols = small ? 4 : n, row = small ? Math.floor(k / 4) : 0;
-        const ax = small ? W * (.12 + (k % 4) * .25) : W * (.06 + .88 * k / Math.max(1, n - 1)), ay = small ? H * (.1 + row * .13) : H * [.3, .16, .38, .22, .44, .14, .34, .26][k % 8];
-        const col = light ? "50 54 60" : tint(ag, k), el = $(`.agent[data-k="${k}"]`);
-        if (el) { el.style.left = ax + "px"; el.style.top = (ay - 12) + "px"; }
-        for (let j = 0; j < 4; j++) { const [tx, ty] = pts[(k * 7 + j * 11) % pts.length];
-          const g = c.createLinearGradient(ax, ay, tx, ty); g.addColorStop(0, `rgb(${col} / ${.5 * t})`); g.addColorStop(1, `rgb(${col} / 0)`);
-          c.strokeStyle = g; c.lineWidth = 1; c.beginPath(); c.moveTo(ax, ay); c.quadraticCurveTo((ax + tx) / 2, ay + (ty - ay) * .2, tx, ty); c.stroke(); }
-        c.shadowColor = `rgb(${col})`; c.shadowBlur = glow * 2; c.fillStyle = `rgb(${col})`; c.beginPath(); c.arc(ax, ay, 4, 0, 7); c.fill(); c.shadowBlur = 0;
-        c.strokeStyle = `rgb(${col} / .7)`; c.lineWidth = 1; c.beginPath(); c.ellipse(ax, ay, 16, 6, -.25, 0, 7); c.stroke(); });
-    }, 2600); } };
+    legal("Official APIs and public data files only. Private sources (FINRA, licensed prices) never reach the public copy; FRED is fetched when the page opens and never saved. "
+      + "Map: Natural Earth (public domain), lower 48 states; a company's state is the business address in its SEC filings, not where its work happens.");
+  let raf = 0, alive = true, hover = null, t0 = null, intro = Web.reduce() ? 1 : 0, walk = 0, last = 0;
+  const auto = AGENTS.findIndex(a => a.fresh && Object.keys(a.byState).length);
+  const line = () => { const a = AGENTS[hover ?? (auto >= 0 ? auto : 0)]; $("#agLine").textContent = `Agent ${a.n} · ${a.name}: ${agentLine(a)}`; };
+  const paint = now => {
+    raf = 0; if (!alive || document.hidden) return; const cv = $("#agCv"); if (!cv || !D.map) return;
+    if (intro < 1) { t0 ??= now; intro = Math.min(1, (now - t0) / 1400); }
+    const { c, W, H } = Web.fit(cv), light = root.dataset.mode === "light", small = W < 680, M = D.map;
+    // the map lies tilted away from you: rows further back (north) are a little narrower and squeezed
+    const mw = Math.min(W * (small ? .96 : .74), (H * .62) / (M.aspect * .62)), top = H * (small ? .36 : .3), cx = W / 2;
+    const proj = (x, y) => { const back = 1 - y / M.aspect; return [cx + (x - .5) * mw * (1 - .16 * back), top + y * mw * .62]; };
+    const sel = hover ?? (auto >= 0 ? auto : null), A = sel != null ? AGENTS[sel] : null;
+    const lit = new Set(AGENTS.flatMap(a => Object.keys(a.byState))), on = new Set(A ? Object.keys(A.byState) : []);
+    for (const [x, y, st] of M.dots) {
+      const [px, py] = proj(x, y), here = on.has(st), any = lit.has(st);
+      c.globalAlpha = intro * (here ? .95 : any ? .5 : .22);
+      c.fillStyle = here ? "#f0b45a" : light ? "#4a4f56" : "#c8ced8";
+      c.beginPath(); c.arc(px, py, here ? 1.7 : 1.3, 0, 7); c.fill();
+    }
+    c.globalAlpha = 1;
+    // the agents sit in an arc above the map; their HTML labels are moved to match
+    const spots = AGENTS.map((a, k) => small ? [W * (.17 + (k % 3) * .33), H * (.05 + Math.floor(k / 3) * .13)]
+      : [W * (.1 + .8 * k / 5), H * (.08 + .07 * Math.abs(k - 2.5) / 2.5)]);
+    let walkPath = null;
+    AGENTS.forEach((a, k) => {
+      const [ax, ay] = spots[k], el = $(`.agent[data-k="${k}"]`), me = k === sel, ok = a.status === "ok" || a.status === "live";
+      if (el) { el.style.left = ax + "px"; el.style.top = (ay + 10) + "px"; el.classList.toggle("on", me); }
+      const col = !ok ? "240 180 90" : light ? "50 54 60" : "226 232 240";
+      const targets = a.national ? (a.status ? [["DC", 1]] : []) : Object.entries(a.byState).map(([st, ts]) => [st, ts.length]);
+      targets.forEach(([st, n]) => { const ctr = M.centers[st]; if (!ctr) return; const [tx, ty] = proj(ctr[0], ctr[1]);
+        // each beam leaves from under the agent's name, drops, then bends toward its state, so beams never cross names
+        const sx = ax, sy = ay + (small ? 34 : 54), qx = ax, qy = ty;
+        c.strokeStyle = `rgb(${col} / ${(me ? .55 : .1) * intro})`; c.lineWidth = me ? Math.min(2.4, .8 + Math.sqrt(n) * .5) : .7;
+        c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(qx, qy, tx, ty); c.stroke();
+        if (me && (!walkPath || n > walkPath.n)) walkPath = { ax: sx, ay: sy, qx, qy, tx, ty, n }; });
+      c.shadowColor = `rgb(${col})`; c.shadowBlur = light ? 0 : me ? 12 : 6; c.fillStyle = `rgb(${col})`;
+      c.beginPath(); c.arc(ax, ay, me ? 4.5 : 3.5, 0, 7); c.fill(); c.shadowBlur = 0;
+      c.strokeStyle = `rgb(${col} / .6)`; c.lineWidth = 1; c.beginPath(); c.ellipse(ax, ay, 15, 5.5, -.25, 0, 7); c.stroke();
+    });
+    // the spider on the chosen beam (its busiest state): it walks there and back while it holds the token
+    let moving = false;
+    if (walkPath && intro >= 1) {
+      moving = !Web.reduce() && Web.spider.take("map");
+      if (!moving) Web.spider.give("map");
+      if (moving) { walk += Math.min(.05, (now - (last || now)) / 1000) * .22; }
+      last = now;
+      const u = moving ? .5 - .5 * Math.cos(walk * Math.PI) : 1, { ax, ay, qx, qy, tx, ty } = walkPath;
+      const bx = (1 - u) * (1 - u) * ax + 2 * (1 - u) * u * qx + u * u * tx, by = (1 - u) * (1 - u) * ay + 2 * (1 - u) * u * qy + u * u * ty;
+      const dx = 2 * (1 - u) * (qx - ax) + 2 * u * (tx - qx), dy = 2 * (1 - u) * (qy - ay) + 2 * u * (ty - qy);
+      const back = Math.floor(walk) % 2 === 1;   // every other trip it walks back up the thread
+      Web.walker(c, bx, by, Math.atan2(dy, dx) + (back ? Math.PI : 0), walk * 30, .9, light);
+    }
+    if (intro < 1 || moving) raf = requestAnimationFrame(paint);
+  };
+  const go = () => { if (!raf) raf = requestAnimationFrame(paint); };
+  const vis = () => { if (!document.hidden) { last = 0; go(); } };
+  const mo = new MutationObserver(go);
+  return { title: "Data", html, stop: () => { alive = false; Web.spider.give("map"); removeEventListener("resize", go); document.removeEventListener("visibilitychange", vis); mo.disconnect(); },
+    after: () => {
+      if (!D.map) { $("#agents").insertAdjacentHTML("beforeend", missing("The US map file (dashboard/static/us-dots.json) is missing: run tools/us_dots.py to make it.")); }
+      $$(".agent").forEach(el => { const k = +el.dataset.k, on = () => { hover = k; walk = 0; line(); go(); }, off = () => { hover = null; walk = 0; line(); go(); };
+        el.addEventListener("mouseenter", on); el.addEventListener("focus", on); el.addEventListener("mouseleave", off); el.addEventListener("blur", off); });
+      addEventListener("resize", go); document.addEventListener("visibilitychange", vis);
+      mo.observe(root, { attributes: true, attributeFilter: ["data-mode"] });
+      line(); go();
+    } };
 });
 // one page per source: what it gives, how often, how the last fetch went, what its terms let us show
 page("data/src", "data", id => {
@@ -845,6 +1487,197 @@ page("lab/compare", "tools", (a, b) => {
       lineChart($("#cmpChart"), { dates: ST.days, series: [{ name: cmpSel[0], values: rebase(ST.co[cmpSel[0]].px), cls: "price" }, { name: cmpSel[1], values: rebase(ST.co[cmpSel[1]].px), cls: "alt" }, { name: "SPY", values: rebase(ST.spy), cls: "spy", dash: "4 3" }], labelEnds: true, height: 280 }); } };
 });
 
+// ===================== Tools: calculators =====================
+// Each one works on numbers you type (some start from a company's own saved numbers). The sums are in calc.js,
+// the same as quant.py's (tests/test_calc.py checks they agree). None of them is a forecast or advice.
+const CALCS = [
+  ["options", "Options pricer", "Black-Scholes price and Greeks for numbers you type", false],
+  ["dcf", "Discounted cash flow", "A company's own cash flow, your assumptions", false],
+  ["growth", "Compound growth", "What steady growth adds up to", false],
+  ["real", "Real return", "A return after prices rose", false],
+  ["var", "Value at risk", "The one-day loss only the worst days beat", true],
+  ["pair", "Two companies together", "How mixing two changes the swings", true],
+];
+const fieldN = (id, label, v, extra = "") => `<div class="field"><label for="${id}">${label}</label><input id="${id}" type="number" value="${v}" step="any" ${extra}></div>`;
+const val = id => parseFloat($("#" + id)?.value);
+const kfs = pairs => `<div class="kf">${pairs.map(([l, v]) => `<div><span>${l}</span>${v}</div>`).join("")}</div>`;
+const money = (v, d = 2) => v == null || !isFinite(v) ? "–" : (v < 0 ? "−" : "") + fmt.usd(Math.abs(v), d);
+const bigMoney = v => v == null || !isFinite(v) ? "–" : compactUsd(v);
+const formula = text => `<details class="formula"><summary>How it's worked out</summary><p>${text}</p></details>`;
+const wire = (ids, calc) => { ids.forEach(i => { const el = $("#" + i); if (el) el.oninput = el.onchange = calc; }); calc(); };
+page("lab", "tools", () => ({ title: "Calculators", html: head(crumbOf("tools", "Calculators"), "Calculators", "Small calculators for checking an idea with your own numbers. Each one shows how it works it out. None of them is a forecast or advice.") +
+  `<ul class="rows">${CALCS.map(([k, n, d, priv]) => `<li class="click" data-go="#lab/${k}"><span class="t">${n}${priv ? ` <span class="private">Private</span>` : ""}</span><span class="note">${esc(d)}</span></li>`).join("")}</ul>` }));
+
+page("lab/options", "tools", () => {
+  const cos = ST ? statCos() : [];
+  const html = head(crumbOf("tools", "Options pricer"), "Options pricer", "The Black-Scholes model's price for a European call and put, and how that price moves when each input moves (the Greeks). Your numbers; the model's assumptions (steady volatility, no early exercise) rarely hold exactly.") +
+    (cos.length ? `<div class="grid3"><div class="field"><label for="opCo">Start from a company (optional)</label><select id="opCo"><option value="">Type your own</option>${cos.map(c => `<option>${c.t}</option>`).join("")}</select></div></div>` : "") +
+    `<div class="grid3">${fieldN("opS", "Share price ($)", 100)}${fieldN("opK", "Strike price ($)", 105)}${fieldN("opD", "Days to expiry", 30, 'min="1"')}
+      ${fieldN("opR", "Risk-free rate (% a year)", 4.5)}${fieldN("opV", "Volatility (% a year)", 25, 'min="0.1"')}${fieldN("opQ", "Dividend yield (% a year)", 0)}</div>
+    <div id="opOut"></div>` + formula("d1 = [ln(S/K) + (r − q + σ²/2)·T] / (σ√T), d2 = d1 − σ√T. Call = S·e^(−qT)·N(d1) − K·e^(−rT)·N(d2); put = K·e^(−rT)·N(−d2) − S·e^(−qT)·N(−d1). N is the normal curve's area to the left. T is days ÷ 365. Delta: the price change for $1 in the share; gamma: how fast delta changes; vega: per 1 point of volatility; theta: per calendar day; rho: per 1 point of the rate.")
+    + legal("Your inputs." + (cos.length ? ` "Start from a company" fills in its last ${PX} close and its 90-day volatility (private copy).` : ""));
+  return { title: "Options pricer", html, after: () => {
+    $("#opCo")?.addEventListener("change", e => { const s = ST.co[e.target.value]; if (!s) return; const px = s.px.filter(v => v != null);
+      $("#opS").value = px[px.length - 1].toFixed(2); if (s.vol_90 != null) $("#opV").value = (s.vol_90 * 100).toFixed(1); calc(); });
+    const calc = () => { const b = Calc.blackScholes(val("opS"), val("opK"), val("opD") / 365, val("opR") / 100, val("opV") / 100, val("opQ") / 100);
+      if (!b) { $("#opOut").innerHTML = missing("Price, strike, days and volatility must all be above zero."); return; }
+      const f = (v, d = 4) => v.toFixed(d);
+      $("#opOut").innerHTML = kfs([["Call price", money(b.call)], ["Put price", money(b.put)], ["d1 / d2", `${f(b.d1, 3)} / ${f(b.d2, 3)}`]]) +
+        `<table><thead><tr><th>Greek</th><th class="n">Call</th><th class="n">Put</th><th>Means</th></tr></thead><tbody>
+        <tr><td>Delta</td><td class="n">${f(b.delta_call)}</td><td class="n">${f(b.delta_put)}</td><td class="note">Price change for a $1 move in the share</td></tr>
+        <tr><td>Gamma</td><td class="n">${f(b.gamma)}</td><td class="n">${f(b.gamma)}</td><td class="note">How much delta changes for that $1</td></tr>
+        <tr><td>Vega</td><td class="n">${f(b.vega)}</td><td class="n">${f(b.vega)}</td><td class="note">Per 1 point more volatility</td></tr>
+        <tr><td>Theta</td><td class="n">${f(b.theta_call)}</td><td class="n">${f(b.theta_put)}</td><td class="note">Per calendar day that passes</td></tr>
+        <tr><td>Rho</td><td class="n">${f(b.rho_call)}</td><td class="n">${f(b.rho_put)}</td><td class="note">Per 1 point higher rate</td></tr></tbody></table>`; };
+    wire(["opS", "opK", "opD", "opR", "opV", "opQ"], calc); } };
+});
+
+// a company's trailing free cash flow: the last four saved quarters of operating cash flow minus capital spending,
+// only when both have the same four quarters in a row (each about three months after the one before)
+const ttmFcf = t => { const s = D.q?.[t]?.s, o = s?.["Operating cash flow"], c = s?.["Capital spending"];
+  if (!o || !c || o.length < 4 || c.length < 4) return null; const lo = o.slice(-4), lc = c.slice(-4);
+  if (lo.map(x => x[0]).join() !== lc.map(x => x[0]).join()) return null;
+  for (let k = 1; k < 4; k++) { const g = (new Date(lo[k][0]) - new Date(lo[k - 1][0])) / 864e5; if (g < 80 || g > 100) return null; }
+  return { v: lo.reduce((a, x) => a + x[1], 0) - lc.reduce((a, x) => a + x[1], 0), from: lo[0][0], through: lo[3][0] }; };
+const lastQ = (t, k) => { const p = D.q?.[t]?.s?.[k]; return p?.length ? { v: p[p.length - 1][1], d: p[p.length - 1][0] } : null; };
+let dcfCo = null;
+page("lab/dcf", "tools", t => {
+  const ok = D.cos.filter(c => ttmFcf(c.t) && lastQ(c.t, "Diluted shares"));
+  if (!ok.length) return { title: "Discounted cash flow", html: head(crumbOf("tools", "Discounted cash flow"), "Discounted cash flow", "") + missing("No company has four quarters of operating cash flow and capital spending saved yet.") };
+  dcfCo = (t || dcfCo || ok[0].t).toUpperCase(); if (!ok.some(c => c.t === dcfCo)) dcfCo = ok[0].t;
+  const f = ttmFcf(dcfCo), cash = lastQ(dcfCo, "Cash"), debt = lastQ(dcfCo, "Long-term debt"), sh = lastQ(dcfCo, "Diluted shares");
+  const html = head(crumbOf("tools", "Discounted cash flow"), "Discounted cash flow", "What a stream of cash is worth today, under assumptions you choose. It starts from the company's own reported cash flow; every number after that is yours. <b>Your assumptions, not a forecast</b>, and not compared with the share price.") +
+    `<div class="grid3"><div class="field"><label for="dcCo">Company</label><select id="dcCo">${ok.map(c => `<option ${c.t === dcfCo ? "selected" : ""}>${c.t}</option>`).join("")}</select></div></div>
+    <p class="note">${esc(coBy[dcfCo]?.name || dcfCo)}: free cash flow ${bigMoney(f.v)} over the four quarters ${fmt.day(f.from)} to ${fmt.day(f.through)} (operating cash flow minus capital spending, from its filings).
+      ${D.q[dcfCo].link ? `<a href="${esc(D.q[dcfCo].link)}" target="_blank" rel="noopener">SEC data ↗</a>` : ""}</p>
+    <div class="grid3">${fieldN("dcF", "Free cash flow, a year ($M)", (f.v / 1e6).toFixed(0))}${fieldN("dcG", "Growth, first years (% a year)", 5)}${fieldN("dcN", "Years of that growth", 5, 'min="1" max="30"')}
+      ${fieldN("dcT", "Growth after that, for ever (% a year)", 2.5)}${fieldN("dcR", "Discount rate (% a year)", 9)}
+      ${fieldN("dcC", `Cash ($M, ${cash ? fmt.day(cash.d) : "not saved"})`, cash ? (cash.v / 1e6).toFixed(0) : 0)}
+      ${fieldN("dcD", `Long-term debt ($M, ${debt ? fmt.day(debt.d) : "not saved"})`, debt ? (debt.v / 1e6).toFixed(0) : 0)}
+      ${fieldN("dcS", `Diluted shares (millions, ${fmt.day(sh.d)})`, (sh.v / 1e6).toFixed(1))}</div><div id="dcOut"></div>` +
+    formula("Each year's cash = last year's × (1 + growth). Its value today = that cash ÷ (1 + discount rate)^year. After the last year, the cash keeps growing at the 'for ever' rate: its value then is next year's cash ÷ (discount − for-ever growth), brought back to today the same way. Add cash, take away debt, divide by shares. Small changes in the discount or for-ever rate move the answer a lot: try them.") +
+    legal("Starting numbers: the company's SEC filings (XBRL), as saved. Every other number is an assumption you type.");
+  return { title: "Discounted cash flow", html, after: () => {
+    $("#dcCo").onchange = e => location.hash = "#lab/dcf/" + e.target.value;
+    const calc = () => { const r = Calc.dcf(val("dcF") * 1e6, val("dcG") / 100, val("dcN"), val("dcT") / 100, val("dcR") / 100, val("dcC") * 1e6, val("dcD") * 1e6, val("dcS") * 1e6);
+      if (!r) { $("#dcOut").innerHTML = missing("The discount rate has to be above the for-ever growth rate (otherwise the sum never ends), and there must be at least one year."); return; }
+      const share = r.terminal_pv / (r.explicit + r.terminal_pv);
+      $("#dcOut").innerHTML = kfs([["Value of the cash, years 1–" + r.rows.length, bigMoney(r.explicit)], ["Value of everything after", bigMoney(r.terminal_pv)],
+        ["Plus cash, minus debt", bigMoney(r.equity)], ["Per share, on your assumptions", money(r.per_share)]]) +
+        `<p class="note">${Math.round(share * 100)}% of the total comes from the years after year ${r.rows.length}: the for-ever part.</p>
+        <table><thead><tr><th>Year</th><th class="n">Cash that year</th><th class="n">Worth today</th></tr></thead><tbody>${r.rows.map(x => `<tr><td>${x.year}</td><td class="n">${bigMoney(x.fcf)}</td><td class="n">${bigMoney(x.pv)}</td></tr>`).join("")}</tbody></table>`; };
+    wire(["dcF", "dcG", "dcN", "dcT", "dcR", "dcC", "dcD", "dcS"], calc); } };
+});
+
+page("lab/growth", "tools", () => ({ title: "Compound growth", html: head(crumbOf("tools", "Compound growth"), "Compound growth", "What a sum grows to at a steady rate, with an amount added each year. Real returns are never steady; this shows the arithmetic only.") +
+  `<div class="grid3">${fieldN("cgS", "Starting amount ($)", 10000)}${fieldN("cgR", "Growth (% a year)", 7)}${fieldN("cgN", "Years", 20, 'min="1" max="80"')}${fieldN("cgA", "Added at each year's end ($)", 1200)}</div><div id="cgOut"></div>` +
+  formula("Each year: value = last year's value × (1 + rate) + the amount added. A rate of 7% doubles a sum in about 10 years (the 'rule of 72': 72 ÷ 7)."),
+  after: () => wire(["cgS", "cgR", "cgN", "cgA"], () => { const r = Calc.compound(val("cgS"), val("cgR") / 100, Math.min(80, val("cgN")), val("cgA"));
+    $("#cgOut").innerHTML = kfs([["After " + (r.path.length - 1) + " years", money(r.end, 0)], ["Put in", money(r.put_in, 0)], ["Grown on top", money(r.end - r.put_in, 0)]]) +
+      `<div class="block"><h3>Value at each year's end</h3>${spark(r.path, "l", null, 120)}</div>`; }) }));
+
+page("lab/real", "tools", () => {
+  const html = head(crumbOf("tools", "Real return"), "Real return", "A return after prices rose: what the money buys, not just how many dollars there are.") +
+    `<div class="grid3">${fieldN("rrN", "Return (% over the period)", 7)}${fieldN("rrI", "Inflation over the same period (%)", 3)}</div><p class="note" id="rrCpi">${PRIVATE ? "Asking FRED for the latest consumer price index…" : "Type the inflation rate (the public copy doesn't ask FRED)."}</p><div id="rrOut"></div>` +
+    formula("Real return = (1 + return) ÷ (1 + inflation) − 1. Taking inflation away from the return is close for small numbers but not exact: 7% with 3% inflation is 3.88%, not 4%.");
+  return { title: "Real return", html, after: () => {
+    const calc = () => { const n = val("rrN") / 100, i = val("rrI") / 100, r = Calc.realReturn(n, i);
+      $("#rrOut").innerHTML = kfs([["Real return", pct(r, 2)], ["Simple subtraction (close, not exact)", pct(n - i, 2)], ["$1,000 becomes, in today's prices", money(1000 * (1 + r), 0)]]); };
+    wire(["rrN", "rrI"], calc);
+    if (PRIVATE) live("/api/economy").then(d => { const c = d.series?.CPIAUCSL?.summary;
+      if (d.status === "ok" && c?.year_ago) { const yoy = c.value / c.year_ago - 1; $("#rrI").value = (yoy * 100).toFixed(2); calc();
+        $("#rrCpi").textContent = `Filled in: consumer prices (CPI) rose ${pct(yoy, 2)} in the year to ${fmt.day(c.date)} (FRED, fetched now, not saved). Type over it to try another rate. ${FRED_NOTICE}`; }
+      else $("#rrCpi").textContent = `No CPI: ${d.status === "ok" ? "FRED has no value for a year earlier" : liveWhy(d)}. Type the inflation rate yourself.`; });
+  } };
+});
+
+let varCo = null;
+page("lab/var", "tools", t => {
+  const gate = labGate(); if (gate) return { title: "Value at risk", html: head(crumbOf("tools", "Value at risk"), "Value at risk", "") + gate };
+  const cos = statCos(); varCo = (t || varCo || topCos[0]?.t || cos[0].t).toUpperCase(); if (!ST.co[varCo]) varCo = cos[0].t;
+  const html = head(crumbOf("tools", "Value at risk"), "Value at risk", "Of the last year's trading days, how much would one day's fall have cost: the loss that only the worst 5% (or 1%) of days were worse than. History only; a future day can be worse than any of them.") +
+    `<div class="grid3"><div class="field"><label for="vaCo">Company</label><select id="vaCo">${cos.map(c => `<option ${c.t === varCo ? "selected" : ""}>${c.t}</option>`).join("")}</select></div>
+      <div class="field"><label for="vaL">Level</label><select id="vaL"><option value="0.95">95%</option><option value="0.99">99%</option></select></div>${fieldN("vaV", "Amount held ($)", 10000)}</div><div id="vaOut"></div>` +
+    formula("Sort the daily returns from worst to best. At 95%, the value at risk is the loss on the day 5% of the way up that list. Expected shortfall is the average of the days worse than it.") + legal(`${PX} closes, the last year (private copy only).`);
+  return { title: "Value at risk", html, after: () => {
+    $("#vaCo").onchange = e => location.hash = "#lab/var/" + e.target.value;
+    wire(["vaL", "vaV"], () => { const r = Calc.historicalVar(ST.co[varCo].ret, +$("#vaL").value, val("vaV"));
+      $("#vaOut").innerHTML = !r ? missing("Fewer than 100 days of returns saved for this company.")
+        : kfs([[`One-day loss, ${Math.round(+$("#vaL").value * 100)}% level`, money(r.var, 0)], ["Average of the worse days", money(r.shortfall, 0)], ["The worst day", money(r.worst, 0)], ["Days measured", r.days]]); }); } };
+});
+
+let pairSel = null;
+const annVol = r => { const x = r.filter(v => v != null), m = x.reduce((a, b) => a + b, 0) / x.length; return Math.sqrt(x.reduce((a, b) => a + (b - m) ** 2, 0) / (x.length - 1) * 252); };
+page("lab/pair", "tools", (a, b) => {
+  const gate = labGate(); if (gate) return { title: "Two companies together", html: head(crumbOf("tools", "Two companies together"), "Two companies together", "") + gate };
+  const cos = statCos(); pairSel = [(a || pairSel?.[0] || cos[0].t).toUpperCase(), (b || pairSel?.[1] || cos[1].t).toUpperCase()];
+  const [A, B] = pairSel, x = [], y = []; ST.co[A].ret.forEach((v, i) => { const w = ST.co[B].ret[i]; if (v != null && w != null) { x.push(v); y.push(w); } });
+  const rho = x.length >= 120 ? corr(x, y) : null, va = annVol(ST.co[A].ret), vb = annVol(ST.co[B].ret);
+  const opt = sel => cos.map(c => `<option ${c.t === sel ? "selected" : ""}>${c.t}</option>`).join("");
+  const html = head(crumbOf("tools", "Two companies together"), "Two companies together", "How much a mix of two companies swung, against each one alone, using the last year of their daily moves. The less they move together, the more the mix calms the swings.") +
+    `<div class="grid3"><div class="field"><label for="paA">First</label><select id="paA">${opt(A)}</select></div><div class="field"><label for="paB">Second</label><select id="paB">${opt(B)}</select></div>
+      <div class="field"><label for="paW">Share in ${A}: <b id="paWv">50%</b></label><input id="paW" type="range" min="0" max="100" value="50"></div></div><div id="paOut"></div>` +
+    formula("Mix volatility = √(wA²·σA² + wB²·σB² + 2·wA·wB·ρ·σA·σB), with σ each one's yearly volatility (daily swings × √252) and ρ their correlation. If ρ is below 1, the mix swings less than the weighted average of the two.") + legal(`${PX} closes, the last year (private copy only). Past swings, not a forecast.`);
+  return { title: "Two companies together", html, after: () => {
+    const go = () => location.hash = `#lab/pair/${$("#paA").value}/${$("#paB").value}`; $("#paA").onchange = go; $("#paB").onchange = go;
+    wire(["paW"], () => { const w = val("paW") / 100; $("#paWv").textContent = Math.round(w * 100) + "%";
+      if (rho == null) { $("#paOut").innerHTML = missing("Fewer than 120 shared trading days for these two."); return; }
+      const r = Calc.twoAsset(w, va, vb, rho), curve = [...Array(21).keys()].map(k => Calc.twoAsset(k / 20, va, vb, rho).vol);
+      $("#paOut").innerHTML = kfs([["Correlation", rho.toFixed(2)], [`${A} alone`, size(va)], [`${B} alone`, size(vb)], ["The mix", size(r.vol)], ["Weighted average of the two", size(r.average_vol)]]) +
+        `<div class="block"><h3>The mix's volatility, from all ${B} (left) to all ${A} (right)</h3>${spark(curve, "l", null, 110)}</div>`; }); } };
+});
+
+// ===================== Markets: Recession watch and Central banks =====================
+let recession = null;
+page("recession", "markets", () => {
+  const top = head(crumbOf("markets", "Recession watch"), "Recession watch", "Four measures people watch for the economy, each with what it is and where it stands against its own past since 1990. It describes; it doesn't forecast, and no company's findings are explained by it.");
+  if (!PRIVATE) return { title: "Recession watch", html: top + privateOnly("These come from FRED, asked live by your own copy (python3 sec_crawler.py --serve) and never saved.") };
+  const body = () => {
+    if (!recession) return missing("Asking FRED…");
+    if (recession.status !== "ok") return missing(`No data: ${liveWhy(recession)}.`);
+    // in words: the lowest or highest month outright, else the share of months at or below it
+    const place = st => st.rank * st.months <= 1 ? `the lowest of ${st.months} months` : st.rank >= 1 ? `the highest of ${st.months} months`
+      : `at or above ${Math.round(st.rank * 100)}% of months`;
+    const unit = (s, v) => s.unit === "claims" ? Math.round(v).toLocaleString() : s.unit === "%" ? v.toFixed(1) + "%" : (v > 0 ? "+" : "") + v.toFixed(2);
+    return Object.entries(recession.series).map(([id, s]) => { const st = s.standing;
+      return `<div class="block rw"><h3>${esc(s.name)}</h3><p class="note">${esc(s.what)}</p>
+        ${kfs([["Latest", s.latest ? `${unit(s, s.latest[1])} <span class="note">${s.freq === "monthly" ? s.latest[0].slice(0, 7) : fmt.day(s.latest[0])}</span>` : "–"],
+          [s.freq === "monthly" ? "Against its past" : `${s.month ? s.month[0] : ""} average, against its past`,
+            st ? `${s.freq === "monthly" ? "" : unit(s, s.month[1]) + ": "}${place(st)}` : "–"], ["Range since " + (st ? st.since.slice(0, 4) : "–"), st ? `${unit(s, st.low)} to ${unit(s, st.high)}` : "–"], ["Middle month", st ? unit(s, st.median) : "–"]])}
+        <div class="chart-host" id="rw-${id}"></div><p class="src">Monthly ${s.freq === "monthly" ? "values" : "averages"} since 1990. Source: ${esc(s.source)}, via FRED (series ${id}).</p></div>`; }).join("")
+      + `<p class="src">${FRED_NOTICE} <a href="https://fred.stlouisfed.org/docs/api/terms_of_use.html" target="_blank" rel="noopener">FRED API terms of use</a>. Fetched ${esc(recession.fetched || "")}, kept in memory only.</p>`;
+  };
+  const charts = () => { if (recession?.status !== "ok") return; Object.entries(recession.series).forEach(([id, s]) => { const host = $("#rw-" + id); if (!host || s.history.length < 2) return;
+    const ref = id === "T10Y3M" ? [0, "zero (inverted below)"] : id === "SAHMREALTIME" ? [.5, "0.50 (the rule's mark)"] : null;
+    lineChart(host, { dates: s.history.map(h => h[0] + "-01"), height: 200, series: [{ name: s.name, values: s.history.map(h => h[1]), cls: "price" },
+      ...(ref ? [{ name: ref[1], values: s.history.map(() => ref[0]), cls: "spy", dash: true }] : [])] }); }); };
+  return { title: "Recession watch", html: top + `<div id="rwBody">${body()}</div>` + `<p class="legal">Describes where each measure stands. Not a forecast and not investment advice.</p>`, after: () => {
+    charts();
+    if (!recession) live("/api/recession").then(d => { recession = d; const el = $("#rwBody"); if (el) { el.innerHTML = body(); charts(); } });
+  } };
+});
+
+let fedRate = null;
+page("fed", "markets", () => {
+  const today = daysAgo(0), meetings = D.fed?.fomc || [], next = meetings.find(m => m.d >= today);
+  const html = head(crumbOf("markets", "Central banks"), "Central banks", "The Federal Reserve: its meetings, its rate and its newest press releases. Other central banks (the ECB, the Bank of England, the Bank of Japan…) aren't fetched by the crawler.") +
+    `<div class="grid3"><div class="pnl"><h3>Next FOMC decision</h3><div class="fig">${next ? fmt.day(next.d) : "–"}</div><p>${next ? esc(next.what) + "; " + esc(next.note) : "None on the published schedule."}</p></div>
+      <div class="pnl"><h3>Fed funds rate</h3><div class="fig" id="fedRate">${PRIVATE ? "…" : "–"}</div><p id="fedRateNote">${PRIVATE ? "Asking FRED…" : "Shown on your own copy only (FRED, live)."}</p></div>
+      <div class="pnl"><h3>Meetings listed</h3><div class="fig">${meetings.length}</div><p>From a year back to the end of the Fed's published calendar.</p></div></div>
+    <div class="section-head"><h2 class="display d2">FOMC meetings</h2><span class="note"><a href="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" target="_blank" rel="noopener">The Fed's calendar ↗</a></span></div>
+    <ul class="rows">${meetings.map(m => `<li${m.d < today ? ' class="past"' : ""}><span class="d">${fmt.day(m.d)} ${m.d.slice(0, 4)}</span><span class="t">${esc(m.what)}</span><span class="note">${m.d < today ? "held" : esc(m.note)}</span></li>`).join("")}</ul>
+    <div class="section-head"><h2 class="display d2">Newest press releases</h2><span class="note">The Fed's own RSS feeds, titles and links only</span></div>
+    ${(D.fed?.news || []).length ? `<ul class="rows">${D.fed.news.map(n => `<li><span class="d">${n.d ? fmt.day(n.d) : ""}</span><a class="t" href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a><span class="note">${esc(n.topics.join(", "))}</span></li>`).join("")}</ul>`
+      : missing("No Fed press releases saved yet: the next check fetches them.")}` + legal("Federal Reserve Board: FOMC calendar (copied by hand, checked 2026-12-12) and press-release RSS feeds." + (PRIVATE ? " Fed funds rate: FRED, live, not saved." : ""));
+  return { title: "Central banks", html, after: () => {
+    if (!PRIVATE) return;
+    const show = d => { const s = d.series?.DFF?.summary;
+      if (d.status === "ok" && s) { $("#fedRate").textContent = s.value.toFixed(2) + "%"; $("#fedRateNote").textContent = `The effective rate on ${fmt.day(s.date)}${s.year_ago != null ? `; ${s.year_ago.toFixed(2)}% a year before` : ""}. ${FRED_NOTICE}`; }
+      else { $("#fedRate").textContent = "no data"; $("#fedRateNote").textContent = liveWhy(d) + "."; } };
+    if (fedRate) show(fedRate); else live("/api/economy").then(d => { fedRate = d; if ($("#fedRate")) show(d); });
+  } };
+});
+
 // ===================== Tools: simulated paper trading =====================
 function paperView(part, label, cls) {
   const s = part.summary || part.state?.summary || {};
@@ -903,7 +1736,7 @@ page("method", "about", () => ({ title: "Methodology", html: head("About / Metho
 
 // ===================== search palette and keys =====================
 function palette() {
-  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
+  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask the crawler": "#ask", Workflows: "#workflows", Backtest: "#backtest", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
     Sources: "#sources", Coverage: "#coverage", Filings: "#filings", "Risk and correlation": "#lab/risk", "Drawdown and volatility": "#lab/drawdown", "Position size": "#lab/size", "Compare from 100": "#lab/compare", "Paper account": "#sim/paper", Replay: "#sim/replay", League: "#league", Crawler: "#crawler", Methodology: "#method", ...(PRIVATE ? { Prices: "#data/prices" } : {}) };
   const ITEMS = [...Object.entries(PAGES_LIST).map(([l, h]) => ({ g: "Pages", label: l, right: "", go: h })),
     ...D.cos.map(c => ({ g: "Companies", label: c.name, right: c.t, go: "#company/" + c.t })),
@@ -911,6 +1744,7 @@ function palette() {
   let sel = 0, shown = [];
   const draw = () => { const qv = $("#palIn").value.trim().toLowerCase();
     const m = ITEMS.filter(it => !qv || (it.label + " " + it.right).toLowerCase().includes(qv)); shown = [];
+    if (qv.includes(" ")) shown.push({ g: "Ask the crawler", label: $("#palIn").value.trim(), right: "↵", go: "#ask/" + encodeURIComponent($("#palIn").value.trim()) });
     ["Pages", "Companies", "Findings"].forEach(g => shown.push(...m.filter(it => it.g === g).slice(0, qv ? 8 : 4)));
     sel = Math.max(0, Math.min(sel, shown.length - 1)); let last = "";
     $("#palList").innerHTML = shown.map((it, i) => { const h = it.g !== last ? `<li class="g">${it.g}</li>` : ""; last = it.g;
@@ -942,6 +1776,8 @@ addEventListener("keydown", e => {
 
 // ===================== start =====================
 const sky = $("#sky"); Web.sky(sky); addEventListener("resize", () => Web.sky(sky));
+const twinkles = Web.twinkle($("#twinkle"));   // the breathing stars; Settings → motion off clears them
+document.addEventListener("click", () => setTimeout(twinkles.go, 0));   // a settings change restarts them if motion came back on
 const modeLabel = () => $$("[data-mode-label]").forEach(s => s.textContent = root.dataset.mode === "dark" ? "Light mode" : "Dark mode");
 $("#modeBtn").addEventListener("click", () => { root.dataset.mode = root.dataset.mode === "dark" ? "light" : "dark"; try { localStorage.setItem("crawler.mode", root.dataset.mode); } catch (e) {} modeLabel(); Web.sky(sky); });
 modeLabel(); palette();

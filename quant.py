@@ -155,3 +155,97 @@ def correlation_matrix(store, tickers):
     """{(a, b): correlation} for every pair (a before b in the list). Blank pairs (too few days) are None."""
     rets = {t: daily_returns(closes(store, t)) for t in tickers}
     return {(a, b): correlation(rets[a], rets[b]) for i, a in enumerate(tickers) for b in tickers[i + 1:]}
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# The Lab's calculators (dashboard/static/calc.js does the same sums in the page; tests/test_calc.py checks the two
+# agree). They work on numbers you type: none of them is a forecast or advice. Maths in docs/quant-math.md.
+
+def norm_cdf(x):
+    """The chance a standard normal value is below x (the bell curve's area to the left)."""
+    return 0.5 * (1 + math.erf(x / math.sqrt(2)))
+
+
+def norm_pdf(x):
+    return math.exp(-x * x / 2) / math.sqrt(2 * math.pi)
+
+
+def black_scholes(spot, strike, years, rate, vol, dividend=0.0):
+    """The Black-Scholes model's price of a European call and put, and its Greeks (how the price changes when one
+    input moves). rate, vol and dividend are yearly, as fractions (0.05 = 5%). None if an input can't be used."""
+    if min(spot, strike, years, vol) <= 0:
+        return None
+    sq = vol * math.sqrt(years)
+    d1 = (math.log(spot / strike) + (rate - dividend + vol * vol / 2) * years) / sq
+    d2 = d1 - sq
+    disc_r, disc_q = math.exp(-rate * years), math.exp(-dividend * years)
+    call = spot * disc_q * norm_cdf(d1) - strike * disc_r * norm_cdf(d2)
+    put = strike * disc_r * norm_cdf(-d2) - spot * disc_q * norm_cdf(-d1)
+    return {
+        "call": call, "put": put, "d1": d1, "d2": d2,
+        "delta_call": disc_q * norm_cdf(d1), "delta_put": disc_q * (norm_cdf(d1) - 1),
+        "gamma": disc_q * norm_pdf(d1) / (spot * sq),
+        "vega": spot * disc_q * norm_pdf(d1) * math.sqrt(years) / 100,          # per 1 percentage point of vol
+        "theta_call": (-spot * disc_q * norm_pdf(d1) * vol / (2 * math.sqrt(years)) - rate * strike * disc_r * norm_cdf(d2)
+                       + dividend * spot * disc_q * norm_cdf(d1)) / 365,         # per calendar day
+        "theta_put": (-spot * disc_q * norm_pdf(d1) * vol / (2 * math.sqrt(years)) + rate * strike * disc_r * norm_cdf(-d2)
+                      - dividend * spot * disc_q * norm_cdf(-d1)) / 365,
+        "rho_call": strike * years * disc_r * norm_cdf(d2) / 100,               # per 1 percentage point of rate
+        "rho_put": -strike * years * disc_r * norm_cdf(-d2) / 100,
+    }
+
+
+def dcf(fcf, growth, years, terminal_growth, discount, cash=0.0, debt=0.0, shares=None):
+    """A discounted cash flow worked through: free cash flow grows by `growth` a year for `years` years, then by
+    `terminal_growth` for ever; each year's cash is worth less today by `discount` a year. Returns the sum, the
+    value per share if shares are given, and each year's row. These are YOUR assumptions, not a forecast.
+    None when the discount rate isn't above the growth for ever (the sum would never end)."""
+    if discount <= terminal_growth or years < 1:
+        return None
+    rows, flow, today = [], fcf, 0.0
+    for y in range(1, int(years) + 1):
+        flow *= 1 + growth
+        pv = flow / (1 + discount) ** y
+        rows.append({"year": y, "fcf": flow, "pv": pv})
+        today += pv
+    terminal = flow * (1 + terminal_growth) / (discount - terminal_growth)
+    terminal_pv = terminal / (1 + discount) ** int(years)
+    equity = today + terminal_pv + cash - debt
+    return {"rows": rows, "explicit": today, "terminal": terminal, "terminal_pv": terminal_pv, "equity": equity,
+            "per_share": equity / shares if shares else None}
+
+
+def compound(start, rate, years, add_each_year=0.0):
+    """What `start` grows to at `rate` a year for `years` years, adding `add_each_year` at each year's end."""
+    value, path = start, [start]
+    for _ in range(int(years)):
+        value = value * (1 + rate) + add_each_year
+        path.append(value)
+    return {"end": value, "path": path, "put_in": start + add_each_year * int(years)}
+
+
+def real_return(nominal, inflation):
+    """A return after prices rose: (1 + nominal) / (1 + inflation) - 1. Not just nominal minus inflation."""
+    return (1 + nominal) / (1 + inflation) - 1
+
+
+def historical_var(returns, level=0.95, value=1.0):
+    """Historical value at risk: the one-day loss that only (1 - level) of past days were worse than, on `value`
+    invested. Also the average of those worse days (expected shortfall). None with under 100 days."""
+    r = sorted(x for x in returns if x is not None)
+    if len(r) < 100:
+        return None
+    k = int(math.floor((1 - level) * len(r)))
+    tail = r[:max(1, k)]
+    return {"var": -r[k] * value, "shortfall": -mean(tail) * value, "days": len(r), "worst": -r[0] * value}
+
+
+def two_asset(weight_a, vol_a, vol_b, rho, ret_a=None, ret_b=None):
+    """The volatility of a mix of two holdings: sqrt(wa² sa² + wb² sb² + 2 wa wb rho sa sb), with wb = 1 - wa.
+    Lower than the weighted average whenever rho < 1: that gap is what diversification means."""
+    wa, wb = weight_a, 1 - weight_a
+    var = wa * wa * vol_a * vol_a + wb * wb * vol_b * vol_b + 2 * wa * wb * rho * vol_a * vol_b
+    out = {"vol": math.sqrt(max(0.0, var)), "average_vol": wa * vol_a + wb * vol_b}
+    if ret_a is not None and ret_b is not None:
+        out["ret"] = wa * ret_a + wb * ret_b
+    return out

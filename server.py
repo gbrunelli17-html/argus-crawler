@@ -12,7 +12,7 @@ lock (data/crawler.lock) still means two checks never run at once. What it print
 
 Safety:
   - Only this computer can reach it (127.0.0.1), not others on your Wi-Fi.
-  - It serves the dashboard, /api/economy and /api/run. Nothing else in the folder (like .env).
+  - It serves the dashboard, /api/economy, /api/recession, /api/rates, /api/release-dates (FRED, in memory only) and /api/run. Nothing else in the folder (like .env).
   - The FRED key stays here. The page gets the numbers, never the key.
   - The Run buttons only take requests from this page: another website open in your browser can't press them
     (the request must come from this address, and carry a random token only this page can read).
@@ -43,18 +43,41 @@ HOLD_SECONDS = 600          # keep FRED's answer in memory for 10 minutes, so re
 HOLD_FAILED_SECONDS = 60    # a failed answer is only kept a minute, so it tries again soon
 
 _lock = threading.Lock()     # two page loads at once shouldn't both ask FRED
-_held = {"at": 0.0, "data": None}
+_held = {}                   # name -> {"at", "data"}: each FRED answer, in memory only (never a file)
+
+
+def _hold(name, fetch):
+    """FRED's answer for `name`, from memory if asked in the last few minutes, otherwise fetched fresh."""
+    with _lock:
+        held = _held.get(name) or {"at": 0.0, "data": None}
+        data, age = held["data"], time.time() - held["at"]
+        keep = HOLD_SECONDS if data and data["status"] == "ok" else HOLD_FAILED_SECONDS
+        if data is None or age > keep:
+            data = fetch()
+            _held[name] = {"at": time.time(), "data": data}
+        return {**data, "notice": macro.NOTICE, "terms": macro.TERMS}
 
 
 def economy():
-    """FRED's numbers, from memory if asked in the last few minutes, otherwise fetched fresh."""
-    with _lock:
-        data, age = _held["data"], time.time() - _held["at"]
-        keep = HOLD_SECONDS if data and data["status"] == "ok" else HOLD_FAILED_SECONDS
-        if data is None or age > keep:
-            data = macro.fetch(say=lambda msg: print(msg))
-            _held.update(at=time.time(), data=data)
-        return {**data, "notice": macro.NOTICE, "terms": macro.TERMS}
+    return _hold("economy", lambda: macro.fetch(say=lambda msg: print(msg)))
+
+
+def recession():
+    """Recession watch: four measures with their history since 1990 (sources/macro.py)."""
+    return _hold("recession", lambda: macro.fetch_recession(say=lambda msg: print(msg)))
+
+
+def rates():
+    """The fed funds rate by month and its direction (sources/macro.py), for the rates workflow."""
+    return _hold("rates", lambda: macro.fetch_rates(say=lambda msg: print(msg)))
+
+
+def release_dates():
+    """FRED's release calendar for the next eight weeks."""
+    from datetime import date, timedelta
+    today = date.today()
+    return _hold("releases", lambda: macro.fetch_release_dates(today.isoformat(), (today + timedelta(days=56)).isoformat(),
+                                                               say=lambda msg: print(msg)))
 
 
 # ---------------- the Run buttons ----------------
@@ -82,12 +105,18 @@ class Runner:
         self.proc, self.job, self.started = None, None, 0.0
         self.lines = collections.deque(maxlen=300)
         self.last = None          # the last finished job: name, whether it worked, when
+        self.done = None          # the process whose result is in self.last
         self.loop_on, self.next_at = False, 0.0
         threading.Thread(target=self._loop, daemon=True).start()
 
+    def busy(self):
+        """A job counts as running until its result is written down, not just until its process ends: otherwise a
+        status asked in between shows "not running" next to the job before's result."""
+        return bool(self.proc) and self.done is not self.proc
+
     def start(self, job):
         with self.lock:
-            if self.proc and self.proc.poll() is None:
+            if self.busy():
                 return False, f"Already running: {JOBS[self.job][1].lower()}."
             flags, _ = JOBS[job]
             self.lines.clear()
@@ -104,6 +133,7 @@ class Runner:
         code = proc.wait()
         with self.lock:
             self.last = {"job": job, "ok": code == 0, "code": code, "ended": time.time()}
+            self.done = proc
 
     def stop(self):
         with self.lock:
@@ -129,7 +159,7 @@ class Runner:
                 self.next_at = time.time() + (self.every * 60 if ok else 30)
 
     def status(self):
-        running = bool(self.proc and self.proc.poll() is None)
+        running = self.busy()
         return {"token": self.token, "running": self.job if running else None,
                 "label": JOBS[self.job][1] if running else "", "started": self.started if running else None,
                 "lines": list(self.lines)[-60:], "last": self.last, "loop": self.loop_on,
@@ -262,6 +292,12 @@ def make_handler(dashboard, port, runner=None):
                     return self.send(503, b"No dashboard yet: run python3 sec_crawler.py once first.", "text/plain")
             if path == "/api/economy":
                 return self.send(200, json.dumps(economy()).encode(), "application/json")
+            if path == "/api/recession":
+                return self.send(200, json.dumps(recession()).encode(), "application/json")
+            if path == "/api/rates":
+                return self.send(200, json.dumps(rates()).encode(), "application/json")
+            if path == "/api/release-dates":
+                return self.send(200, json.dumps(release_dates()).encode(), "application/json")
             if path == "/api/schedule" and runner:
                 return self.send(200, json.dumps(schedule_state()).encode(), "application/json")
             if path == "/api/watchlist" and runner:

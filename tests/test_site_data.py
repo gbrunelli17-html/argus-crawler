@@ -37,5 +37,36 @@ class EventsTest(unittest.TestCase):
                                   ["2026-07-01", "sell", "2 sales"], ["2026-07-02", "buy", "1 buy"]]})
 
 
+class TradesOwnersShortsTest(unittest.TestCase):
+    def test_open_market_trades_newest_first(self):
+        filings = [{"ticker": "AAA", "form": "4", "date": "2026-07-03", "link": "L1", "insider": {"owner": "Pat Doe", "role": "CFO", "plan_10b5_1": True, "txs": [
+                       {"date": "2026-07-01", "code": "S", "shares": 100.0, "price": 10.0, "value": 1000.0},
+                       {"date": "2026-07-01", "code": "M", "shares": 5.0, "price": 1.0, "value": 5.0}]}},       # option exercise: left out
+                   {"ticker": "AAA", "form": "4", "date": "2026-08-03", "link": "L2", "insider": {"owner": "Sam Roe", "role": "Director", "txs": [
+                       {"date": "2026-08-01", "code": "P", "shares": 50.0, "price": 12.0, "value": 600.0}]}},
+                   {"ticker": "AAA", "form": "4", "date": "2020-01-03", "link": "L0", "insider": {"owner": "Old", "txs": [
+                       {"date": "2020-01-01", "code": "P", "shares": 1.0, "price": 1.0, "value": 1.0}]}}]
+        out = site_data.trades(filings, "2025-12-01")["AAA"]
+        self.assertEqual([x["d"] for x in out], ["2026-08-01", "2026-07-01"])
+        self.assertEqual(out[1], {"d": "2026-07-01", "who": "Pat Doe", "role": "CFO", "buy": 0, "sh": 100.0, "px": 10.0, "v": 1000.0, "plan": 1, "link": "L1"})
+
+    def test_owners_keep_only_the_counts_and_top_holders(self):
+        funds = {"companies": {"AAA": {"cusip": "x", "period": "2026-06-30", "before": "2026-03-31", "filers": 9, "shares": 90,
+                                       "left_out": 1, "filers_before": 8, "shares_before": 80, "left_out_before": 0,
+                                       "top": [{"cik": "1", "name": "Fund", "shares": 50, "value": 500, "shares_before": 40}]}}}
+        o = site_data.owners(funds)["AAA"]
+        self.assertNotIn("cusip", o)
+        self.assertEqual((o["filers"], o["top"][0]["name"]), (9, "Fund"))
+        self.assertEqual(site_data.owners(None), {})
+
+    def test_short_volume_ratio_and_short_interest_stay_apart(self):
+        shorts = {"days": {"2026-12-04": {"AAA": {"short": 25.0, "total": 100.0}}, "2026-12-03": {"AAA": {"short": 0, "total": 0}},
+                           "2026-11-26": None}}                     # a market holiday is saved as None
+        si = {"dates": {"2026-11-13": {"AAA": {"short": 1000, "before": 900, "avg_volume": 500, "days_to_cover": 2.0}}}}
+        out = site_data.short_data(shorts, si)["AAA"]
+        self.assertEqual(out["vol"], [["2026-12-04", 0.25]])       # a day with no volume is left out, not 0%
+        self.assertEqual(out["si"], [["2026-11-13", 1000, 900, 2.0]])
+
+
 if __name__ == "__main__":
     unittest.main()

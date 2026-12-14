@@ -212,3 +212,21 @@ def outcome(r, prices, h):
     if end == "gap":
         return "missing day"
     return "right" if move(r["basis_close"], end) == r["call"] else "wrong"
+
+
+def by_rule(rows, prices, h=5):
+    """{rule: {"guess", "calls", "right", "wrong", "waiting", "missing"}}: for each rule in the written table, the
+    logged up/down calls it took part in and how they came out at horizon h. Every rule is listed, even with no
+    calls yet, so the page can say "none logged" instead of leaving it out. A call that several rules agreed on
+    counts once for each of them."""
+    out = {rule: {"guess": text, "calls": 0, "right": 0, "wrong": 0, "waiting": 0, "missing": 0} for rule, (text, _) in RULES.items()}
+    for r in rows:
+        if r.get("call") not in ("up", "down") or h not in r.get("horizons", []):
+            continue
+        result = outcome(r, prices, h)
+        for rule in {x.get("rule") for x in r.get("reasons", [])}:
+            if rule in out:
+                s = out[rule]
+                s["calls"] += 1
+                s[{"right": "right", "wrong": "wrong", "waiting": "waiting"}.get(result, "missing")] += 1
+    return out

@@ -68,6 +68,7 @@ LITS = {
 
 # the live crawl's spider: legs, the tips of the legs (and the reading highlight), and the glow
 SPIDERS = {
+    "starlight": ("Starlight", "#e2e8f0", "#ffffff"),   # the default since the starlight spider (2026-12-12)
     "lime":      ("Lime",      "#d7f542", "#ff5fa2"),
     "violet":    ("Violet",    "#b48cff", "#4de1ff"),
     "cyan":      ("Cyan",      "#5ef0ff", "#ff6fd8"),
@@ -196,7 +197,7 @@ PICKER = (f'<p class="th-label">Dark</p><div class="th-grid" role="group" aria-l
           f'{"".join(spider_swatch(k, v) for k, v in SPIDERS.items())}</div>')
 
 # for template.py's live crawl: the colour table and the first few swatches on its control bar
-SPIDER_BAR = "".join(spider_swatch(k, v, "sw on" if k == "lime" else "sw") for k, v in list(SPIDERS.items())[:6])
+SPIDER_BAR = "".join(spider_swatch(k, v, "sw on" if k == "starlight" else "sw") for k, v in list(SPIDERS.items())[:6])
 
 BUTTON_HTML = ('<button class="th-btn" id="thBtn" aria-haspopup="dialog" aria-controls="thPop" aria-expanded="false" title="Colors (T)">'
                '<span class="th-chip" aria-hidden="true"></span>Colors</button>')
@@ -316,7 +317,7 @@ JS = r"""
       choose(pick(THEMES, S.theme), pick(LITS, S.lit));
       const sw = document.querySelector(`.sw[data-c="${pick(SPIDER_COLORS, S.colors)}"]`); if (sw) sw.click();
     };
-    document.getElementById("thReset").onclick = () => { choose("microfiche", "amber"); document.querySelector('.sw[data-c="lime"]')?.click(); };
+    document.getElementById("thReset").onclick = () => { choose("microfiche", "amber"); document.querySelector('.sw[data-c="starlight"]')?.click(); };
     const open = on => { pop.hidden = !on; btn.setAttribute("aria-expanded", on); if (on) (pop.querySelector('.th-sw[aria-pressed=true]') || pop.querySelector(".th-sw")).focus(); };
     btn.onclick = () => open(pop.hidden);
     document.getElementById("thX").onclick = () => { open(false); btn.focus(); };

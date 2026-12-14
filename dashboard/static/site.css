@@ -129,7 +129,7 @@ header.top .tools .run-btn .run-dot { width: 7px; height: 7px; }
 .dots .me { fill: var(--text); stroke: var(--bg); stroke-width: 2; }
 .dots .med { stroke: var(--muted); stroke-dasharray: 3 3; }
 .dots-legend { display: flex; justify-content: space-between; max-width: 760px; font-size: 12px; color: var(--faint); }
-.tabs { flex-wrap: wrap; }
+.tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: var(--s5); } .tabs::-webkit-scrollbar { display: none; } .tabs a { white-space: nowrap; flex: none; }
 
 /* the daily note's line: SPY (or a plain axis) with each check as a glowing point, the open one amber */
 .noteline { width: 100%; height: auto; display: block; margin: var(--s4) 0 var(--s2); overflow: visible; }
@@ -165,3 +165,104 @@ header.top .tools .run-btn .run-dot { width: 7px; height: 7px; }
 .chart .ev { cursor: default; }
 [data-mode=light] .noteline .np { filter: none; fill: var(--muted); }
 [data-mode=light] .noteline .np.on { filter: none; fill: var(--amber); }
+.qchart .qb.up { fill: var(--up); }
+.hbar { display: block; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--muted) 60%, transparent); }
+.rows.bigco li { grid-template-columns: 60px minmax(0, 1fr) 96px; align-items: center; }
+.rows.bigco .sp { display: block; width: 96px; } .rows.bigco .sp svg { width: 100%; height: 22px; display: block; }
+.page-head .acts { display: flex; gap: var(--s6); flex-wrap: wrap; margin-top: var(--s4); }
+#dashF { margin: 0 0 var(--s5); } #dashAll .pnl[hidden] { display: none; }
+/* one bar split in proportion: buys teal, sales orange (each part at least a sliver, so a small share stays visible) */
+.split { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; margin-top: var(--s3); }
+.split span { min-width: 3px; } .split .up-bg { background: var(--up); } .split .down-bg { background: var(--down); }
+.center-row { justify-content: center; margin-top: var(--s3); }
+
+/* the KPI strip under the Markets hub: six figures, each with a 12-week bar sparkline */
+.kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; margin: 0 auto 28px; max-width: var(--wrap, 1200px);
+  padding: 0 24px; position: relative; z-index: 2; }
+.kpi { padding: 14px 14px 12px; border-top: 1px solid var(--rule); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.kpi .lab { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.kpi b { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+.kpi small { font-size: 12px; line-height: 1.35; color: var(--muted); }
+.kpi .nospark { height: 30px; font-size: 11px; color: var(--muted); display: flex; align-items: flex-end; }
+.kpi-note { grid-column: 1 / -1; margin: 6px 0 0; }
+@media (max-width: 980px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Data: the agents over the dotted US map. Each agent's name sits under its dot */
+.agents.usmap { height: 600px; }
+.usmap .agent { padding: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 90px; }
+.usmap .agent b { transform: none; font-size: 13px; color: var(--text); }
+.usmap .agent .ag-n { font-size: 10px; letter-spacing: .14em; color: var(--muted); }
+.usmap .agent small { font-size: 11.5px; color: var(--muted); white-space: nowrap; text-shadow: 0 0 10px var(--bg); }
+.usmap .agent.on b, .usmap .agent:focus-visible b { color: var(--amber, #f0b45a); }
+.usmap .ag-line { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; margin: 0; font-size: 13.5px; color: var(--muted); z-index: 2; padding: 0 16px; }
+@media (max-width: 680px) { .agents.usmap { height: 520px; } .usmap .agent b { display: block; } .usmap .agent small { display: none; } }
+
+/* hubs: what the glowing line is */
+.hub .title .hub-note { font-size: 12px; color: var(--muted); margin-top: 6px; letter-spacing: .02em; }
+/* calculators: the "how it's worked out" fold */
+details.formula { margin: var(--s5, 20px) 0; border-top: 1px solid var(--rule); padding-top: 12px; }
+details.formula summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+details.formula p { font-size: 13.5px; line-height: 1.6; max-width: 72ch; }
+/* Recession watch cards, and past meetings on Central banks */
+.block.rw { margin-bottom: var(--s6, 32px); }
+.rows li.past { opacity: .55; }
+
+/* Ask the crawler: the box, and what it understood */
+form.ask { margin: var(--s5, 20px) 0 var(--s6, 32px); max-width: 760px; }
+form.ask .ask-row { display: flex; gap: 8px; margin: 6px 0; }
+form.ask input { flex: 1; font: inherit; font-size: 16px; padding: 11px 14px; border-radius: var(--r-sm); border: 1px solid var(--rule2); background: var(--card); color: var(--text); }
+form.ask button { font: inherit; padding: 0 18px; border-radius: var(--r-sm); border: 1px solid var(--rule2); background: var(--card2); color: var(--text); cursor: pointer; }
+form.ask .note a { color: var(--link); }
+.chips.understood { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: var(--s6, 32px); }
+.chips.understood .chip { border: 1px solid var(--rule2); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
+.chips.understood .chip i { font-style: normal; color: var(--muted); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+/* Workflows (Research): three panels that open a ready view; the figure leads, the action line grows on hover */
+.wf .wf-card { display: block; color: var(--text); text-decoration: none; }
+.wf .wf-card .fig { font-variant-numeric: tabular-nums; }
+.wf .wf-card .act { margin-top: var(--s4); }
+.wf .wf-card:hover .act::after, .wf .wf-card:focus-visible .act::after { width: 64px; }
+.kf .kfig { font-size: 26px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+/* findings by day around a report: gray bars, the report's own day amber (the one highlight) */
+.offbars, .ratebars { width: 100%; height: auto; display: block; margin: var(--s4) 0 var(--s2); }
+.offbars .ob { fill: var(--muted); opacity: .5; } .offbars .on { fill: var(--amber); }
+.offbars .base { stroke: var(--rule2); } .offbars .ov { fill: var(--muted); font-size: 11px; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.offbars .ot { fill: var(--faint); font-size: 11px; }
+/* insider sales by month: sales in the sales colour, the rate a silver line, direction marks in gray */
+.ratebars .sb { fill: var(--down); opacity: .75; } .ratebars .rl { fill: none; stroke: var(--silver); stroke-width: 1.6; }
+.ratebars .dm { fill: var(--faint); font-size: 9px; text-anchor: middle; } .ratebars .ax { fill: var(--faint); font-size: 11px; } .ratebars .rax { text-anchor: end; }
+.block.ol { border-top: 1px solid var(--rule); padding-top: var(--s4); margin-top: var(--s5); }
+.block.ol h3 a { color: inherit; }
+/* Coverage cards: the span saved is the figure; the sample row sits under a hairline, small and plain */
+.covg .covc .fig { font-size: 22px; }
+.covg .covc .kf { margin-top: var(--s3); }
+.covg .covs { font-size: 13.5px; color: var(--muted); border-top: 1px solid var(--rule); padding-top: var(--s3); margin: var(--s3) 0 0; overflow-wrap: anywhere; }
+.covg .covs .cap { display: block; margin-bottom: var(--s1); font-size: 11px; }
+/* split view (Income tab): the overlay shows only right of the divider; the range input on top takes the drag */
+.split-view { position: relative; }
+.split-view .sv-b { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--cut)); pointer-events: none; }
+.split-view .sv-b .qchart, .split-view .sv-a .qchart { display: block; }
+.split-view .invl { fill: none; stroke: var(--silver); stroke-width: 1.8; } .split-view .invd { fill: var(--silver); }
+.split-view .sv-line { position: absolute; top: 0; bottom: 18px; left: var(--cut); width: 1px; background: var(--rule2); pointer-events: none; }
+.split-view .sv-line::after { content: ""; position: absolute; top: 50%; left: -6px; width: 11px; height: 22px; margin-top: -11px; border: 1px solid var(--rule2); border-radius: 6px; background: var(--bg); }
+.split-view .sv-tag { position: absolute; top: -2px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); pointer-events: none; }
+.split-view .sv-tag.a { right: calc(100% - var(--cut) + 10px); } .split-view .sv-tag.b { left: calc(var(--cut) + 10px); }
+.split-view .sv-range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+.split-view:has(.sv-range:focus-visible) .sv-line::after { border-color: var(--text); }
+/* Backtest: one row per kind; the range plot column shares one scale; small samples greyed */
+table.bt td { vertical-align: middle; } table.bt .sub { display: block; font-size: 12px; color: var(--faint); }
+table.bt .rcol { width: 30%; min-width: 220px; } table.bt th.rcol { font-weight: 400; color: var(--faint); font-size: 12px; display: table-cell; }
+table.bt .ax3 { display: flex; justify-content: space-between; padding: 0 2px; } table.bt .ax3 i { font-style: normal; }
+table.bt .prule { font-size: 13.5px; color: var(--muted); max-width: 26ch; }
+.rrow { width: 100%; height: 26px; display: block; }
+.rrow .z { stroke: var(--rule2); } .rrow .rg { stroke: var(--muted); stroke-width: 2; } .rrow .rg.small { stroke: var(--rule2); }
+.rrow .mn { fill: var(--text); } .rrow .mn.up { fill: var(--up); } .rrow .mn.down { fill: var(--down); }
+.rrow .mn.small { fill: var(--bg); stroke: var(--faint); stroke-width: 1.4; } .rrow .ho { fill: none; stroke: var(--silver); stroke-width: 1.4; }
+.lede-tags { margin-top: var(--s4); }
+/* Games: the question, the choices as plain outlined buttons, the answer in words (never only a colour) */
+.g-box { max-width: 720px; margin-top: var(--s5); } .g-score { margin-top: var(--s5); }
+.g-btns { display: flex; gap: var(--s3); flex-wrap: wrap; align-items: center; margin-top: var(--s4); }
+.g-btn { font: inherit; font-size: 15px; padding: 10px 18px; min-height: 44px; border-radius: var(--r-sm, 8px); border: 1px solid var(--rule2); background: none; color: var(--text); cursor: pointer; transition: border-color .15s, transform .1s; }
+.g-btn:hover, .g-btn:focus-visible { border-color: var(--text); } .g-btn:active { transform: scale(.97); }
+.g-res { font-size: 17px; margin-top: var(--s4); } .g-clues { padding-left: 1.1em; font-size: 17px; } .g-clues li { margin: var(--s2) 0; }
+.qchart.hl .hl-q { fill: none; stroke: var(--rule2); stroke-dasharray: 4 3; } .qchart.hl .hl-qm { fill: var(--faint); font-size: 28px; }
