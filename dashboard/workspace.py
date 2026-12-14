@@ -40,15 +40,22 @@ VENDOR = Path(__file__).parent / "vendor"
 
 
 def vendor():
-    """uPlot (MIT licence, dashboard/vendor/uPlot-LICENSE), inlined so the page works offline and from a file."""
+    """Inline uPlot (MIT) and TradingView Lightweight Charts (Apache 2.0) so dashboard.html runs 100% offline."""
+    css, scripts = "", []
     try:
         js = (VENDOR / "uPlot.iife.min.js").read_text(encoding="utf-8")
         css = (VENDOR / "uPlot.min.css").read_text(encoding="utf-8")
-    except OSError as ex:   # the Workspace then says it has no chart; the rest of the page is unaffected
-        print(f"Couldn't read the chart library: {ex}")
+        scripts.append(f"/* uPlot 1.6.32, (c) 2022 Leon Sorokin, MIT licence: dashboard/vendor/uPlot-LICENSE */\n{js}")
+    except OSError as ex:
+        print(f"[ARGUS] Couldn't read uPlot: {ex}")
+    try:
+        lwc = (VENDOR / "lightweight-charts.standalone.production.js").read_text(encoding="utf-8")
+        scripts.append(f"/* TradingView Lightweight Charts 4.2.3, Apache 2.0: dashboard/vendor/lightweight-charts-LICENSE */\n{lwc}")
+    except OSError as ex:
+        print(f"[ARGUS] Couldn't read Lightweight Charts: {ex}")
+    if not scripts:
         return ""
-    return (f"<style>{css}</style>\n<script>/* uPlot 1.6.32, (c) 2022 Leon Sorokin, MIT licence: dashboard/vendor/uPlot-LICENSE */\n"
-            f"{js}</script>\n")
+    return (f"<style>{css}</style>\n" if css else "") + "<script>\n" + "\n;\n".join(scripts) + "\n</script>\n"
 
 
 def r4(x):
@@ -458,7 +465,13 @@ JS = r"""
       document.querySelectorAll("#wsRail .ws-fd").forEach(c => c.classList.toggle("lit", c.dataset.d === d));
       const first = document.querySelector(`#wsRail .ws-fd[data-d="${d}"]`);
       if (first && !fromRail) first.scrollIntoView({ block: "nearest", behavior: "smooth" });
-      if (fromRail && plot) {
+      if (fromRail && tvChart && px) {
+        const idx = px.d.indexOf(d);
+        if (idx >= 0) {
+          const lo = Math.max(0, idx - 30), hi = Math.min(px.d.length - 1, idx + 30);
+          try { tvChart.timeScale().setVisibleRange({ from: px.d[lo], to: px.d[hi] }); } catch {}
+        }
+      } else if (fromRail && plot) {
         const ts = tsOf(d), [x0, x1] = [plot.scales.x.min, plot.scales.x.max];
         if (ts < x0 || ts > x1) { st.range = "All"; save(); setRange(); }
         plot.setCursor({ left: plot.valToPos(ts, "x"), top: plot.bbox.height / devicePixelRatio / 2 });
@@ -500,9 +513,18 @@ JS = r"""
       if (n) { ev.preventDefault(); st.tab = n.dataset.k; save(); showPanel(); n.focus(); }
     });
 
-    // ---- the price chart (uPlot) ----
-    let plot = null, px = null, xs = [], flagEls = [], tip = null, sumTimer = null;
+    // ---- the price chart (TradingView Lightweight Charts, with uPlot fallback) ----
+    let plot = null, tvChart = null, px = null, xs = [], flagEls = [], tip = null, sumTimer = null;
     const RANGE_DAYS = { "1M": 31, "3M": 92, "6M": 183, "1Y": 366 };
+    function setTvRange() {
+      document.querySelectorAll("#wsRange button").forEach(b => b.setAttribute("aria-pressed", b.dataset.r === st.range));
+      if (!tvChart || !px || !px.d.length) return;
+      const span = RANGE_DAYS[st.range];
+      if (!span) { tvChart.timeScale().fitContent(); return; }
+      const endTs = tsOf(px.d[px.d.length - 1]), startDay = dayOf(endTs - span * 86400);
+      const from = px.d.find(d => d >= startDay) || px.d[0];
+      try { tvChart.timeScale().setVisibleRange({ from, to: px.d[px.d.length - 1] }); } catch { tvChart.timeScale().fitContent(); }
+    }
     // the chart in words, for screen readers: the visible days' first and last close, change, low, high, flags
     function summarize() {
       const el = $("wsSum"); if (!el) return;
@@ -520,6 +542,7 @@ JS = r"""
     }
 
     function setRange() {
+      if (tvChart) return setTvRange();
       document.querySelectorAll("#wsRange button").forEach(b => b.setAttribute("aria-pressed", b.dataset.r === st.range));
       if (!plot || !xs.length) return;
       const max = xs[xs.length - 1], days = RANGE_DAYS[st.range];
@@ -678,13 +701,15 @@ JS = r"""
 
     function chart(t) {
       const box = $("wsChart"), note = $("wsNote");
+      if (tvChart) { tvChart.remove(); tvChart = null; }
       if (plot) { plot.destroy(); plot = null; }
       box.innerHTML = ""; hideTip(); flagEls = []; box.classList.remove("ws-chart-tl"); $("wsMode").hidden = false;
       box.removeAttribute("aria-hidden");
       document.querySelectorAll("#wsMode button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === st.mode));
+      document.querySelectorAll("#wsOv button").forEach(b => b.setAttribute("aria-pressed", !!st[b.dataset.ov]));
       px = D.px && D.px[t] ? splitAdjusted(D.px[t]) : null;
       if ((!px || px.d.length < 2) && typeof uPlot !== "undefined" && (D.fd[t] || []).length) return timeline(t, box, note);
-      if (!px || px.d.length < 2 || typeof uPlot === "undefined") {
+      if (!px || px.d.length < 2 || (typeof LightweightCharts === "undefined" && typeof uPlot === "undefined")) {
         const fs = D.fd[t] || [];
         box.innerHTML = `<p class="ws-none">${!D.px ? "No prices on this copy of the page." : `No prices saved for ${esc(t)} yet: they fill in from the next check.`}</p>`;
         note.textContent = fs.length ? `Findings, newest first: ${[...fs].sort((a, b) => b.d.localeCompare(a.d)).map(f => nice(f.d)).join(" · ")}` : "";
@@ -700,7 +725,76 @@ JS = r"""
       });
       const ma20 = st.ma20 ? sma(px.c, 20) : px.c.map(() => null);
       const ma50 = st.ma50 ? sma(px.c, 50) : px.c.map(() => null);
-      document.querySelectorAll("#wsOv button").forEach(b => b.setAttribute("aria-pressed", !!st[b.dataset.ov]));
+
+      if (typeof LightweightCharts !== "undefined") {
+        const UP = upCol(), DOWN = downCol();
+        tvChart = LightweightCharts.createChart(box, {
+          width: Math.max(300, box.clientWidth), height: box.clientHeight || 430,
+          layout: { background: { type: "solid", color: cssVar("--bg") || "#080b10" }, textColor: cssVar("--muted") || "#94a3b8", fontFamily: cssVar("--mono") || "monospace", fontSize: 11 },
+          grid: { vertLines: { color: "#131922" }, horzLines: { color: "#131922" } },
+          crosshair: { mode: 0, vertLine: { color: "#38bdf8", width: 1, style: 2, labelBackgroundColor: "#161d27" }, horzLine: { color: "#38bdf8", width: 1, style: 2, labelBackgroundColor: "#161d27" } },
+          rightPriceScale: { borderColor: "#252e3b", scaleMargins: { top: 0.08, bottom: 0.22 } },
+          timeScale: { borderColor: "#252e3b", rightOffset: 6, barSpacing: 7 },
+        });
+        let mainSeries;
+        const byDay = {};
+        if (st.mode === "candles") {
+          mainSeries = tvChart.addCandlestickSeries({ upColor: UP, downColor: DOWN, borderUpColor: UP, borderDownColor: DOWN, wickUpColor: UP, wickDownColor: DOWN });
+          const cData = px.d.map((d, i) => {
+            const c = px.c[i], o = px.o[i] != null ? px.o[i] : c, h = px.h[i] != null ? px.h[i] : Math.max(o, c), l = px.l[i] != null ? px.l[i] : Math.min(o, c);
+            byDay[d] = { i, o, h, l, c, v: px.v?.[i] };
+            return { time: d, open: o, high: h, low: l, close: c };
+          });
+          mainSeries.setData(cData);
+        } else {
+          mainSeries = tvChart.addAreaSeries({ lineColor: "#00e5b0", topColor: "rgba(0, 229, 176, 0.22)", bottomColor: "rgba(0, 229, 176, 0.0)", lineWidth: 2 });
+          const lData = px.d.map((d, i) => { byDay[d] = { i, o: px.o[i], h: px.h[i], l: px.l[i], c: px.c[i], v: px.v?.[i] }; return { time: d, value: px.c[i] }; });
+          mainSeries.setData(lData);
+        }
+        // Volume histogram at bottom 18%
+        if (px.v && px.v.some(v => v != null)) {
+          const volSeries = tvChart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "" });
+          volSeries.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+          volSeries.setData(px.d.map((d, i) => {
+            const v = px.v[i]; if (v == null) return null;
+            const up = px.c[i] >= (px.o[i] != null ? px.o[i] : px.c[i]);
+            return { time: d, value: v, color: up ? "rgba(43, 179, 163, 0.28)" : "rgba(240, 112, 60, 0.28)" };
+          }).filter(Boolean));
+        }
+        // MA20 & MA50 overlays
+        if (st.ma20) {
+          const s20 = tvChart.addLineSeries({ color: "#38bdf8", lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+          s20.setData(px.d.map((d, i) => ma20[i] != null ? { time: d, value: ma20[i] } : null).filter(Boolean));
+        }
+        if (st.ma50) {
+          const s50 = tvChart.addLineSeries({ color: "#fbbf24", lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+          s50.setData(px.d.map((d, i) => ma50[i] != null ? { time: d, value: ma50[i] } : null).filter(Boolean));
+        }
+        // Argus Finding markers on exact trading dates
+        const fs = D.fd[t] || [], daySet = new Set(px.d), fByDay = {};
+        fs.forEach(f => { if (daySet.has(f.d)) (fByDay[f.d] = fByDay[f.d] || []).push(f); });
+        const markers = Object.entries(fByDay).sort(([a], [b]) => a.localeCompare(b)).map(([d, items]) => {
+          const hi = items.some(f => f.s === "high");
+          return { time: d, position: "belowBar", color: hi ? "#fbbf24" : "#38bdf8", shape: hi ? "arrowUp" : "circle", text: items.length > 1 ? `${items.length}` : items[0].k };
+        });
+        if (markers.length) mainSeries.setMarkers(markers);
+
+        tvChart.subscribeCrosshairMove(param => {
+          const el = $("wsRead"); if (!el) return;
+          if (!param || !param.time || !byDay[param.time]) { el.innerHTML = ""; return; }
+          const row = byDay[param.time], prev = row.i > 0 ? px.c[row.i - 1] : null;
+          const pct = prev ? (row.c - prev) / prev * 100 : null;
+          const vol = row.v != null ? ` · Vol ${(row.v >= 1e6 ? (row.v / 1e6).toFixed(1) + "M" : Math.round(row.v / 1e3) + "K")}` : "";
+          el.innerHTML = `<b>${nice(param.time)}</b> · O ${money(row.o)} H ${money(row.h)} L ${money(row.l)} C <b>${money(row.c)}</b>`
+            + (pct != null ? ` <span class="${pct >= 0 ? "ws-up" : "ws-down"}">${pct >= 0 ? "▲ +" : "▼ −"}${Math.abs(pct).toFixed(1)}%</span>` : "") + vol;
+        });
+        tvChart.subscribeClick(param => { if (param?.time && fByDay[param.time]) light(param.time, false); });
+        box.addEventListener("dblclick", () => setTvRange());
+        setTvRange();
+        const adj = px.adjusted.map(([d, f]) => `split-adjusted prior to ${nice(d)} (${+f >= 1 ? `${+f}:1` : `1:${+(1 / f).toFixed(2)}`})`).join("; ");
+        note.textContent = (adj ? `${adj} · ` : "") + "TradingView Lightweight Charts · Scroll to zoom, drag to pan, double-click to reset · MA20 (sky) · MA50 (amber)";
+        return;
+      }
       const grid = "#161d27", axis = cssVar("--muted") || "#94a3b8", mono = cssVar("--mono") || "monospace";
       const opts = {
         width: Math.max(300, box.clientWidth), height: box.clientHeight || 420,
@@ -734,7 +828,11 @@ JS = r"""
       note.textContent = (adj ? `${adj} · ` : "") + "MA20 (sky) · MA50 (amber) · Drag to zoom, double-click to reset · Flags mark dated findings";
     }
     // the chart follows the box's size, and redraws in a new theme's colours
-    new ResizeObserver(() => { if (plot) plot.setSize({ width: Math.max(300, $("wsChart").clientWidth), height: $("wsChart").clientHeight || 360 }); }).observe($("wsChart"));
+    new ResizeObserver(() => {
+      const w = Math.max(300, $("wsChart").clientWidth), h = $("wsChart").clientHeight || 430;
+      if (tvChart) tvChart.applyOptions({ width: w, height: h });
+      if (plot) plot.setSize({ width: w, height: h });
+    }).observe($("wsChart"));
     let themeTimer = null;
     new MutationObserver(() => { clearTimeout(themeTimer); themeTimer = setTimeout(() => st.t && chart(st.t), 120); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ["style", "data-theme", "class"] });

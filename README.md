@@ -116,11 +116,15 @@ out the few that look unusual, with the numbers to back it up.
 
 ## What's on the dashboard
 
-`dashboard.html` is one self-contained page that works like a small website: a top bar with five sections, each
-opening a page under it. The address names the page (`#companies`, `#company/BA/findings`), so the back button
-and bookmarks work. Dark by default, with a light mode (`T`). A spider's web is drawn across each section's front
-page, with its sub-pages placed on the web.
+`dashboard.html` is one self-contained page that works like a small website: a top bar with six sections
+(**Workspace**, **Markets**, **Research**, **Data**, **Tools**, **Cortex**), each opening a page under it. The address
+names the page (`#ws`, `#companies`, `#company/BA/findings`, `#cortex`), so the back button and bookmarks work. Built in
+a dark-only Argus obsidian palette (`#080B10`) with colorblind-checked data hues.
 
+- **Workspace** (`#ws` / `#company/NVDA`): a full-bleed 3-pane research terminal powered by **TradingView Lightweight Charts**
+  (bundled offline, Apache 2.0): searchable and sortable watchlist on the left (`Rank | A–Z | 1D %`), interactive
+  candlestick/area chart with volume histogram, `MA20`/`MA50` overlays, live 6-tile KPI strip, and finding markers in the
+  center, plus a filterable Signals rail on the right.
 - **Markets**
   - **Today**: what's new since you last looked, your pinned companies, where to look first (the companies where
     the most independent kinds of source line up), recent checks, the newest high findings, and four panels across
@@ -137,7 +141,7 @@ page, with its sub-pages placed on the web.
   - **Findings library**: the overview charts, then every finding, strongest first, filtered by strength, kind and sector.
   - **Insider history**: every saved open-market buy and sale, newest first.
   - **Filing reader**: drop in your own filing and watch the spider read it.
-  - **Ask the crawler**: type a question in plain words ("high insider findings in banks this month"); it shows what
+  - **Ask Argus**: type a question in plain words ("high insider findings in banks this month"); it shows what
     it understood as filters before opening the list. Simple rules, no AI and nothing sent anywhere.
   - **Workflows**: ready-made views: findings in the days around each 10-Q and 10-K, and companies far from their
     sector's usual number this quarter.
@@ -155,18 +159,19 @@ page, with its sub-pages placed on the web.
   `docs/quant-math.md` works one example by hand. On every copy: calculators (option prices, an options payoff chart, bond price and
   duration, yield to maturity, a discounted cash flow with your own assumptions, compound growth) and two games on real filed data: **Higher or lower** (was the next quarter's
   revenue higher?) and **Name the filing** (clues from a real filing, its form hidden). Scores stay in your browser.
-- **Crawler**: the live crawl (a spider walks down a real filing and highlights each line it uses, with a report
-  beside it) and the filings list.
+- **Cortex** (`#cortex` / `#crawler`): an interactive neural pipeline showing every official data stream flowing into
+  **Argus Cortex**, with a per-company signal trace selector, inline ingestion source inspector, Live crawl (a spider
+  walking down a real filing line by line), Filing reader, and the searchable filings list.
 
-<p align="center"><img src="docs/images/companies.jpg" alt="The Companies page: the 61 watched companies on one spider's web, one spoke per sector, amber drops where a company has a high finding" width="900"></p>
+<p align="center"><img src="docs/images/companies.jpg" alt="Argus Companies: the 61 watched companies on one spider's web, one spoke per sector, amber drops where a company has a high finding" width="900"></p>
 
-<p align="center"><img src="docs/images/big-picture.jpg" alt="Today: ask the crawler in plain words, this week's counts, and the companies furthest from their own normal" width="900"></p>
+<p align="center"><img src="docs/images/big-picture.jpg" alt="Today: ask Argus in plain words, this week's counts, and the companies furthest from their own normal" width="900"></p>
 
 <p align="center"><img src="docs/images/company.jpg" alt="A company's page: its name, findings count and the Overview tab with its findings on a time axis" width="900"></p>
 
-<p align="center"><img src="docs/images/live-crawl.jpg" alt="The Crawler: the spider reading a real 10-Q, with the report of what it found beside it" width="900"></p>
+<p align="center"><img src="docs/images/live-crawl.jpg" alt="Argus Cortex: live neural intelligence pipeline, company signal trace, and filing verification" width="900"></p>
 
-<p align="center"><img src="docs/images/data-agents.jpg" alt="Data: six agents over a dotted map of the US, beams going to the states the companies give the SEC as their business address" width="900"></p>
+<p align="center"><img src="docs/images/data-agents.jpg" alt="Argus Data: ingestion agents over a dotted US map, federal contract obligations, and FDA drug enforcement" width="900"></p>
 
 <p align="center"><img src="docs/images/games.jpg" alt="Higher or lower: four real quarters of a company's revenue, and a hidden fifth to guess" width="900"></p>
 
@@ -298,6 +303,10 @@ All of it is free, public and official:
 | [EIA API](https://www.eia.gov/opendata/) | oil and natural gas spot prices, crude stocks and gas storage. Optional: needs a free key (`EIA_API_KEY`) |
 | [EIA Hourly Electric Grid Monitor](https://www.eia.gov/electricity/gridmonitor/) | how much electricity the lower 48 states use, each day since 2019 and each hour, against the usual for that weekday and season. Same EIA key; public domain |
 | [U.S. Treasury yield curve](https://home.treasury.gov/treasury-daily-interest-rate-xml-feed) | what the U.S. government pays to borrow for 1 month to 30 years, each trading day since 2016, from Treasury's own XML feed. No key; a U.S. government work |
+| [U.S. Treasury Fiscal Data](https://fiscaldata.treasury.gov/) | daily U.S. total public debt ("Debt to the Penny") and Treasury General Account (TGA) operating cash balance. No key; public domain |
+| [BLS Public Data](https://www.bls.gov/developers/) | monthly U.S. CPI-U inflation, unemployment rate, total nonfarm payrolls, and PPI Final Demand (keyless v1; optional `BLS_API_KEY` for v2). Public domain |
+| [USAspending.gov](https://api.usaspending.gov/) | annual federal contract obligations by hand-verified parent UEI (`LMT`, `BA`, `PLTR`; obligations are not company revenue). No key; public domain |
+| [openFDA Drug Enforcement](https://open.fda.gov/apis/drug/enforcement/) | recent U.S. FDA drug recall and enforcement reports. No key; public domain |
 | [ECB reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) | how much of 29 currencies one euro bought each working day since 2016, from the [ECB Data Portal](https://data.ecb.europa.eu/); rates against the dollar are worked out from them. No key; free to reuse with the ECB cited |
 | [ECB key interest rates](https://data.ecb.europa.eu/) | the ECB's deposit facility, main refinancing and marginal lending rates, every change since 1999, plus its meeting calendar. No key; free to reuse with the ECB cited |
 | [CFTC Commitments of Traders](https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm) | who holds futures in oil, gas, gold, copper, Treasuries and stock indexes, each week since 2006, from the CFTC's [Public Reporting Environment](https://publicreporting.cftc.gov/). No key; public domain |
