@@ -68,7 +68,7 @@ __VENDOR__</head>
 <header class="top"><div class="wrap">
   <a class="mark" href="#home" aria-label="ARGUS, home"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M2.5 12C5.4 7.3 8.6 5.5 12 5.5s6.6 1.8 9.5 6.5c-2.9 4.7-6.1 6.5-9.5 6.5S5.4 16.7 2.5 12z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.4" fill="none" stroke="var(--brand)" stroke-width="1.5"/><circle cx="12" cy="12" r="1.4" fill="var(--brand)"/><circle cx="2.5" cy="12" r="1.1" fill="var(--brand2)"/><circle cx="21.5" cy="12" r="1.1" fill="var(--brand2)"/></svg><span>ARGUS</span></a>
   <nav class="main" aria-label="Sections">
-    <a href="#markets" data-nav="markets">Markets</a><a href="#research" data-nav="research">Research</a><a href="#data" data-nav="data">Data</a><a href="#tools" data-nav="tools">Tools</a><a href="#crawler" data-nav="crawler">Cortex</a>
+    <a href="#ws" data-nav="workspace">Workspace</a><a href="#markets" data-nav="markets">Markets</a><a href="#research" data-nav="research">Research</a><a href="#data" data-nav="data">Data</a><a href="#tools" data-nav="tools">Tools</a><a href="#crawler" data-nav="crawler">Cortex</a>
   </nav>
   <div class="tools">
     <span class="upd-line">__UPDATED__</span>
