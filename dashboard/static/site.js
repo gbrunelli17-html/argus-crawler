@@ -184,7 +184,7 @@ const HUBS = {
   markets: { title: "Markets", line: "The watchlist today, and everything around it.", tint: "226 230 238", corner: [.9, .92], seed: 5, vals: () => spyLine ? spyLine.slice(-160) : weekly,
     subs: [["Today", "#today", "New, pinned, where to look first", 20, 42], ["Dashboards", "#dashboards", "One figure per panel", 50, 44], ["Calendar", "#calendar", "Reports due, our checks", 79, 41],
       ["Companies", "#companies", `${D.cos.length} companies on one web`, 18, 64], ["Compare", "#compare", "Two companies side by side", 80, 66],
-      ["Central banks", "#fed", "The Fed's meetings, rate and releases", PRIVATE ? 35 : 50, 84], ...(PRIVATE ? [["Recession watch", "#recession", "Four measures against their own past", 65, 84]] : [])],
+      ["Fed and rates", "#fed", "The yield curve, the Fed's meetings and releases", PRIVATE ? 35 : 50, 84], ...(PRIVATE ? [["Recession watch", "#recession", "Four measures against their own past", 65, 84]] : [])],
     note: () => spyLine ? `The line: SPY's last ${Math.min(160, spyLine.length)} closes` : "The line: findings per week" },
   research: { title: "Research", line: "What each check found, and what came after.", tint: "200 190 245", corner: [.08, .95], seed: 8, vals: () => weekly,
     subs: [["Daily note", "#notes", "Each check's new findings", 20, 42], ["Findings library", "#library", `All ${D.findings.length} findings`, 50, 44], ["Event study", "#study", "What followed each kind", 80, 41],
@@ -1403,19 +1403,20 @@ page("data", "data", () => {
 const MONS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 // a count for an axis: 2,604 / 18K / 366K / 1.2M
 const count = v => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + "M" : Math.abs(v) >= 1e4 ? Math.round(v / 1e3) + "K" : Math.round(v).toLocaleString("en-US");
-function tsLine(series, { W = 640, H = 250, fmt = count, label = "", xl = null } = {}) {
+function tsLine(series, { W = 640, H = 250, fmt = count, label = "", xl = null, zero = false } = {}) {
   const m = { t: 12, b: 26, l: 46, r: 6 };
-  const all = series.flatMap(sr => sr.pts.map(p => p[1])).filter(v => v != null);
+  const all = series.flatMap(sr => sr.pts.map(p => p[1])).filter(v => v != null).concat(zero ? [0] : []);
   if (!all.length) return "";
   const lo0 = Math.min(...all), hi0 = Math.max(...all), pad = (hi0 - lo0) * .08 || Math.abs(hi0) * .05 || 1, lo = lo0 - pad, hi = hi0 + pad;
   const days = [...new Set(series.flatMap(sr => sr.pts.map(p => p[0])))].sort(), ix = Object.fromEntries(days.map((d, i) => [d, i]));
   const x = d => m.l + (W - m.l - m.r) * (days.length > 1 ? ix[d] / (days.length - 1) : .5), y = v => m.t + (H - m.t - m.b) * (hi - v) / (hi - lo);
   const path = pts => { let out = "", pen = false; pts.forEach(([d, v]) => { if (v == null) { pen = false; return; } out += (pen ? "L" : "M") + x(d).toFixed(1) + " " + y(v).toFixed(1); pen = true; }); return out; };
-  const grid = [lo0, (lo0 + hi0) / 2, hi0].map(v => `<line class="g" x1="${m.l}" x2="${W - m.r}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="ax" x="${m.l - 10}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${fmt(v)}</text>`).join("");
+  const grid = (zero && lo0 < 0 && hi0 > 0 ? [lo0, hi0] : [lo0, (lo0 + hi0) / 2, hi0]).map(v => `<line class="g" x1="${m.l}" x2="${W - m.r}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="ax" x="${m.l - 10}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${fmt(v)}</text>`).join("");
   let prev = ""; const lab = xl || (d => { const k = d.slice(0, 7); if (k === prev) return ""; prev = k; return `${MONS[+d.slice(5, 7) - 1]} ’${d.slice(2, 4)}`; });
   const labels = days.map(d => [d, lab(d)]).filter(([, t]) => t), step = Math.ceil(labels.length / 6);
   const xs = labels.filter((_, i) => i % step === 0).map(([d, t]) => `<text class="ax" x="${x(d).toFixed(1)}" y="${H - 9}" text-anchor="middle">${t}</text>`).join("");
-  return `<svg class="tsl" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${grid}${xs}${series.map(sr => `<path class="${sr.cls || "l"}" d="${path(sr.pts)}"/>`).join("")}</svg>`;
+  const z = zero ? `<line class="z" x1="${m.l}" x2="${W - m.r}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/><text class="ax" x="${m.l - 10}" y="${(y(0) + 4).toFixed(1)}" text-anchor="end">0</text>` : "";
+  return `<svg class="tsl" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${grid}${z}${xs}${series.map(sr => `<path class="${sr.cls || "l"}" d="${path(sr.pts)}"/>`).join("")}</svg>`;
 }
 const twh = v => (v / 1e6).toFixed(2) + " TWh", gwAvg = mwh => (mwh / 1000).toFixed(1) + " GW";
 const dayName = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
@@ -1748,18 +1749,60 @@ page("recession", "markets", () => {
 });
 
 let fedRate = null;
+// a yield curve: each maturity a step to the right (1 month ... 30 years), the rate up the side; up to three dates
+function curveSvg(curves, label) {
+  const W = 640, H = 260, m = { t: 14, b: 28, l: 40, r: 8 };
+  const labels = [...new Set(curves.flatMap(c => (c.pts || []).map(p => p[0])))];
+  const order = (D.rates?.curves?.now || []).map(p => p[0]); labels.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  const vals = curves.flatMap(c => (c.pts || []).map(p => p[2])), lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo) * .1 || .2;
+  const x = l => m.l + (W - m.l - m.r) * labels.indexOf(l) / Math.max(1, labels.length - 1), y = v => m.t + (H - m.t - m.b) * (hi + pad - v) / (hi - lo + 2 * pad);
+  const ticks = [lo, (lo + hi) / 2, hi].map(v => `<line class="g" x1="${m.l}" x2="${W - m.r}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="ax" x="${m.l - 6}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end">${v.toFixed(1)}%</text>`).join("");
+  const xl = labels.map((l, i) => i % 2 === 0 || i === labels.length - 1 ? `<text class="ax" x="${x(l).toFixed(1)}" y="${H - 9}" text-anchor="middle">${l}</text>` : "").join("");
+  const lines = curves.filter(c => c.pts).map(c => `<path class="${c.cls}" d="${c.pts.map((p, i) => (i ? "L" : "M") + x(p[0]).toFixed(1) + " " + y(p[2]).toFixed(1)).join("")}"/>` +
+    (c.cls === "l" ? c.pts.map(p => `<circle class="pt" cx="${x(p[0]).toFixed(1)}" cy="${y(p[2]).toFixed(1)}" r="2.5"><title>${p[0]}: ${p[2].toFixed(2)}%</title></circle>`).join("") : "")).join("");
+  return `<svg class="tsl curve" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${ticks}${xl}${lines}</svg>`;
+}
+function ratesHtml() {
+  const R = D.rates;
+  if (!R) return missing("No Treasury yields saved yet: the next check (or <code>python3 sec_crawler.py --grid-views</code>) fetches them.");
+  const now = Object.fromEntries(R.curves.now.map(p => [p[0], p[2]])), d = R.dates;
+  const last = arr => arr.length ? arr[arr.length - 1][1] : null, s3 = last(R.s3m), s2 = last(R.s2y);
+  const run = runs => { const r = runs[runs.length - 1]; return r && r[1] === R.newest ? r : null; };
+  const pp = v => v == null ? "–" : (v >= 0 ? "+" : "\u2212") + Math.abs(v).toFixed(2) + " pts";
+  const curNote = (v, r) => v == null ? "" : v < 0 ? `below zero for ${r ? r[2] : "?"} trading day${r && r[2] === 1 ? "" : "s"} now` : "above zero";
+  const dy = x => `${fmt.day(x)} ${x.slice(0, 4)}`;
+  const runRows = (runs, name) => runs.filter(r => r[2] >= 5).map(r => `<tr><td>${name}</td><td>${dy(r[0])}</td><td>${dy(r[1])}</td><td class="n">${r[2]}</td><td class="n">${r[3].toFixed(2)}</td></tr>`).join("");
+  const hist = runRows(R.runs3m, "10 yr \u2212 3 mo") + runRows(R.runs2y, "10 yr \u2212 2 yr");
+  return `<div class="two"><div>
+      <div class="block"><h3>The yield curve <span class="note">solid: ${fmt.day(d.now)}; dashed: ${d.month ? fmt.day(d.month) : "–"}; dotted: ${d.year ? fmt.day(d.year) + " " + d.year.slice(0, 4) : "–"}</span></h3>
+        ${curveSvg([{ pts: R.curves.year, cls: "l3" }, { pts: R.curves.month, cls: "l2" }, { pts: R.curves.now, cls: "l" }], "The Treasury yield curve now, a month ago and a year ago")}
+        <p class="src">What the U.S. government pays to borrow for each length of time, as a yearly rate. When short-term rates are above long-term ones, the curve is called inverted.</p></div>
+      <div class="block"><h3>Two spreads since ${R.first.slice(0, 4)} <span class="note">solid: 10 years minus 3 months; dashed: 10 years minus 2 years; percentage points</span></h3>
+        ${tsLine([{ pts: R.s2y, cls: "l2" }, { pts: R.s3m }], { fmt: v => v.toFixed(1), zero: true, label: "The 10-year minus 3-month and 10-year minus 2-year Treasury spreads",
+          xl: (() => { let py = ""; return dd => { const yv = dd.slice(0, 4); if (yv === py) return ""; py = yv; return yv; }; })() })}
+        <p class="src">Below the zero line: the longer rate was under the shorter one that day.</p>
+        ${hist ? `<table class="runs"><thead><tr><th>Below zero</th><th>From</th><th>To</th><th class="n">Trading days</th><th class="n">Lowest, pts</th></tr></thead><tbody>${hist}</tbody></table>
+          <p class="src">Stretches of five trading days or more.</p>` : ""}</div>
+    </div><div><div class="block kf-block"><h3>Key figures, ${fmt.day(d.now)}</h3><div class="kf">
+      <div><span>3 months</span>${now["3 mo"] != null ? now["3 mo"].toFixed(2) + "%" : "–"}</div><div><span>2 years</span>${now["2 yr"] != null ? now["2 yr"].toFixed(2) + "%" : "–"}</div>
+      <div><span>10 years</span>${now["10 yr"] != null ? now["10 yr"].toFixed(2) + "%" : "–"}</div><div><span>30 years</span>${now["30 yr"] != null ? now["30 yr"].toFixed(2) + "%" : "–"}</div>
+      <div><span>10 years minus 3 months</span>${pp(s3)}<small class="note">${curNote(s3, run(R.runs3m))}</small></div>
+      <div><span>10 years minus 2 years</span>${pp(s2)}<small class="note">${curNote(s2, run(R.runs2y))}</small></div></div>
+      <p class="src">U.S. Department of the Treasury, Daily Par Yield Curve Rates: quotes taken near 3:30 PM each trading day, published by 6 PM Eastern. A U.S. government work, not subject to copyright.</p></div></div></div>`;
+}
 page("fed", "markets", () => {
   const today = daysAgo(0), meetings = D.fed?.fomc || [], next = meetings.find(m => m.d >= today);
-  const html = head(crumbOf("markets", "Central banks"), "Central banks", "The Federal Reserve: its meetings, its rate and its newest press releases. Other central banks (the ECB, the Bank of England, the Bank of Japan…) aren't fetched by the crawler.") +
-    `<div class="grid3"><div class="pnl"><h3>Next FOMC decision</h3><div class="fig">${next ? fmt.day(next.d) : "–"}</div><p>${next ? esc(next.what) + "; " + esc(next.note) : "None on the published schedule."}</p></div>
+  const html = head(crumbOf("markets", "Fed and rates"), "Fed and rates", "What the U.S. government pays to borrow, from 1 month to 30 years, then the Federal Reserve: its meetings, its rate and its newest press releases. Other central banks (the ECB, the Bank of England, the Bank of Japan…) aren't fetched yet.") +
+    ratesHtml() + `<div class="section-head"><h2 class="display d2">The Federal Reserve</h2></div>
+    <div class="grid3"><div class="pnl"><h3>Next FOMC decision</h3><div class="fig">${next ? fmt.day(next.d) : "–"}</div><p>${next ? esc(next.what) + "; " + esc(next.note) : "None on the published schedule."}</p></div>
       <div class="pnl"><h3>Fed funds rate</h3><div class="fig" id="fedRate">${PRIVATE ? "…" : "–"}</div><p id="fedRateNote">${PRIVATE ? "Asking FRED…" : "Shown on your own copy only (FRED, live)."}</p></div>
       <div class="pnl"><h3>Meetings listed</h3><div class="fig">${meetings.length}</div><p>From a year back to the end of the Fed's published calendar.</p></div></div>
     <div class="section-head"><h2 class="display d2">FOMC meetings</h2><span class="note"><a href="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" target="_blank" rel="noopener">The Fed's calendar ↗</a></span></div>
     <ul class="rows">${meetings.map(m => `<li${m.d < today ? ' class="past"' : ""}><span class="d">${fmt.day(m.d)} ${m.d.slice(0, 4)}</span><span class="t">${esc(m.what)}</span><span class="note">${m.d < today ? "held" : esc(m.note)}</span></li>`).join("")}</ul>
     <div class="section-head"><h2 class="display d2">Newest press releases</h2><span class="note">The Fed's own RSS feeds, titles and links only</span></div>
     ${(D.fed?.news || []).length ? `<ul class="rows">${D.fed.news.map(n => `<li><span class="d">${n.d ? fmt.day(n.d) : ""}</span><a class="t" href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a><span class="note">${esc(n.topics.join(", "))}</span></li>`).join("")}</ul>`
-      : missing("No Fed press releases saved yet: the next check fetches them.")}` + legal("Federal Reserve Board: FOMC calendar (copied by hand, checked 2026-12-12) and press-release RSS feeds." + (PRIVATE ? " Fed funds rate: FRED, live, not saved." : ""));
-  return { title: "Central banks", html, after: () => {
+      : missing("No Fed press releases saved yet: the next check fetches them.")}` + legal("U.S. Treasury: Daily Par Yield Curve Rates. Federal Reserve Board: FOMC calendar (copied by hand, checked 2026-12-12) and press-release RSS feeds." + (PRIVATE ? " Fed funds rate: FRED, live, not saved." : ""), "Describes rates as published; no forecast.");
+  return { title: "Fed and rates", html, after: () => {
     if (!PRIVATE) return;
     const show = d => { const s = d.series?.DFF?.summary;
       if (d.status === "ok" && s) { $("#fedRate").textContent = s.value.toFixed(2) + "%"; $("#fedRateNote").textContent = `The effective rate on ${fmt.day(s.date)}${s.year_ago != null ? `; ${s.year_ago.toFixed(2)}% a year before` : ""}. ${FRED_NOTICE}`; }
@@ -1826,7 +1869,7 @@ page("method", "about", () => ({ title: "Methodology", html: head("About / Metho
 
 // ===================== search palette and keys =====================
 function palette() {
-  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask the crawler": "#ask", Workflows: "#workflows", Power: "#data/power", "Electricity demand": "#data/power", Attention: "#data/attention", "Wikipedia views": "#data/attention", Backtest: "#backtest", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
+  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask the crawler": "#ask", Workflows: "#workflows", Power: "#data/power", "Fed and rates": "#fed", "Yield curve": "#fed", "Treasury yields": "#fed", "Central banks": "#fed", "Electricity demand": "#data/power", Attention: "#data/attention", "Wikipedia views": "#data/attention", Backtest: "#backtest", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
     Sources: "#sources", Coverage: "#coverage", Filings: "#filings", "Risk and correlation": "#lab/risk", "Drawdown and volatility": "#lab/drawdown", "Position size": "#lab/size", "Compare from 100": "#lab/compare", "Paper account": "#sim/paper", Replay: "#sim/replay", League: "#league", Crawler: "#crawler", Methodology: "#method", ...(PRIVATE ? { Prices: "#data/prices" } : {}) };
   const ITEMS = [...Object.entries(PAGES_LIST).map(([l, h]) => ({ g: "Pages", label: l, right: "", go: h })),
     ...D.cos.map(c => ({ g: "Companies", label: c.name, right: c.t, go: "#company/" + c.t })),

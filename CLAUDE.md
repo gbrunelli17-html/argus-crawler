@@ -31,7 +31,7 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   `python3 -m paper [--backtest]`), `findings/news_flags.py` (stories, 8-K without news, news without 8-K)
 - Lab calculators: maths in `quant.py`, the page's copy in `dashboard/static/calc.js` (`tests/test_calc.py` checks
   they agree via node); pages `#lab`, `#lab/options|dcf|growth|real|var|pair`; `#recession` (private, FRED live),
-  `#fed` (Central banks: Fed only); `#workflows` (Research: findings around each 10-Q/10-K, sector outliers,
+  `#fed` (Fed and rates: Treasury yield curve and spreads, then the Fed); `#workflows` (Research: findings around each 10-Q/10-K, sector outliers,
   insider sales by the fed funds rate's direction: private, FRED live at /api/rates); Coverage cards (`site_data.coverage_cards`);
   the Income tab's split view (revenue alone | with inventory); `#backtest` (private: every kind from the event study at 5/20/60 days beside its
   paper-prediction rule, `predictions.by_rule`); `#games` (Higher or lower from `D.q`, Name the filing from
@@ -56,11 +56,12 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   `grid.py` (EIA grid monitor: lower-48 electricity demand, daily since 2019 + 72 hours; `normal` = same weekday, ±3 weeks,
   5 years back; public domain, both copies), `pageviews.py` (Wikipedia views per company, CC0, both copies; articles only
   via Wikidata's SEC CIK property P5531, never guessed; paced for Wikimedia's limits: 10/min unidentified, 200/min with
-  `WIKIMEDIA_CONTACT` in `.env`). `python3 sec_crawler.py --grid-views` fetches just these two (no SEC)
+  `WIKIMEDIA_CONTACT` in `.env`), `treasury.py` (Treasury Daily Par Yield Curve Rates, XML feed, no key, since 2016;
+  public domain, both copies; on `#fed`, now "Fed and rates"). `python3 sec_crawler.py --grid-views` fetches these three (no SEC)
   `schedules.py` (Fed FOMC, EIA weekly and FINRA short interest dates copied from their own calendars, checked
   2026-12-12; nothing past the last published date; FINRA rows private only; add new years by hand)
 - Caches (git-ignored) in `data/`: `filings.json`, `findings.json`, `news.json`, `shorts.json`, `short_interest.json`, `frames.json`,
-  `tickers_cache.json`, `insider_history.json`, `replay_findings.json`, `event_study.json`, `study/`, `paper/`, `holdings_13f.json`, `headlines.json`, `energy.json`, `grid.json`, `pageviews.json`, `prices.json`, `predictions_log.jsonl` (append-only), `crawler.lock`, `findings_log.jsonl` (append-only, never rewritten). Paths are set once near the top of `sec_crawler.py`.
+  `tickers_cache.json`, `insider_history.json`, `replay_findings.json`, `event_study.json`, `study/`, `paper/`, `holdings_13f.json`, `headlines.json`, `energy.json`, `grid.json`, `pageviews.json`, `treasury.json`, `prices.json`, `predictions_log.jsonl` (append-only), `crawler.lock`, `findings_log.jsonl` (append-only, never rewritten). Paths are set once near the top of `sec_crawler.py`.
 The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 
 ## How the owner works

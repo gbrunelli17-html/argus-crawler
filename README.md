@@ -296,6 +296,7 @@ All of it is free, public and official:
 | [Federal Reserve RSS](https://www.federalreserve.gov/feeds/feeds.htm) | Fed press releases and speeches (titles and links) |
 | [EIA API](https://www.eia.gov/opendata/) | oil and natural gas spot prices, crude stocks and gas storage. Optional: needs a free key (`EIA_API_KEY`) |
 | [EIA Hourly Electric Grid Monitor](https://www.eia.gov/electricity/gridmonitor/) | how much electricity the lower 48 states use, each day since 2019 and each hour, against the usual for that weekday and season. Same EIA key; public domain |
+| [U.S. Treasury yield curve](https://home.treasury.gov/treasury-daily-interest-rate-xml-feed) | what the U.S. government pays to borrow for 1 month to 30 years, each trading day since 2016, from Treasury's own XML feed. No key; a U.S. government work |
 | [Wikimedia pageviews](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/) | how many people read each company's English Wikipedia article each day (bots left out). Articles are matched through [Wikidata](https://www.wikidata.org/)'s SEC CIK links, never guessed. No key; CC0 |
 | [Finnhub](https://finnhub.io/docs/api/company-news) | headlines about the watched companies (titles and links). Optional: needs a free key (`FINNHUB_API_KEY`). Personal use only, never in the public copy |
 | [Tiingo](https://www.tiingo.com/documentation/end-of-day) | past daily prices (about a year) for the watched companies. Optional: needs a free key (`TIINGO_API_KEY`). Internal use only, never in the public copy |
@@ -330,7 +331,7 @@ python3 sec_crawler.py --serve    # the dashboard at http://127.0.0.1:8000 with 
 python3 sec_crawler.py --serve --loop   # the same, with "Keep checking" switched on from the start
 python3 sec_crawler.py --rebuild  # rebuild the page from saved data (no internet): the Run panel's "Rebuild"
 python3 sec_crawler.py --news     # only fill in news from GDELT (no SEC requests), for up to an hour
-python3 sec_crawler.py --grid-views   # only electricity demand (EIA) and Wikipedia views (no SEC requests)
+python3 sec_crawler.py --grid-views   # only electricity demand (EIA), Treasury yields and Wikipedia views (no SEC requests)
 python3 sec_crawler.py --public   # a copy for a public website, without FINRA or FRED (docs/public-site.md)
 python3 schedule.py install       # on a Mac: run one check every day at 7:00 by itself (status / remove too)
 python3 -m findings               # print the findings from saved data, no internet needed

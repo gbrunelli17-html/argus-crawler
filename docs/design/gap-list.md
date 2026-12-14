@@ -19,7 +19,7 @@ an MCP server for AI apps.
 
 | # | Gap | Theirs | Ours would be | Data | Effort |
 | - | --- | --- | --- | --- | --- |
-| 1 | **Fed and rates page** | Fed & Rates | the Treasury yield curve (today, a year ago), fed funds, FOMC dates, Fed headlines on one page | Treasury daily par yield curve (public domain, so on the public copy too); FRED live (private) | M |
+| 1 | **Fed and rates page** | Fed & Rates | the Treasury yield curve (today, a year ago), fed funds, FOMC dates, Fed headlines on one page | Treasury daily par yield curve (public domain, so on the public copy too); FRED live (private) Built 2026-12-13 (`sources/treasury.py`, `#fed`). | done |
 | 2 | **Positioning agent** | "Positioning" | who holds oil, gas, Treasury and index futures, as a percentile of its own history | CFTC Commitments of Traders (public) | M |
 | 3 | **Power agent** | "Power" | US electricity demand now vs normal | EIA grid monitor (EIA-930); built 2026-12-13 (`sources/grid.py`, `#data/power`) | done |
 | 4 | **Attention agent** | "Crowd" | daily Wikipedia views per company vs its normal, beside GDELT stories | Wikimedia pageviews; built 2026-12-13 (`sources/pageviews.py`, `#data/attention`) | done |

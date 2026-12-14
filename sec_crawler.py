@@ -66,6 +66,7 @@ from sources import gdelt_topics   # world, economy, oil and gas headlines (GDEL
 from sources import eia   # oil and natural gas prices and stocks (EIA, needs EIA_API_KEY)
 from sources import grid   # how much electricity the lower 48 use (EIA's grid monitor, same key)
 from sources import pageviews   # daily Wikipedia views of each company's article (Wikimedia, no key)
+from sources import treasury   # the Treasury's daily yield curve (no key; public domain)
 from sources import finnhub_news   # company headlines (Finnhub, needs FINNHUB_API_KEY; personal use only)
 from sources import fed_rss   # Federal Reserve press releases and speeches (RSS)
 from sources import prices as price_source   # daily closes (Finnhub quote, needs FINNHUB_API_KEY), for the paper predictions
@@ -116,6 +117,7 @@ SHORT_INTEREST_FILE = DATA / "short_interest.json"   # FINRA short interest, wat
 ENERGY_FILE = DATA / "energy.json"   # EIA oil and gas prices and inventories (public domain)
 GRID_FILE = DATA / "grid.json"       # EIA grid monitor: daily and hourly electricity demand (public domain)
 PAGEVIEWS_FILE = DATA / "pageviews.json"   # Wikipedia views per company (CC0)
+TREASURY_FILE = DATA / "treasury.json"     # Treasury par yield curve, each trading day since 2016 (public domain)
 HEADLINES_FILE = DATA / "headlines.json"   # headlines from news sources (titles and links only)
 PRICES_FILE = DATA / "prices.json"   # daily prices (Finnhub each day, Tiingo for the past), watched companies only (personal use)
 PREDICTIONS_LOG_FILE = DATA / "predictions_log.jsonl"   # append-only paper predictions (predictions.py), private
@@ -818,8 +820,15 @@ def outside_data(public=False):
 
 
 def refresh_grid_and_views(ciks):
-    """Electricity demand (EIA's grid monitor) and Wikipedia views per company. Neither touches the SEC, so the
-    command `python3 sec_crawler.py --grid-views` can run it on its own. One failing never stops the other."""
+    """Electricity demand (EIA's grid monitor), the Treasury yield curve and Wikipedia views per company. None of
+    them touches the SEC, so `python3 sec_crawler.py --grid-views` can run them on their own. One failing never stops the others."""
+    curve = load_cache(TREASURY_FILE)
+    try:
+        days = treasury.refresh(curve)
+        TREASURY_FILE.write_text(json.dumps(curve))
+        print(f"Treasury yield curve: {curve['status']['status']}, {days} days saved.")
+    except Exception as e:
+        print(f"Couldn't get the Treasury yield curve: {str(e)[:150]}")
     store = load_cache(GRID_FILE)
     try:
         days = grid.refresh(store)

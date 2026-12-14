@@ -407,7 +407,7 @@ def source_rows(public):
     every = {"SEC EDGAR filings": "Each check", "SEC insider data sets": "Quarterly (data sets), each check (Form 4s)",
              "SEC XBRL frames": "Once a day", "SEC Form 13F data sets": "Quarterly", "GDELT company news": "Each check, a few companies at a time",
              "Fed RSS": "Each check", "GDELT topics": "Each check", "Finnhub": "Each check", "EIA": "Each check (EIA updates weekly)",
-             "EIA grid monitor": "Each check (EIA updates hourly)", "Wikimedia pageviews": "Each check (a day behind)",
+             "EIA grid monitor": "Each check (EIA updates hourly)", "Treasury yield curve": "Each check (Treasury publishes by 6 PM ET)", "Wikimedia pageviews": "Each check (a day behind)",
              "FINRA short volume": "Daily", "FINRA short interest": "Twice a month", "Tiingo prices": "Once, then gaps",
              "Finnhub quotes": "After each session ends", "FRED": "Each time the page is viewed (with --serve)"}
     def add(name, what, status, detail="", saved="", terms="", private=False):
@@ -444,6 +444,10 @@ def source_rows(public):
     gr = sc.load_cache(sc.GRID_FILE)
     add("EIA grid monitor", "How much electricity the lower 48 states use, daily and hourly", (gr.get("status") or {}).get("status", "not fetched"),
         (gr.get("status") or {}).get("detail", ""), f"{len(gr.get('daily') or {})} days" if gr.get("daily") else "", "Public domain; the key is scrubbed from errors")
+    tr = sc.load_cache(sc.TREASURY_FILE)
+    add("Treasury yield curve", "What the U.S. government pays to borrow, 1 month to 30 years, each trading day since 2016",
+        (tr.get("status") or {}).get("status", "not fetched"), (tr.get("status") or {}).get("detail", ""),
+        f"{len(tr.get('days') or {})} days" if tr.get("days") else "", "U.S. government work: not subject to copyright")
     pv = sc.load_cache(sc.PAGEVIEWS_FILE)
     add("Wikimedia pageviews", "Daily views of each company's English Wikipedia article (articles found by SEC CIK on Wikidata)",
         (pv.get("status") or {}).get("status", "not fetched"), (pv.get("status") or {}).get("detail", ""),
@@ -683,7 +687,8 @@ def write_dashboard(filings, companies, updating=False, public=False):
                           "paper_folder": sc.DATA / "paper",
                           "pred_log": sc.predictions.read_log(sc.PREDICTIONS_LOG_FILE)})   # paper predictions: private only
         # electricity demand (EIA, public domain) and Wikipedia views (CC0): on both copies; not used by any finding rule
-        outside = {**sc.outside_data(public), "grid": sc.load_cache(sc.GRID_FILE), "pageviews": sc.load_cache(sc.PAGEVIEWS_FILE)}
+        outside = {**sc.outside_data(public), "grid": sc.load_cache(sc.GRID_FILE), "pageviews": sc.load_cache(sc.PAGEVIEWS_FILE),
+                   "treasury": sc.load_cache(sc.TREASURY_FILE)}   # Treasury yield curve: public domain, both copies
         site_json = site_data.to_script(site_data.build(found, fstats, filings, companies, sector_of, list(SECTORS), outside, public, extra))
     except Exception as ex:   # the old sections still show; the new pages say what's missing
         print(f"Couldn't build the site's data: {ex}")

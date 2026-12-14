@@ -9,7 +9,7 @@ import json
 from datetime import date, timedelta
 
 import quant
-from sources import grid as grid_source, pageviews, schedules
+from sources import grid as grid_source, pageviews, schedules, treasury
 from dashboard.view import RULE_TITLES
 from dashboard.workspace import KIND, KIND_NAMES
 
@@ -192,6 +192,28 @@ def grid_summary(store):
             "first": min(daily), "hour": grid_source.latest_hour(hours),
             "hours": [[h, hours[h].get("D"), hours[h].get("DF")] for h in sorted(hours)],
             "status": store.get("status"), "fetched": store.get("fetched")}
+
+
+def rates_summary(store, today=None):
+    """Treasury par yield curve (public domain): the newest curve beside the curves a month and a year before, every
+    maturity's newest rate, and the 10-year minus 3-month and 10-year minus 2-year spreads since 2016 with the
+    stretches each was below zero. None when nothing is saved."""
+    days = (store or {}).get("days") or {}
+    if not days:
+        return None
+    ds = sorted(days)
+    newest = ds[-1]
+    def on_or_before(target):
+        return next((d for d in reversed(ds) if d <= target), None)
+    d_new = date.fromisoformat(newest)
+    month = on_or_before((d_new - timedelta(days=30)).isoformat())
+    year = on_or_before((d_new - timedelta(days=365)).isoformat())
+    curve = lambda d: [[label, yrs, days[d].get(key)] for key, label, yrs in treasury.MATURITIES if days[d].get(key) is not None] if d else None
+    s3m, s2y = treasury.spread(days), treasury.spread(days, short="BC_2YEAR")
+    return {"newest": newest, "curves": {"now": curve(newest), "month": curve(month), "year": curve(year)},
+            "dates": {"now": newest, "month": month, "year": year},
+            "s3m": s3m, "s2y": s2y, "runs3m": treasury.inverted_runs(s3m), "runs2y": treasury.inverted_runs(s2y),
+            "first": ds[0], "status": store.get("status")}
 
 
 def attention_summary(store, tickers):
@@ -493,6 +515,11 @@ def coverage_cards(filings, companies_saved, outside, public, prices=None):
     last = max(gd) if gd else None
     cards.append(card("Electricity demand", "EIA Hourly Electric Grid Monitor (Form EIA-930)", "Each check", list(gd), f"{len(gd)} days, plus the last 72 hours",
                       last and f"US lower 48 on {last} (Eastern time): {gd[last] / 1e6:,.2f} TWh used", "https://www.eia.gov/electricity/gridmonitor/"))
+    td = (outside.get("treasury") or {}).get("days") or {}
+    last = max(td) if td else None
+    cards.append(card("Treasury yield curve", "U.S. Treasury, Daily Par Yield Curve Rates (XML feed)", "Each check", list(td), f"{len(td)} trading days",
+                      last and f"On {last}: 3 months {td[last].get('BC_3MONTH', '?')}%, 2 years {td[last].get('BC_2YEAR', '?')}%, 10 years {td[last].get('BC_10YEAR', '?')}%",
+                      "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve"))
     pv = outside.get("pageviews") or {}
     vs = {t: v for t, v in (pv.get("views") or {}).items() if v}
     best = max(((t, d, n) for t, v in vs.items() for d, n in [(max(v), v[max(v)])]), key=lambda x: (x[1], x[2]), default=None)
@@ -602,6 +629,7 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
     data["game"] = {"filings": filing_snippets(filings), "forms": GAME_FORMS}   # SEC: public
     data["coverage"] = coverage_cards(filings, companies_saved, outside, public, None if public else extra.get("prices"))
     data["grid"] = grid_summary(outside.get("grid"))                                # EIA: public domain
+    data["rates"] = rates_summary(outside.get("treasury"))                         # Treasury: public domain
     data["attn"] = attention_summary(outside.get("pageviews"), list(companies_saved))  # Wikimedia: CC0
     data["kpis"] = kpis(filings, found, data["q"], data["stories"], date.today())
     if not public:
