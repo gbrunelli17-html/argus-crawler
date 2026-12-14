@@ -20,15 +20,19 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
 - `notes.py`: the Markdown notes export (folder from `NOTES_FOLDER` in `.env`); borrows helpers from `sec_crawler.py`
 - `findings/`: `rules.py` (filing/insider rules, rarity, `build_findings`), `accounting.py` (quarterly checks),
   `convergence.py` (independent kinds of source lining up; runs last), `alerts.py` (Mac notification for new high findings), `log.py` (append-only findings log; raise `RULE_VERSIONS` when a rule changes), `__main__.py` (`python3 -m findings`)
-- `dashboard/site.py` + `site_data.py` + `static/` (`site.js`, `site.css`, `base.css`, `tokens.css`, `web.js`): the site.
-  One self-contained `dashboard.html`, hash-routed: hubs Markets, Research, Data, Tools, Crawler; company pages
-  (`#company/NVDA/risk`); Inter font, dark only. `site_data.build` makes one JSON object the pages draw from;
+- `dashboard/site.py` + `site_data.py` + `static/` (`site.js`, `routes.js`, `site.css`, `base.css`, `tokens.css`, `web.js`): the site.
+  One self-contained `dashboard.html`, hash-routed: hubs Markets, Research (with two grouped pages: `#research/past`
+  for Event study/Backtest/Replay and private `#research/live` for Paper account/Predictions; old `#study`/`#backtest`/
+  `#sim/*`/`#league` addresses redirect via `routes.js`), Data, Tools, Crawler; company pages (`#company/NVDA/risk`)
+  with one row of tabs from `Routes.companyTabs` (14 private, 12 public; Filings and private Paper are outer tabs);
+  Inter font, dark-only palette. `site_data.build` makes one JSON object the pages draw from;
   private-only parts (Tiingo stats, study, paper, provider names) only go in when `public` is False
 - `dashboard/design.py` bundles Inter, the shared styles and the web animation for offline use.
 - `dashboard/static/ask.js` uses written rules to filter findings and insider trades from a question on the page.
 - Cortex (`#crawler` in `dashboard/static/site.js`) lets you inspect a source or trace one company's findings.
 - The sections built before live on as blocks (`.blk[data-blk=...]`) that pages show: `crawler.py` (spider, live crawl,
-  Read a document, cards, filings list), `workspace.py` (a company's Overview: watchlist, uPlot chart, findings rail;
+  Read a document, cards, filings list), `workspace.py` (a company's Overview: slim foldable 168px watchlist rail,
+  chart, findings rail, signal timeline; no inner tab row — other deep-dive panels fold into the outer company tabs;
   prices private only), `view.py` (every chart, findings, deep-dives), `settings.py` (Settings drawer, pop-outs, pins,
   folding; localStorage), `tape.py`, `heatmap.py`, `coverage.py`, `compare.py`, `headlines_view.py` (no Finnhub in
   public), `big_picture.py`, `controls.py` (Run panel), `predictions_view.py` (private only), `themes.py` (spider
@@ -44,7 +48,7 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   they agree via node); pages `#lab`, `#lab/options|dcf|growth|real|var|pair|bond|ytm|payoff|frontier` (frontier private); `#recession` (private, FRED live),
   `#fed` (Fed and rates: Treasury yield curve and spreads, then the Fed); `#workflows` (Research: findings around each 10-Q/10-K, sector outliers,
   insider sales by the fed funds rate's direction: private, FRED live at /api/rates); Coverage cards (`site_data.coverage_cards`);
-  the Income tab's split view (revenue alone | with inventory); `#backtest` (private: every kind from the event study at 5/20/60 days beside its
+  the Income tab's split view (revenue alone | with inventory); `#research/past/backtest` (old `#backtest` redirects; private: every kind from the event study at 5/20/60 days beside its
   paper-prediction rule, `predictions.by_rule`); `#games` (Higher or lower from `D.q`, Name the filing from
   `site_data.filing_snippets`; scores in localStorage)
 - `mcp_server.py`: stdio MCP server, standard library only, read-only tools over `data/*.json` (findings, company,

@@ -122,9 +122,10 @@ names the page (`#ws`, `#companies`, `#company/BA/findings`, `#cortex`), so the 
 a dark-only Argus obsidian palette (`#080B10`) with colorblind-checked data hues.
 
 - **Workspace** (`#ws` / `#company/NVDA`): a full-bleed 3-pane research terminal powered by **TradingView Lightweight Charts**
-  (bundled offline, Apache 2.0): searchable and sortable watchlist on the left (`Rank | A–Z | 1D %`), interactive
-  candlestick/area chart with volume histogram, `MA20`/`MA50` overlays, live 6-tile KPI strip, and finding markers in the
-  center, plus a filterable Signals rail on the right.
+  (bundled offline, Apache 2.0): slim collapsible watchlist rail on the left (`168px` open, folds to a `28px` strip,
+  hidden on phones; searchable and sortable by `Rank | A–Z | 1D %`), interactive candlestick/area chart with volume
+  histogram, `MA20`/`MA50` overlays, live 6-tile KPI strip, signal timeline, and finding markers in the center, plus a
+  filterable Signals rail on the right.
 - **Markets**
   - **Today**: what's new since you last looked, your pinned companies, where to look first (the companies where
     the most independent kinds of source line up), recent checks, the newest high findings, and four panels across
@@ -133,12 +134,13 @@ a dark-only Argus obsidian palette (`#080B10`) with colorblind-checked data hues
   - **Calendar**: the reports each company is expected to file next.
   - **Companies**: all 61 companies on one web (each spoke a sector, each drop a company, amber when it has a high
     finding), a sortable table and a card per company.
-  - **A company's page** (`#company/BA`): Overview (the company's findings on a time axis, its numbers by quarter,
-    insiders, owners, news and filings), Findings, News (stories with every outlet that ran them, and the
-    company's filings from the same days) and Ahead (what it's expected to file next).
+  - **A company's page** (`#company/BA`): one row of tabs — Overview (the Workspace chart, findings rail and signal
+    timeline), Income, Balance and cash, Against its peers, Price and risk, Insiders, Funds (5%+ owners and Form 13F),
+    Findings, News (stories, Wikipedia readers and headlines), Filings, Ahead (what it's expected to file next) and Memo.
   - **Compare**: two companies side by side.
 - **Research**
   - **Findings library**: the overview charts, then every finding, strongest first, filtered by strength, kind and sector.
+  - **Past-data research** (`#research/past`): event study and historical backtest views under one sub-tabbed page.
   - **Insider history**: every saved open-market buy and sale, newest first.
   - **Filing reader**: drop in your own filing and watch the spider read it.
   - **Ask Argus**: type a question in plain words ("high insider findings in banks this month"); it shows what
@@ -177,8 +179,8 @@ a dark-only Argus obsidian palette (`#080B10`) with colorblind-checked data hues
 
 **Getting around:**
 - **Search** (⌘K on a Mac, Ctrl+K elsewhere): type a page, a ticker or words from a finding and go straight there.
-- `1` to `5` open the five sections, `H` goes home, `j`/`k` move to the next or
-  previous company on a company's page, `R` opens the Run panel, `/` searches the filings, `,` opens Settings.
+- `1` to `5` open the five sections, `H` goes home, `↑`/`↓` or `j`/`k` move to the next or previous company on any
+  company tab (even with the watchlist folded or hidden), `R` opens the Run panel, `/` searches the filings, `,` opens Settings.
 - The sector filter under the top bar applies to the pages it makes sense on (findings, insiders, filings,
   companies, crawler).
 - **Settings**: page width, animations, how many companies "Where to look first" shows and which of its panels
