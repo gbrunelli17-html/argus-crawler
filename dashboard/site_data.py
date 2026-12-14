@@ -9,7 +9,7 @@ import json
 from datetime import date, timedelta
 
 import quant
-from sources import grid as grid_source, pageviews, schedules, treasury
+from sources import cot, grid as grid_source, pageviews, schedules, treasury
 from dashboard.view import RULE_TITLES
 from dashboard.workspace import KIND, KIND_NAMES
 
@@ -172,6 +172,18 @@ def stats(prices, tickers):
 
 GRID_DAYS = 365     # daily demand shown, with its normal
 ATTN_DAYS = 365     # daily Wikipedia views shown per company
+
+
+def positioning_summary(store):
+    """CFTC Commitments of Traders (public domain): per market its newest week, each group's net, and the first group's
+    net against its last three years, plus the weekly net since 2006 for the charts. None when nothing is saved."""
+    weeks = (store or {}).get("weeks") or {}
+    rows = []
+    for key, name, dataset, code in cot.MARKETS:
+        s = cot.market_summary(weeks.get(key) or {}, dataset)
+        if s:
+            rows.append({"key": key, "name": name, "code": code, "kind": "Disaggregated" if dataset == cot.DISAGG else "Traders in Financial Futures", **s})
+    return {"markets": rows, "status": store.get("status"), "weeks": cot.HISTORY_WEEKS} if rows else None
 
 
 def grid_summary(store):
@@ -513,6 +525,13 @@ def coverage_cards(filings, companies_saved, outside, public, prices=None):
                       f"{len(ok)} of {len(companies_saved)} companies", arts and f"{arts[0][0]}: \u201c{arts[0][1]['title'][:110]}\u201d", arts and arts[0][1].get("url", "")))
     gd = (outside.get("grid") or {}).get("daily") or {}
     last = max(gd) if gd else None
+    cw = (outside.get("cot") or {}).get("weeks") or {}
+    wti = cw.get("wti") or {}
+    wk = max(wti) if wti else None
+    cards.append(card("Futures positions", "CFTC Commitments of Traders (Disaggregated and TFF, futures only)", "Weekly", sorted({d for w in cw.values() for d in w}),
+                      f"{len(cw)} markets, {sum(len(w) for w in cw.values())} market-weeks",
+                      wk and f"WTI crude, week of {wk}: Managed Money {wti[wk][1]:,} contracts long, {wti[wk][2]:,} short, of {wti[wk][0]:,} open",
+                      "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm"))
     cards.append(card("Electricity demand", "EIA Hourly Electric Grid Monitor (Form EIA-930)", "Each check", list(gd), f"{len(gd)} days, plus the last 72 hours",
                       last and f"US lower 48 on {last} (Eastern time): {gd[last] / 1e6:,.2f} TWh used", "https://www.eia.gov/electricity/gridmonitor/"))
     td = (outside.get("treasury") or {}).get("days") or {}
@@ -630,6 +649,7 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
     data["coverage"] = coverage_cards(filings, companies_saved, outside, public, None if public else extra.get("prices"))
     data["grid"] = grid_summary(outside.get("grid"))                                # EIA: public domain
     data["rates"] = rates_summary(outside.get("treasury"))                         # Treasury: public domain
+    data["pos"] = positioning_summary(outside.get("cot"))                         # CFTC: public domain
     data["attn"] = attention_summary(outside.get("pageviews"), list(companies_saved))  # Wikimedia: CC0
     data["kpis"] = kpis(filings, found, data["q"], data["stories"], date.today())
     if not public:

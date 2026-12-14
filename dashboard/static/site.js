@@ -193,8 +193,8 @@ const HUBS = {
   data: { title: "Data", line: "Where every number comes from, and how much of it is saved.", tint: "245 215 160", corner: [.1, .1], seed: 11, vals: () => filedPerDay().length > 1 ? filedPerDay() : weekly,
     note: () => filedPerDay().length > 1 ? `The line: SEC filings saved per day, the last ${D.web.days} days` : "The line: findings per week",
     subs: [["Sources", "#sources", "Each source and its terms", 20, 42], ["Coverage", "#coverage", "What each source saved", 50, 44], ["Filings", "#filings", "Everything the crawler read", 80, 41],
-      ["Power", "#data/power", "US electricity use against usual", 22, 70], ["Attention", "#data/attention", "Wikipedia readers per company", 78, 70],
-      ...(PRIVATE ? [["Prices", "#data/prices", "Days saved per company", 50, 70]] : [])] },
+      ["Power", "#data/power", "US electricity use against usual", 22, 70], ["Attention", "#data/attention", "Wikipedia readers per company", 78, 70], ["Positioning", "#data/positioning", "Who holds futures, weekly", PRIVATE ? 36 : 50, 84],
+      ...(PRIVATE ? [["Prices", "#data/prices", "Days saved per company", 64, 84]] : [])] },
   tools: { title: "Tools", line: "Calculators on the watchlist's own prices, and a strategy run with fake money.", tint: "170 205 245", corner: [.92, .1], seed: 13,
     vals: () => spyLine ? spyLine.slice(-200) : bigRevenue()?.vals || weekly,
     note: () => spyLine ? `The line: SPY's last ${Math.min(200, spyLine.length)} closes` : bigRevenue() ? `The line: ${bigRevenue().t}'s quarterly revenue (SEC XBRL)` : "The line: findings per week",
@@ -1308,6 +1308,7 @@ const AGENTS = [
   { n: "06", name: "Macro", what: "rates, prices, jobs (FRED)", national: true, src: "fred", go: "#data/src/fred" },
   { n: "07", name: "Power", what: "US electricity use (EIA)", national: true, src: "eia-grid-monitor", go: "#data/power", say: () => powerLine() },
   { n: "08", name: "Attention", what: "Wikipedia readers", cos: () => Object.keys(D.attn?.cos || {}), src: "wikimedia-pageviews", go: "#data/attention", say: () => attnLine() },
+  { n: "09", name: "Positioning", what: "who holds futures (CFTC)", national: true, src: "cftc-commitments-of-traders", go: "#data/positioning", say: () => posLine() },
 ].map(a => {
   const tickers = a.national ? [] : a.sid ? strandCos(a.sid) : a.cos();
   const byState = {}, abroad = [];
@@ -1415,7 +1416,7 @@ function tsLine(series, { W = 640, H = 250, fmt = count, label = "", xl = null, 
   let prev = ""; const lab = xl || (d => { const k = d.slice(0, 7); if (k === prev) return ""; prev = k; return `${MONS[+d.slice(5, 7) - 1]} ’${d.slice(2, 4)}`; });
   const labels = days.map(d => [d, lab(d)]).filter(([, t]) => t), step = Math.ceil(labels.length / 6);
   const xs = labels.filter((_, i) => i % step === 0).map(([d, t]) => `<text class="ax" x="${x(d).toFixed(1)}" y="${H - 9}" text-anchor="middle">${t}</text>`).join("");
-  const z = zero ? `<line class="z" x1="${m.l}" x2="${W - m.r}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/><text class="ax" x="${m.l - 10}" y="${(y(0) + 4).toFixed(1)}" text-anchor="end">0</text>` : "";
+  const z = zero ? `<line class="z" x1="${m.l}" x2="${W - m.r}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/>${Math.min(Math.abs(y(0) - y(lo0)), Math.abs(y(0) - y(hi0))) > 14 ? `<text class="ax" x="${m.l - 10}" y="${(y(0) + 4).toFixed(1)}" text-anchor="end">0</text>` : ""}` : "";
   return `<svg class="tsl" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${grid}${z}${xs}${series.map(sr => `<path class="${sr.cls || "l"}" d="${path(sr.pts)}"/>`).join("")}</svg>`;
 }
 const twh = v => (v / 1e6).toFixed(2) + " TWh", gwAvg = mwh => (mwh / 1000).toFixed(1) + " GW";
@@ -1426,6 +1427,16 @@ function powerLine() {
   if (!D.grid) return "No electricity data saved yet (it needs EIA_API_KEY).";
   return n ? `The lower 48 used ${twh(n.mwh)} on ${fmt.day(n.day)}, ${pct(n.ratio - 1)} against the usual for a ${dayName(n.day)} at this time of year.`
     : "Electricity use saved, but not enough past years to say what's usual.";
+}
+// contracts, signed: +12,345 / −2,617,385
+const ctr = v => (v < 0 ? "\u2212" : v > 0 ? "+" : "") + Math.abs(v).toLocaleString("en-US");
+function posLine() {
+  const P = D.pos;
+  if (!P) return "No CFTC positions saved yet.";
+  const ends = P.markets.filter(m => m.pct != null && (m.pct <= 5 || m.pct >= 95));
+  return `${P.markets.length} futures markets, week of ${fmt.day(P.markets[0].newest)}. ` + (ends.length
+    ? `At the edge of their last three years: ${ends.map(m => `${m.name.split(" (")[0]} (${m.groups[0].name}, ${m.pct <= 5 ? "near the low" : "near the high"})`).join("; ")}.`
+    : "None at the edge of its last three years.");
 }
 function attnLine() {
   const cos = Object.entries(D.attn?.cos || {}).filter(([, v]) => v.now?.ratio != null).sort((a, b) => b[1].now.ratio - a[1].now.ratio);
@@ -1463,6 +1474,46 @@ page("data/power", "data", () => {
       "Says how much was used, not why.");
   return { title: "Power", html };
 });
+// where this week's net sits between the lowest and highest of the last three years, with its percentile
+function rangeBar(m) {
+  if (m.pct == null) return `<span class="note">under a year saved</span>`;
+  const span = m.hi - m.lo || 1, at = 100 * (m.groups[0].net - m.lo) / span, zero = m.lo < 0 && m.hi > 0 ? 100 * (0 - m.lo) / span : null;
+  return `<span class="rng" title="Lowest ${ctr(m.lo)}, highest ${ctr(m.hi)} over ${m.n} weeks">${zero != null ? `<i class="z" style="left:${zero.toFixed(1)}%"></i>` : ""}<b style="left:${at.toFixed(1)}%"></b></span><span class="n ${m.pct <= 5 || m.pct >= 95 ? "hi" : ""}">${m.pct}</span>`;
+}
+page("data/positioning", "data", key => {
+  if (key) return posMarket(key);
+  const P = D.pos, crumb = `<a href="#data">Data</a> / Positioning`,
+    lede = "Who holds futures in oil, gas, metals, Treasuries and stock indexes, from the CFTC's weekly Commitments of Traders. Positions as of each Tuesday, published the Friday after.";
+  if (!P) return { title: "Positioning", html: head(crumb, "Positioning", lede) + missing("Nothing saved yet: the next check (or <code>python3 sec_crawler.py --grid-views</code>) fetches it.") };
+  const table = `<table class="pos"><thead><tr><th>Market</th><th>Group</th><th class="n">Net contracts</th><th class="n">Of open interest</th><th class="n">On the week</th><th>Within its last three years</th><th class="n">Pctl</th><th>Other side</th></tr></thead><tbody>${P.markets.map(m => {
+      const g = m.groups[0], o = m.groups[1];
+      return `<tr><td><a href="#data/positioning/${m.key}">${esc(m.name)}</a></td><td class="note">${esc(g.name)}</td><td class="n">${ctr(g.net)}</td><td class="n">${g.share != null ? g.share.toFixed(1) + "%" : "–"}</td>
+        <td class="n">${m.change != null ? ctr(m.change) : "–"}</td><td class="rc" colspan="2">${rangeBar(m)}</td><td class="note">${esc(o.name.split("/")[0])}: ${ctr(o.net)}</td></tr>`; }).join("")}</tbody></table>`;
+  const charts = P.markets.map(m => `<div class="block"><h3><a href="#data/positioning/${m.key}">${esc(m.name)}</a> <span class="note">${esc(m.groups[0].name)}, net, since ${m.first.slice(0, 4)}</span></h3>
+      ${tsLine([{ pts: m.nets }], { H: 170, zero: true, label: `${m.name}: ${m.groups[0].name} net contracts each week`, xl: (() => { let py = ""; return d => { const y = d.slice(0, 4); if (y === py || +y % 4) return ""; py = y; return y; }; })() })}</div>`).join("");
+  const html = head(crumb, "Positioning", lede) + table +
+    `<p class="src">Net = long minus short, in contracts. Percentile: the share of the last ${P.weeks} weekly reports with a net at or below this week's (the dot; the tick is zero). 5 or under and 95 or over in amber.
+      Commodities use the Disaggregated report's Managed Money group, financial futures the Traders in Financial Futures report's Leveraged Funds group, each with the CFTC's own group names; <a href="https://www.cftc.gov/MarketReports/CommitmentsofTraders/ExplanatoryNotes/index.htm" target="_blank" rel="noopener">the CFTC's notes say who is in each ↗</a>.</p>
+    <div class="poscharts">${charts}</div>` +
+    legal(`Source: U.S. Commodity Futures Trading Commission, Commitments of Traders (futures only), via the CFTC's Public Reporting Environment; public domain. "The CFTC does not analyze the data nor make recommendations on it."`,
+      "CFTC staff don't know the reasons for traders' positions, and neither does this page.");
+  return { title: "Positioning", html };
+});
+function posMarket(key) {
+  const m = (D.pos?.markets || []).find(x => x.key === key);
+  if (!m) return { title: "Positioning", html: head(`<a href="#data">Data</a> / <a href="#data/positioning">Positioning</a>`, "Positioning", "") + missing("No market by that name is saved.") };
+  const rows = m.groups.map(g => `<tr><td>${esc(g.name)}</td><td class="n">${g.long.toLocaleString("en-US")}</td><td class="n">${g.short.toLocaleString("en-US")}</td><td class="n">${ctr(g.net)}</td><td class="n">${g.share != null ? g.share.toFixed(1) + "%" : "–"}</td></tr>`).join("");
+  const html = head(`<a href="#data">Data</a> / <a href="#data/positioning">Positioning</a>`, m.name, `CFTC ${m.kind} report, futures only, contract code ${esc(m.code)}. Week of ${fmt.day(m.newest)} ${m.newest.slice(0, 4)}.`) +
+    `<div class="two"><div><div class="block"><h3>${esc(m.groups[0].name)}, net, each week since ${fmt.day(m.first)} ${m.first.slice(0, 4)} <span class="note">contracts</span></h3>
+      ${tsLine([{ pts: m.nets }], { W: 640, H: 260, zero: true, label: `${m.name}: net contracts each week`, xl: (() => { let py = ""; return d => { const y = d.slice(0, 4); if (y === py || +y % 2) return ""; py = y; return y; }; })() })}</div></div>
+      <div><div class="block kf-block"><h3>Week of ${fmt.day(m.newest)}</h3><div class="kf"><div><span>Open interest</span>${m.oi.toLocaleString("en-US")}</div>
+        <div><span>${esc(m.groups[0].name)} net, on the week</span>${m.change != null ? ctr(m.change) : "–"}</div>
+        <div><span>Lowest in ${m.n} weeks</span>${ctr(m.lo)}</div><div><span>Highest in ${m.n} weeks</span>${ctr(m.hi)}</div>
+        <div><span>Percentile</span>${m.pct ?? "–"}</div></div>
+        <table><thead><tr><th>Group</th><th class="n">Long</th><th class="n">Short</th><th class="n">Net</th><th class="n">Of open interest</th></tr></thead><tbody>${rows}</tbody></table></div></div></div>` +
+    legal("Source: U.S. Commodity Futures Trading Commission, Commitments of Traders; public domain.", "Positions, not reasons.");
+  return { title: m.name, html };
+}
 page("data/attention", "data", () => {
   const A = D.attn, crumb = `<a href="#data">Data</a> / Attention`, lede = "How many people read each company's English Wikipedia article each day, bots left out, against its own usual. A count of readers, not a reason.";
   if (!A) return { title: "Attention", html: head(crumb, "Attention", lede) + missing("Nothing saved yet: the next check (or <code>python3 sec_crawler.py --grid-views</code>) fetches it.") };
@@ -1869,7 +1920,7 @@ page("method", "about", () => ({ title: "Methodology", html: head("About / Metho
 
 // ===================== search palette and keys =====================
 function palette() {
-  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask the crawler": "#ask", Workflows: "#workflows", Power: "#data/power", "Fed and rates": "#fed", "Yield curve": "#fed", "Treasury yields": "#fed", "Central banks": "#fed", "Electricity demand": "#data/power", Attention: "#data/attention", "Wikipedia views": "#data/attention", Backtest: "#backtest", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
+  const PAGES_LIST = { Home: "#home", Today: "#today", Dashboards: "#dashboards", Calendar: "#calendar", Companies: "#companies", Compare: "#compare", "Daily note": "#notes", "Findings library": "#library", "Ask the crawler": "#ask", Workflows: "#workflows", Power: "#data/power", Positioning: "#data/positioning", "Commitments of Traders": "#data/positioning", "Futures positions": "#data/positioning", "Fed and rates": "#fed", "Yield curve": "#fed", "Treasury yields": "#fed", "Central banks": "#fed", "Electricity demand": "#data/power", Attention: "#data/attention", "Wikipedia views": "#data/attention", Backtest: "#backtest", Games: "#games", "Higher or lower": "#games/hl", "Name the filing": "#games/name", "Before and after each report": "#workflows/reports", "Sector outliers this quarter": "#workflows/outliers", "Event study": "#study", "Chart of the day": "#chart", "Filing reader": "#reader", "Insider history": "#insiders",
     Sources: "#sources", Coverage: "#coverage", Filings: "#filings", "Risk and correlation": "#lab/risk", "Drawdown and volatility": "#lab/drawdown", "Position size": "#lab/size", "Compare from 100": "#lab/compare", "Paper account": "#sim/paper", Replay: "#sim/replay", League: "#league", Crawler: "#crawler", Methodology: "#method", ...(PRIVATE ? { Prices: "#data/prices" } : {}) };
   const ITEMS = [...Object.entries(PAGES_LIST).map(([l, h]) => ({ g: "Pages", label: l, right: "", go: h })),
     ...D.cos.map(c => ({ g: "Companies", label: c.name, right: c.t, go: "#company/" + c.t })),

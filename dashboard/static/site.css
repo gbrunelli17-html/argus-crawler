@@ -280,3 +280,9 @@ table.attn td.hi { color: var(--amber); }
 .tsl .pt { fill: var(--text); }
 .kf small.note { display: block; margin-top: 2px; }
 table.runs { font-size: 13px; } table.runs td, table.runs th { padding: 6px 8px; }
+table.pos td.rc { white-space: nowrap; }
+.rng { position: relative; display: inline-block; width: 150px; height: 8px; margin-right: 10px; vertical-align: middle; border-radius: 4px; background: var(--line); }
+.rng i.z { position: absolute; top: -3px; width: 1px; height: 14px; background: var(--faint); }
+.rng b { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--text); }
+td .n.hi, table.pos .hi { color: var(--amber, #f0b45a); }
+.poscharts { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: var(--s5) var(--s6); margin-top: var(--s6); }

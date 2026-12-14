@@ -67,6 +67,7 @@ from sources import eia   # oil and natural gas prices and stocks (EIA, needs EI
 from sources import grid   # how much electricity the lower 48 use (EIA's grid monitor, same key)
 from sources import pageviews   # daily Wikipedia views of each company's article (Wikimedia, no key)
 from sources import treasury   # the Treasury's daily yield curve (no key; public domain)
+from sources import cot   # CFTC Commitments of Traders: who holds futures, weekly (no key; public domain)
 from sources import finnhub_news   # company headlines (Finnhub, needs FINNHUB_API_KEY; personal use only)
 from sources import fed_rss   # Federal Reserve press releases and speeches (RSS)
 from sources import prices as price_source   # daily closes (Finnhub quote, needs FINNHUB_API_KEY), for the paper predictions
@@ -117,6 +118,7 @@ SHORT_INTEREST_FILE = DATA / "short_interest.json"   # FINRA short interest, wat
 ENERGY_FILE = DATA / "energy.json"   # EIA oil and gas prices and inventories (public domain)
 GRID_FILE = DATA / "grid.json"       # EIA grid monitor: daily and hourly electricity demand (public domain)
 PAGEVIEWS_FILE = DATA / "pageviews.json"   # Wikipedia views per company (CC0)
+COT_FILE = DATA / "cot.json"               # CFTC Commitments of Traders, 8 markets, weekly since 2006 (public domain)
 TREASURY_FILE = DATA / "treasury.json"     # Treasury par yield curve, each trading day since 2016 (public domain)
 HEADLINES_FILE = DATA / "headlines.json"   # headlines from news sources (titles and links only)
 PRICES_FILE = DATA / "prices.json"   # daily prices (Finnhub each day, Tiingo for the past), watched companies only (personal use)
@@ -822,6 +824,13 @@ def outside_data(public=False):
 def refresh_grid_and_views(ciks):
     """Electricity demand (EIA's grid monitor), the Treasury yield curve and Wikipedia views per company. None of
     them touches the SEC, so `python3 sec_crawler.py --grid-views` can run them on their own. One failing never stops the others."""
+    positions = load_cache(COT_FILE)
+    try:
+        new = cot.refresh(positions)
+        COT_FILE.write_text(json.dumps(positions))
+        print(f"CFTC Commitments of Traders: {positions['status']['detail']} ({new} new weeks).")
+    except Exception as e:
+        print(f"Couldn't get the CFTC Commitments of Traders: {str(e)[:150]}")
     curve = load_cache(TREASURY_FILE)
     try:
         days = treasury.refresh(curve)
