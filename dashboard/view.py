@@ -198,12 +198,12 @@ def chart_sales(c):
     out = []
     for k in range(math.ceil(math.log10(lo)), math.floor(math.log10(hi)) + 1):   # $10K, $100K, $1M ...
         x = X(10 ** k)
-        out.append(f'<line x1="{x:.1f}" x2="{x:.1f}" y1="14" y2="62" class="grid"/>')
+        out.append(f'<line x1="{_n(x)}" x2="{_n(x)}" y1="14" y2="62" class="grid"/>')
         out.append(text(x, h - 6, fd.money(10 ** k), "", "middle"))
     for i, o in enumerate(c["others"]):
         out.append(dot(X(o["value"]), mid + ((i % 3) - 1) * 7, 4.5, OTHER, f"{o['owner']} sold {fd.money(o['value'])} on {nice(o['date'])}"))
     xm = X(c["median"])
-    out.append(f'<line x1="{xm:.1f}" x2="{xm:.1f}" y1="14" y2="62" class="ref"/>')
+    out.append(f'<line x1="{_n(xm)}" x2="{_n(xm)}" y1="14" y2="62" class="ref"/>')
     out.append(text(xm, 10, f"median {fd.money(c['median'])}", "lbl", anchor(xm, W)))
     xt = X(c["this"])
     out.append(dot(xt, mid, 7, HL, f"This sale: {fd.money(c['this'])}"))
@@ -332,7 +332,7 @@ def chart_lines(c):
     step = nice_step(hi - lo, 4)
     v = math.ceil(lo / step) * step
     while v <= hi:
-        out.append(f'<line x1="{L}" x2="{R}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" class="grid"/>')
+        out.append(f'<line x1="{L}" x2="{R}" y1="{_n(Y(v))}" y2="{_n(Y(v))}" class="grid"/>')
         out.append(text(L - 6, Y(v) + 4, f"{v:,.0f}" if step >= 1 else f"{v:,.1f}", "", "end"))
         v += step
     for i, e_ in enumerate(ends):
@@ -343,13 +343,14 @@ def chart_lines(c):
     for s_ in sorted(series, key=lambda s_: s_["hl"]):   # gray first, so the amber line is drawn on top
         color = HL if s_["hl"] else OTHER
         pts = s_["points"]
-        path = " ".join(f"{'M' if i == 0 else 'L'}{X(p[0]):.1f},{Y(p[1]):.1f}" for i, p in enumerate(pts))
-        out.append(f'<path d="{path}" fill="none" stroke="{color}" stroke-width="2" stroke-linejoin="round"/>')
+        path = " ".join(f"{'M' if i == 0 else 'L'}{_n(X(p[0]))},{_n(Y(p[1]))}" for i, p in enumerate(pts))
+        out.append(f'<path d="{path}" stroke="{color}" class="ln"/>')
         for p in pts:
             tip = f"{s_['name']}, quarter ended {nice(p[0])}: {p[1]:,.1f}" + (" (4th quarter, worked out)" if p[2] else "")
             x, y = X(p[0]), Y(p[1])
-            out.append(mark(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="transparent"/>'
-                            f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4" fill="{"var(--card)" if p[2] else color}" stroke="{color}" stroke-width="2"/>', tip))
+            fill = "" if p[2] else f' fill="{color}"'
+            out.append(mark(f'<circle cx="{_n(x)}" cy="{_n(y)}" r="11" class="hit"/>'
+                            f'<circle cx="{_n(x)}" cy="{_n(y)}" r="4"{fill} stroke="{color}" class="{"lp lph" if p[2] else "lp"}"/>', tip))
         last = pts[-1]
         labels.append((X(last[0]), Y(last[1]), f"{last[1]:,.0f}" if abs(last[1]) >= 100 else f"{last[1]:,.1f}",
                        "lbl strong" if s_["hl"] else "lbl"))
@@ -360,7 +361,7 @@ def chart_lines(c):
         for s_ in reversed(series):
             label = s_["name"]
             x -= 6.6 * len(label) + 24
-            out.append(f'<line x1="{x:.1f}" x2="{x + 14:.1f}" y1="6" y2="6" stroke="{HL if s_["hl"] else OTHER}" stroke-width="2"/>')
+            out.append(f'<line x1="{_n(x)}" x2="{_n(x + 14)}" y1="6" y2="6" stroke="{HL if s_["hl"] else OTHER}" class="lp"/>')
             out.append(text(x + 18, 10, label, "lbl"))
     return svg(W, h, ", ".join(s_["name"] for s_ in series) + " by quarter", out)
 
@@ -379,20 +380,20 @@ def chart_news(c):
     step = nice_step(hi, 3)
     v = step
     while v < hi:
-        out.append(f'<line x1="{L}" x2="{R}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" class="grid"/>')
+        out.append(f'<line x1="{L}" x2="{R}" y1="{_n(Y(v))}" y2="{_n(Y(v))}" class="grid"/>')
         out.append(text(L - 6, Y(v) + 4, f"{v:,.0f}", "", "end")); v += step
     for i, d in enumerate(days):
         n = c["daily"][d]
         x, recent = L + i * bw, d in c["recent_days"]
         top = Y(n)
-        out.append(mark(f'<rect x="{x + 1:.1f}" y="{T:.1f}" width="{bw - 2:.1f}" height="{B - T:.1f}" fill="transparent"/>'
-                        f'<rect x="{x + 1:.1f}" y="{min(top, B - 2):.1f}" width="{max(1, bw - 2):.1f}" height="{max(2, B - top):.1f}" rx="2" fill="{HL if recent else OTHER}"/>',
+        out.append(mark(f'<rect x="{_n(x + 1)}" y="{_n(T)}" width="{_n(bw - 2)}" height="{_n(B - T)}" class="hit"/>'
+                        f'<rect x="{_n(x + 1)}" y="{_n(min(top, B - 2))}" width="{_n(max(1, bw - 2))}" height="{_n(max(2, B - top))}" rx="2" fill="{HL if recent else OTHER}"/>',
                         f"{nice(d)}: {n} article{'s' if n != 1 else ''}" + (" (recent window)" if recent else "")))
         if i in (0, len(days) - 1):
             dd = fd.to_date(d)
             out.append(text(x + bw / 2, h - 4, f"{dd:%b} {dd.day}", "", "middle"))
     yn = Y(c["normal"])
-    out.append(f'<line x1="{L}" x2="{R}" y1="{yn:.1f}" y2="{yn:.1f}" class="ref" stroke-dasharray="4 3"/>')
+    out.append(f'<line x1="{L}" x2="{R}" y1="{_n(yn)}" y2="{_n(yn)}" class="ref" stroke-dasharray="4 3"/>')
     out.append(text(L + 4, yn - 5, f"normal {c['normal']:.1f}/day", "lbl"))
     heads = "".join(f'<li><a href="{e(a["url"])}" target="_blank" rel="noopener">{e(a["title"])}</a><span>{e(a["domain"])} · {e(nice(a["date"]))}</span></li>'
                     for a in c["headlines"])
@@ -442,15 +443,15 @@ def chart_shorts(c):
     step = nice_step(hi - lo, 3)
     v = math.ceil(lo / step) * step
     while v <= hi:
-        out.append(f'<line x1="{L}" x2="{R}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" class="grid"/>')
+        out.append(f'<line x1="{L}" x2="{R}" y1="{_n(Y(v))}" y2="{_n(Y(v))}" class="grid"/>')
         out.append(text(L - 6, Y(v) + 4, f"{v:.0f}%", "", "end")); v += step
-    path = " ".join(f"{'M' if i == 0 else 'L'}{X(i):.1f},{Y(sh):.1f}" for i, (_, sh) in enumerate(pts[:-1]))
-    path += f" L{X(len(pts) - 1):.1f},{Y(pts[-1][1]):.1f}"
-    out.append(f'<path d="{path}" fill="none" stroke="{OTHER}" stroke-width="2" stroke-linejoin="round"/>')
+    path = " ".join(f"{'M' if i == 0 else 'L'}{_n(X(i))},{_n(Y(sh))}" for i, (_, sh) in enumerate(pts[:-1]))
+    path += f" L{_n(X(len(pts) - 1))},{_n(Y(pts[-1][1]))}"
+    out.append(f'<path d="{path}" stroke="{OTHER}" class="ln"/>')
     for i, (d, sh) in enumerate(pts[:-1]):
-        out.append(mark(f'<circle cx="{X(i):.1f}" cy="{Y(sh):.1f}" r="9" fill="transparent"/>', f"{nice(d)}: {sh:.1f}% short"))
+        out.append(mark(f'<circle cx="{_n(X(i))}" cy="{_n(Y(sh))}" r="9" class="hit"/>', f"{nice(d)}: {sh:.1f}% short"))
     ya = Y(c["avg"])
-    out.append(f'<line x1="{L}" x2="{R}" y1="{ya:.1f}" y2="{ya:.1f}" class="ref" stroke-dasharray="4 3"/>')
+    out.append(f'<line x1="{L}" x2="{R}" y1="{_n(ya)}" y2="{_n(ya)}" class="ref" stroke-dasharray="4 3"/>')
     out.append(text(R + 6, ya + 4, f"avg {c['avg']:.0f}%", "lbl"))
     d, sh = pts[-1]
     flagged = c.get("flagged", True)
@@ -673,8 +674,8 @@ def overview_sectors(stats, found, sector_order):
         out.append(text(WIDE - 4, y + 4, f"{len(st['growth'])} of {total}" + (" · no median" if st["median"] is None else ""), "", "end"))
         if st["median"] is not None:
             xm = X(st["median"])
-            out.append(mark(f'<rect x="{xm - 5:.1f}" y="{y - 11:.1f}" width="10" height="22" fill="transparent"/>'
-                            f'<line x1="{xm:.1f}" x2="{xm:.1f}" y1="{y - 9:.1f}" y2="{y + 9:.1f}" class="med"/>',
+            out.append(mark(f'<rect x="{_n(xm - 5)}" y="{_n(y - 11)}" width="10" height="22" class="hit"/>'
+                            f'<line x1="{_n(xm)}" x2="{_n(xm)}" y1="{_n(y - 9)}" y2="{_n(y + 9)}" class="med"/>',
                             f"{s} median: {fd.pct(st['median'])}"))
         for t, p in sorted(st["growth"].items(), key=lambda kv: kv[0] in outliers):   # highlighted ones drawn last, on top
             hot = t in outliers
@@ -740,7 +741,7 @@ def overview_scatter(filings, sector_of, found):
         tip = f"{t}: revenue {fd.pct(rx)}, net income {fd.pct(ny)} ({per})" + (" · off the scale, drawn at the edge" if off else "")
         attrs = f'data-s="{e(sector_of.get(t, ""))}" data-t="{e(t)}"'
         if off:   # hollow ring = the real value is past the edge of the chart
-            out.append(mark(f'<circle cx="{X(rx):.1f}" cy="{Y(ny):.1f}" r="12" fill="transparent"/><circle cx="{X(rx):.1f}" cy="{Y(ny):.1f}" r="5" fill="none" stroke="{HL if hot else OTHER}" stroke-width="2"/>', tip, attrs))
+            out.append(mark(f'<circle cx="{_n(X(rx))}" cy="{_n(Y(ny))}" r="12" class="hit"/><circle cx="{_n(X(rx))}" cy="{_n(Y(ny))}" r="5" fill="none" stroke="{HL if hot else OTHER}" class="lp"/>', tip, attrs))
         else:
             out.append(dot(X(rx), Y(ny), 6 if hot else 4.5, HL if hot else OTHER, tip, attrs))
         if hot:
@@ -1025,18 +1026,22 @@ def market_block(t, market, medians, why_not=None):
 
 
 
-def finding_card(f, watchable):
-    try:   # one chart that can't be drawn shouldn't take the whole findings list down with it
-        chart = CHARTS[f["chart"]["type"]](f["chart"]) if f["chart"]["type"] in CHARTS else ""
-    except Exception as err:
-        print(f"  couldn't draw the chart for {f['ticker']} {f['rule']}: {err}")
+def finding_card(f, watchable, defer_sales=False):
+    chart_type = f["chart"]["type"]
+    if defer_sales and chart_type == "sales":
         chart = ""
+    else:
+        try:   # one chart that can't be drawn shouldn't take the whole findings list down with it
+            chart = CHARTS[chart_type](f["chart"]) if chart_type in CHARTS else ""
+        except Exception as err:
+            print(f"  couldn't draw the chart for {f['ticker']} {f['rule']}: {err}")
+            chart = ""
     nums = "".join(f'<div><dt>{e(a)}</dt><dd>{e(b)}</dd></div>' for a, b in f["numbers"])
     docs = [a for a in f["docs"] if a in watchable][:4]
     # what the spider needs to read this finding's lines first and end with how it was worked out
     brief = {"text": f["text"], "strength": f["strength"], "why": f["strength_why"], "rule": RULE_TITLES.get(f["rule"], f["rule"]),
              "rule_text": f.get("rule_text", ""), "calc": f.get("calc") or [], "evidence": f.get("evidence") or []}
-    watch = (f'<button class="fd-watch" data-docs="{e(json.dumps(docs))}" data-fd="{e(json.dumps(brief))}">Watch the crawler read '
+    watch = (f'<button class="fd-watch" data-docs="{e(json.dumps(docs, separators=(",", ":")))}" data-fd="{e(json.dumps(brief, separators=(",", ":")))}">Watch the crawler read '
              f'{"it" if len(docs) == 1 else f"the {len(docs)} filings"} ›</button>' if docs
              else '<span class="muted small">No saved filing text to crawl for this one.</span>')
     return f'''
@@ -1044,12 +1049,50 @@ def finding_card(f, watchable):
         <div class="fd-top">{strength_badge(f["strength"])}<b class="fd-t">{e(f["ticker"])}</b>
           <span class="fd-rule">{e(RULE_TITLES.get(f["rule"], f["rule"]))}</span><span class="fd-date">{e(nice(f["date"]))}</span></div>
         <p class="fd-text">{e(f["text"])}</p>
-        <div class="fd-chart">{LEGENDS.get(f["chart"]["type"], "")}{chart}</div>
+        <div class="fd-chart">{LEGENDS.get(chart_type, "")}{chart}</div>
         <dl class="fd-nums">{nums}</dl>
         <p class="fd-why"><b>Why {e(f["strength"])}:</b> {e(f["strength_why"].split(": ", 1)[-1])}. <span>Rule: {e(f["rule_text"])}.</span>
           {f'<br><span class="fd-note">{e(f["note"])}</span>' if f["note"] else ""}</p>
         <div class="fd-act"><a href="{e(f["link"])}" target="_blank" rel="noopener">Check it on SEC.gov ↗</a>{watch}</div>
       </article>'''
+
+
+def _num_val(v):
+    """Store exact dollar amounts compactly: whole numbers as int, otherwise keep the exact float."""
+    fv = float(v)
+    return int(fv) if fv.is_integer() else fv
+
+
+def findings_cards_payload(found, watchable):
+    """Pack finding cards into a compact JSON object so the initial HTML stays light and only visible cards mount.
+    Keeps Python's finding_card() as the single source of truth; only the huge chart_sales scatters (thousands of
+    shared dots across cards) are pooled as data and drawn on mount by renderSalesChart()."""
+    owners, owner_idx = [], {}
+    sales, sale_idx = [], {}
+    cards = []
+    for f in found:
+        sales_spec = None
+        if f["chart"]["type"] == "sales":
+            c = f["chart"]
+            refs = []
+            for o in c["others"]:
+                oi = owner_idx.get(o["owner"])
+                if oi is None:
+                    oi = len(owners)
+                    owner_idx[o["owner"]] = oi
+                    owners.append(o["owner"])
+                val = _num_val(o["value"])
+                skey = (oi, val, o["date"])
+                si = sale_idx.get(skey)
+                if si is None:
+                    si = len(sales)
+                    sale_idx[skey] = si
+                    sales.append([oi, val, o["date"]])
+                refs.append(si)
+            sales_spec = [_num_val(c["this"]), _num_val(c["median"]), c.get("label", "this sale"), refs]
+        html_card = finding_card(f, watchable, defer_sales=sales_spec is not None)
+        cards.append([f["sector"], f["ticker"], f["rule"], f["strength"], html_card, sales_spec])
+    return {"cards": cards, "so": owners, "ss": sales}
 
 
 def insider_totals_by_ticker(filings, sector_of):
@@ -1121,7 +1164,8 @@ def render(found, stats, filings, sector_of, sector_order, watchable):
                        for s in ("high", "medium", "low"))
              + f'<div class="ftile"><b id="ftBuys">{sum(v["buys"] for v in totals.values())}</b><span>Form 4s with open-market insider buys, last 12 months</span></div>'
              + f'<div class="ftile"><b id="ftSales">{fd.money(sum(v["sales"] for v in totals.values()))}</b><span>Insider sales, last 12 months</span></div>')
-    cards = "".join(finding_card(f, watchable) for f in found) or '<p class="muted">No findings yet.</p>'
+    cards_json = json.dumps(findings_cards_payload(found, watchable), separators=(",", ":")).replace("</", "<\\/")
+    cards_empty = "" if found else '<p class="muted">No findings yet.</p>'
     scatter = (f'''<figure class="vcard"><figcaption><b>Revenue vs net income</b><span>Change vs a year earlier in each company's latest
           report. Dots in the top-left and bottom-right moved opposite ways; amber ones are findings.</span></figcaption>{sc_svg}
           {f'<p class="vnote">{e(sc_note)}</p>' if sc_note else ""}<details><summary>Show as a table</summary>{sc_table}</details></figure>''' if sc_svg else "")
@@ -1144,12 +1188,13 @@ def render(found, stats, filings, sector_of, sector_order, watchable):
     {shortcard}
   </div>
   <div class="rchips"><button type="button" class="newonly" id="fStrOff" hidden></button>{rule_chips}</div>
-  <div class="fgrid" id="fgrid">{cards}</div>
+  <script type="application/json" id="findingsData">{cards_json}</script>
+  <div class="fgrid" id="fgrid">{cards_empty}</div>
   <p class="fempty" id="fEmpty" hidden>No findings match these filters.</p>
   <div class="fmore"><button id="fMore" hidden></button></div>
   <p class="fdisc">Findings say what's in the filings, not why it happened or what to do about it. Insider numbers come from the Form 4s
     the crawler saved (all since the newest SEC insider data set, fewer before), so they're not a complete history.</p>
-  <script>const INSIDER_TOTALS = {json.dumps(totals)};</script>
+  <script>const INSIDER_TOTALS = {json.dumps(totals, separators=(",", ":"))};</script>
   </section>'''
 
 
@@ -1306,14 +1351,17 @@ def deep_dive(t, company, found, stats, filings, news, sector_of):
             f'<span class="muted small">{e(nice(f["date"]))}</span><br>{e(f["text"])} <a href="{e(f["link"])}" target="_blank" rel="noopener">source ↗</a></li>'
             for f in mine) + "</ul></div>")
     name = (company or {}).get("name", t)
-    return (f'<template id="dd-{e(t)}"><div class="dd-head"><b>{e(t)}</b><span>{e(name)}</span><em class="sec">{e(sector_of.get(t, "Other"))}</em>'
-            f'<span class="muted small">{len(mine)} finding{"s" if len(mine) != 1 else ""}</span></div><div class="dd-grid">{"".join(ws_tag(b) for b in blocks)}</div></template>')
+    return (f'<div class="dd-head"><b>{e(t)}</b><span>{e(name)}</span><em class="sec">{e(sector_of.get(t, "Other"))}</em>'
+            f'<span class="muted small">{len(mine)} finding{"s" if len(mine) != 1 else ""}</span></div>'
+            f'<div class="dd-grid">{"".join(ws_tag(b) for b in blocks)}</div>')
 
 
 def deep_dives(found, stats, filings, companies, news, sector_of):
-    """All the deep-dive panels (hidden until opened) plus the empty panel they open into."""
-    body = "".join(deep_dive(t, c, found, stats, filings, news, sector_of) for t, c in companies.items())
-    return (body + '<div id="ddPanel" class="dd-panel" hidden role="dialog" aria-modal="true" aria-label="Company deep dive">'
+    """All the deep-dive panels in one inert JSON map (parsed only when first opened), plus the empty panel they open into."""
+    dd_map = {t: deep_dive(t, c, found, stats, filings, news, sector_of) for t, c in companies.items()}
+    payload = json.dumps(dd_map, separators=(",", ":")).replace("</", "<\\/")
+    return (f'<script type="application/json" id="ddData">{payload}</script>'
+            '<div id="ddPanel" class="dd-panel" hidden role="dialog" aria-modal="true" aria-label="Company deep dive">'
             '<div class="dd-inner"><button class="dd-close" aria-label="Close">×</button><div id="ddBody"></div></div></div>')
 
 
@@ -1358,6 +1406,7 @@ CSS = r"""
 .vz .grid { stroke:var(--line); stroke-width:1; } .vz .ref0 { stroke:var(--line2); stroke-width:1; }
   .vz .ref, .vz .med { stroke:var(--text); stroke-width:1.5; }
   .vz .hit { fill:transparent; } .vz .pt { stroke:var(--card); stroke-width:2; } .vz polygon.pt { stroke-linejoin:round; }
+  .vz .ln { fill:none; stroke-width:2; stroke-linejoin:round; } .vz .lp { stroke-width:2; } .vz .lph { fill:var(--card); }
   .vz .mk { cursor:default; outline:none; } .vz .mk:focus-visible circle:last-child, .vz .mk:focus-visible polygon { stroke:var(--text); }
   .vz .frow.dim, .vz .mk.dim { opacity:.18; } .vtable tr.dim { display:none; }
   .vlegend { display:flex; gap:14px; font-size:12px; color:var(--dim); margin-bottom:4px; } .vlegend i { font-style:normal; }
@@ -1490,12 +1539,22 @@ JS = r"""
   // the deep-dive overlay is written inside the Findings section; move it to the page itself, so it still shows
   // when it's opened from another tab (Big picture, Tape, Compare) while the Findings tab is hidden
   { const ddp = document.getElementById("ddPanel"); if (ddp && ddp.parentNode !== document.body) document.body.appendChild(ddp); }
-  // company deep-dive: copy the company's hidden panel into the overlay
+  // deep-dive HTML stays inside inert JSON (#ddData) so 61 panels + 600+ SVGs aren't parsed into DOM on load
+  let _ddMap = null;
+  window.deepDiveHtml = t => {
+    if (!_ddMap) {
+      const el = document.getElementById("ddData");
+      if (!el) return "";
+      try { _ddMap = JSON.parse(el.textContent); } catch (e) { _ddMap = {}; }
+    }
+    return _ddMap[t] || "";
+  };
+  // company deep-dive: inflate the company's HTML into the overlay
   function openDeep(t) {
-    const tpl = document.getElementById("dd-" + t), panel = document.getElementById("ddPanel");
-    if (!tpl || !panel) return;
+    const html = window.deepDiveHtml(t), panel = document.getElementById("ddPanel");
+    if (!html || !panel) return;
     const body = document.getElementById("ddBody");
-    body.innerHTML = ""; body.appendChild(tpl.content.cloneNode(true));
+    body.innerHTML = html;
     panel.dataset.t = t;   // which company is open, for the "Own window" button
     panel.hidden = false; document.body.style.overflow = "hidden";
     panel.querySelector(".dd-close").focus();
@@ -1513,19 +1572,87 @@ JS = r"""
   document.addEventListener("keydown", ev => { if (ev.key === "Escape") closeDeep(); });   // accession -> what the crawler reads for that filing
   const firstN = () => +(window.SETTINGS || {}).findFirst || 6;   // findings shown before "Show all" (a Settings choice)
   let fRule = "ALL", fAll = false, fStr = "ALL";   // kind of finding, show all, strength
-  const moneyJs = v => { const a = Math.abs(v); return (v < 0 ? "-" : "") + (a >= 1e9 ? "$" + (a / 1e9).toFixed(1) + "B" : a >= 1e6 ? "$" + (a / 1e6).toFixed(1) + "M" : "$" + Math.round(a).toLocaleString()); };
+  const moneyJs = v => { const a = Math.abs(v); return (v < 0 ? "-" : "") + (a >= 1e9 ? "$" + (a / 1e9).toFixed(1) + "B" : a >= 1e6 ? "$" + (a / 1e6).toFixed(1) + "M" : "$" + Math.round(a).toLocaleString("en-US")); };
+  // chart_sales renderer: exact match for Python view.chart_sales (verified in tests/test_page_weight.py)
+  function renderSalesChart(spec, owners, sales) {
+    const [thisVal, medVal, label, refs] = spec;
+    const W = 520, L = 24, R = 496, mid = 38, h = 84, HL = "#f0b45a", OTHER = "#6e7681";
+    const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const escH = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#x27;" })[c]);
+    const rEven = (x, dp) => {
+      if (!dp) {
+        const fl = Math.floor(x), r = (x - fl === 0.5) ? (fl % 2 === 0 ? fl : fl + 1) : Math.round(x);
+        return r.toLocaleString("en-US");
+      }
+      // In IEEE-754 binary float, the only exact .x5 ties at 1 decimal place are .25 and .75 (odd multiples of 1/4).
+      const q = x * 4;
+      if (Number.isInteger(q) && Math.abs(q % 2) === 1) return (x + ((q % 4 + 4) % 4 === 1 ? -0.05 : 0.05)).toFixed(1);
+      return x.toFixed(1);
+    };
+    const moneyS = v => { const a = Math.abs(v); return (v < 0 ? "-" : "") + (a >= 1e9 ? "$" + rEven(a / 1e9, 1) + "B" : a >= 1e6 ? "$" + rEven(a / 1e6, 1) + "M" : "$" + rEven(a, 0)); };
+    const _n = x => { let s = rEven(x, 1); if (s.endsWith(".0")) s = s.slice(0, -2); return s === "-0" ? "0" : s; };
+    const niceD = d => { const p = String(d || "").slice(0, 10).split("-"); return p.length === 3 ? `${MON[+p[1] - 1]} ${+p[2]}, ${p[0]}` : ""; };
+    const scaleS = (v, lo, hi, a, b) => hi === lo ? (a + b) / 2 : a + (v - lo) / (hi - lo) * (b - a);
+    const ancS = (x, w) => x < w * 0.2 ? "start" : x > w * 0.8 ? "end" : "middle";
+    const txt = (x, y, s, cls, anc) => `<text x="${_n(x)}" y="${_n(y)}"${anc && anc !== "start" ? ` text-anchor="${anc}"` : ""}${cls ? ` class="${cls}"` : ""}>${escH(s)}</text>`;
+    const dotS = (x, y, r, color, tip) => `<g class="mk" data-tip="${escH(tip)}" tabindex="0"><circle cx="${_n(x)}" cy="${_n(y)}" r="${_n(Math.max(r + 6, 12))}" class="hit"/><circle cx="${_n(x)}" cy="${_n(y)}" r="${_n(r)}" fill="${color}" class="pt"/></g>`;
+    let loV = thisVal, hiV = thisVal;
+    for (let i = 0; i < refs.length; i++) { const v = sales[refs[i]][1]; if (v < loV) loV = v; if (v > hiV) hiV = v; }
+    const lo = loV / 1.8, hi = hiV * 1.8, lLo = Math.log10(lo), lHi = Math.log10(hi);
+    const X = v => scaleS(Math.log10(v), lLo, lHi, L, R);
+    const out = [];
+    for (let k = Math.ceil(lLo); k <= Math.floor(lHi); k++) {
+      const p10 = Math.pow(10, k), x = X(p10);
+      out.push(`<line x1="${_n(x)}" x2="${_n(x)}" y1="14" y2="62" class="grid"/>`);
+      out.push(txt(x, h - 6, moneyS(p10), "", "middle"));
+    }
+    for (let i = 0; i < refs.length; i++) {
+      const [oi, val, dt] = sales[refs[i]];
+      out.push(dotS(X(val), mid + ((i % 3) - 1) * 7, 4.5, OTHER, `${owners[oi]} sold ${moneyS(val)} on ${niceD(dt)}`));
+    }
+    const xm = X(medVal);
+    out.push(`<line x1="${_n(xm)}" x2="${_n(xm)}" y1="14" y2="62" class="ref"/>`);
+    out.push(txt(xm, 10, `median ${moneyS(medVal)}`, "lbl", ancS(xm, W)));
+    const xt = X(thisVal);
+    out.push(dotS(xt, mid, 7, HL, `This sale: ${moneyS(thisVal)}`));
+    out.push(txt(xt, mid - 14, `${label || "this sale"} ${moneyS(thisVal)}`, "lbl strong", ancS(xt, W)));
+    return `<svg viewBox="0 0 ${W} ${h}" class="vz" role="img" aria-label="This sale compared with the company&#x27;s other saved sales, log scale">${out.join("")}</svg>`;
+  }
+  let _fdData = null, _fdHtmlCache = [];
+  function getFindingsData() {
+    if (!_fdData) {
+      const el = document.getElementById("findingsData");
+      try { _fdData = el ? JSON.parse(el.textContent) : { cards: [], so: [], ss: [] }; } catch (e) { _fdData = { cards: [], so: [], ss: [] }; }
+      _fdHtmlCache = new Array(_fdData.cards.length);
+    }
+    return _fdData;
+  }
+  function cardHtmlAt(i) {
+    if (_fdHtmlCache[i] !== undefined) return _fdHtmlCache[i];
+    const d = getFindingsData(), c = d.cards[i];
+    let h = c[4];
+    // function replacer so dollar signs in chart labels (e.g. $&, $') are inserted literally
+    if (c[5]) h = h.replace('<div class="fd-chart"></div>', () => '<div class="fd-chart">' + renderSalesChart(c[5], d.so, d.ss) + '</div>');
+    return (_fdHtmlCache[i] = h);
+  }
   function filterFindings() {
-    const inScope = el => sectorOk(el.dataset.s, el.dataset.t) && (t === "ALL" || !el.dataset.t || el.dataset.t === t);
+    const d = getFindingsData(), cards = d.cards;
     let shown = 0, match = 0;
     const FIRST = firstN();
     const n = { high: 0, medium: 0, low: 0 };
-    $$(".fd").forEach(c => {
-      const scoped = inScope(c), ok = scoped && (fRule === "ALL" || c.dataset.r === fRule) && (fStr === "ALL" || c.dataset.str === fStr);
-      if (scoped) n[c.dataset.str]++;
-      if (ok) match++;
-      c.hidden = !(ok && (fAll || shown < FIRST));
-      if (!c.hidden) shown++;
-    });
+    const vis = [];
+    for (let i = 0; i < cards.length; i++) {
+      const [s, tk, rule, str] = cards[i];
+      const scoped = sectorOk(s, tk) && (t === "ALL" || !tk || tk === t);
+      const ok = scoped && (fRule === "ALL" || rule === fRule) && (fStr === "ALL" || str === fStr);
+      if (scoped) n[str]++;
+      if (ok) {
+        match++;
+        if (fAll || shown < FIRST) { vis.push(i); shown++; }
+      }
+    }
+    const grid = document.getElementById("fgrid");
+    if (grid) grid.innerHTML = vis.length ? vis.map(cardHtmlAt).join("") : (!cards.length ? '<p class="muted">No findings yet.</p>' : "");
     document.getElementById("ftAll").textContent = n.high + n.medium + n.low;
     ["high", "medium", "low"].forEach(s => document.getElementById("ft_" + s).textContent = n[s]);
     // insider tiles: add up the companies in the current filter
@@ -1602,7 +1729,8 @@ JS = r"""
     x.observations = (it.observations || []).filter(o => keep.has(o.key));
     return x;
   }
-  $$(".fd-watch").forEach(b => b.onclick = () => {
+  document.getElementById("fgrid").addEventListener("click", ev => {
+    const b = ev.target.closest(".fd-watch"); if (!b) return;
     const fd = b.dataset.fd ? JSON.parse(b.dataset.fd) : null;
     const items = JSON.parse(b.dataset.docs).map(a => FDOCS[a]).filter(Boolean).map(x => focusItem(x, fd));
     if (!items.length) return;

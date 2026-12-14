@@ -588,9 +588,8 @@ JS = r"""
     const TABS = [["overview", "Overview"], ["numbers", "Numbers"], ["insiders", "Insiders"], ["owners", "Owners"], ["news", "News"],
                   ["headlines", "Headlines"], ["shorts", "Short data"], ["filings", "Filings"], ["paper", "Paper"]];
     function panels(t) {
-      const tpl = document.getElementById("dd-" + t), box = $("wsPanels");
-      box.innerHTML = "";
-      if (tpl) box.appendChild(tpl.content.cloneNode(true));
+      const html = window.deepDiveHtml ? window.deepDiveHtml(t) : "", box = $("wsPanels");
+      box.innerHTML = html;
       box.querySelectorAll('[data-ws="findings"]').forEach(b => b.remove());
       const hl = (D.hl || {})[t] || [];
       const hlBox = document.createElement("div"); hlBox.dataset.ws = "headlines"; hlBox.className = "dd-b";

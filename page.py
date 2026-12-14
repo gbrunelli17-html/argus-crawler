@@ -135,6 +135,107 @@ def tone(f):
 
 # ---------------- dashboard ----------------
 
+SEC_EDGAR_PREFIX = "https://www.sec.gov/Archives/edgar/data/"
+
+
+def short_sec_url(url):
+    """Trim the repeated SEC EDGAR archive prefix inside JSON payloads; JS restores it on decode."""
+    return "^" + url[len(SEC_EDGAR_PREFIX):] if url and url.startswith(SEC_EDGAR_PREFIX) else (url or "")
+
+
+def filing_detail_data(f):
+    """Compact structured representation of detail_html(f) so 2,600+ filing details stay out of initial HTML
+    and render on demand when a row is opened. Matches detail_html(f) branch-for-branch."""
+    frm = f["form"]
+    if frm in ("10-Q", "10-K"):
+        nums = f.get("numbers") or []
+        if not f.get("read"):
+            return ["nr"]
+        if not nums:
+            return ["nn"]
+        cards = []
+        for n in nums:
+            u = n["unit"]
+            now_m = money(n["now"], u)
+            now_p = period_text(n.get("now_start"), n["now_end"], n["kind"])
+            if "before" in n:
+                up = n.get("pct", 0) >= 0
+                pct_s = f"{'+' if up else ''}{n['pct']:.1f}%" if "pct" in n else ""
+                cards.append([n["label"], now_m, now_p, money(n["before"], u),
+                              period_text(n.get("before_start"), n["before_end"], n["kind"]),
+                              short_sec_url(n["before_link"]), pct_s, 1 if up else 0])
+            else:
+                cards.append([n["label"], now_m, now_p])
+        return ["fin", cards]
+    if amendment_note(f):
+        return ["m", f"{amendment_note(f)}."]
+    if frm == "4":
+        if not f.get("read"):
+            return ["nr"]
+        ins = f["insider"]
+        txs = [[t["date"], t["kind"], t["label"], f"{t['shares']:,.0f}",
+                ("$%.2f" % t["price"]) if t["price"] else "",
+                money(t["value"]) if t["value"] else ""] for t in ins["txs"]]
+        return ["f4", ins["owner"], ins["role"] or "", txs]
+    if frm in ("13G", "13D"):
+        st = f.get("stake") or {}
+        if not f.get("read"):
+            return ["nr"]
+        if st.get("other_issuer") or st.get("unreadable") or not st.get("owners"):
+            return ["m", f"{summary(f)}."]
+        owns = [[p["name"], shares_text(p), f"{p['pct']:g}%"] for p in st["owners"]]
+        ev_d = nice_date(st["event_date"]) if st.get("event_date") else ""
+        return ["13", owns, 1 if st["amend"] else 0, st["class"] or "", ev_d]
+    if frm == "144":
+        if not f.get("planned"):
+            return ["nr"]
+        p = f["planned"]
+        approx = nice_date(p["approx_date"]) if p.get("approx_date") else ""
+        s3 = [[nice_date(s["date"]), f"{s['shares']:,.0f}", money(s["proceeds"]) if s["proceeds"] else ""] for s in p["sold_3m"]]
+        plans = [nice_date(d) for d in p["plan_dates"]]
+        return ["144", p["seller"].title(), p["relationship"] or "", approx,
+                f"{p['shares']:,.0f}", money(p["value"]) if p["value"] else "", s3, plans]
+    if frm == "8-K":
+        codes = [c.strip() for c in (f.get("items") or "").split(",") if c.strip()]
+        return ["8k", codes]
+    return None
+
+
+def filing_row_data(f):
+    """Columnar tuple for one filing row in #filingsData: [ticker, form, acc, date, summary, tone, is_new, short_link, detail]."""
+    return [f["ticker"], f["form"], f["accession"], f["date"], summary(f), tone(f),
+            1 if f["new"] else 0, short_sec_url(f["link"]), filing_detail_data(f)]
+
+
+def filing_row_html(f):
+    """Exact HTML for one closed filing row (single reference tested against dashboard/crawler.py's JS renderer)."""
+    e = html.escape
+    cls = "f" + f["form"].replace("-", "")
+    new_badge = '<span class="new">NEW</span>' if f["new"] else ""
+    return (f'<div class="row" data-t="{e(f["ticker"])}" data-s="{e(SECTOR_OF.get(f["ticker"], "Other"))}" '
+            f'data-f="{e(f["form"])}" data-acc="{e(f["accession"])}" data-d="{e(f["date"][:7])}">'
+            f'<button class="line">'
+            f'<span class="tick">{e(f["ticker"])}</span>'
+            f'<span class="badge {cls}">{e(f["form"])}</span>'
+            f'<span class="what">{e(FORM_NAMES.get(f["form"], "Filing"))}<small class="{tone(f)}">{e(summary(f))}</small></span>'
+            f'{new_badge}'
+            f'<span class="date">{e(nice_date(f["date"]))}</span>'
+            f'<span class="chev">›</span>'
+            f'</button></div>')
+
+
+def filings_payload(filings, companies):
+    """Build the compact JSON object for #filingsData so rows render one page at a time in the browser."""
+    rows = [filing_row_data(f) for f in filings
+            if f["ticker"] in companies and not (f.get("stake") or {}).get("other_issuer")]
+    return {
+        "forms": dict(FORM_NAMES),
+        "items8k": {k: [v[0], 1 if v[1] else 0] for k, v in ITEMS_8K.items()},
+        "sectors": {t: SECTOR_OF.get(t, "Other") for t in companies},
+        "rows": rows,
+    }
+
+
 def detail_html(f):
     e = html.escape
     if f["form"] in ("10-Q", "10-K"):
@@ -643,25 +744,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
     form_chips = '<button class="chip on" data-f="ALL">All types</button>' + "".join(
         f'<button class="chip" data-f="{e(f)}">{e(FORM_NAMES.get(f, f))}</button>' for f in sorted(FORMS))
 
-    rows = []
-    for f in filings:
-        if f["ticker"] not in companies:
-            continue
-        if (f.get("stake") or {}).get("other_issuer"):
-            continue   # the company's own stake in another company: saved (so it isn't fetched again), not listed
-        cls = "f" + f["form"].replace("-", "")
-        rows.append(f'''
-      <div class="row" data-t="{e(f["ticker"])}" data-s="{e(SECTOR_OF.get(f["ticker"], "Other"))}" data-f="{e(f["form"])}" data-acc="{e(f["accession"])}" data-d="{e(f["date"][:7])}">
-        <button class="line">
-          <span class="tick">{e(f["ticker"])}</span>
-          <span class="badge {cls}">{e(f["form"])}</span>
-          <span class="what">{e(FORM_NAMES.get(f["form"], "Filing"))}<small class="{tone(f)}">{e(summary(f))}</small></span>
-          {'<span class="new">NEW</span>' if f["new"] else ''}
-          <span class="date">{e(nice_date(f["date"]))}</span>
-          <span class="chev">›</span>
-        </button>
-        <template class="dt"><div class="detail">{detail_html(f)}<a class="open" href="{e(f["link"])}" target="_blank" rel="noopener">Open the full filing on SEC.gov ↗</a></div></template>
-      </div>''')
+    filings_json = json.dumps(filings_payload(filings, companies), separators=(",", ":")).replace("</", "<\\/")
 
     new_count = sum(1 for f in filings if f["new"])
     # the page's title states what it found, not what it is
@@ -700,7 +783,7 @@ def write_dashboard(filings, companies, updating=False, public=False):
         "CARDS_BLOCK": crawler_view.CARDS_HTML.replace("__CARDS__", "".join(cards)),
         "COMPARE": compare_html,
         "FILINGS_BLOCK": crawler_view.FILINGS_HTML.replace("__FORMCHIPS__", form_chips).replace(
-            "__ROWS__", "".join(rows) or '<div class="empty">No filings yet.</div>'),
+            "__FILINGS_DATA__", filings_json),
         "COVERAGE": coverage_html,
         "LEAGUE_BLOCK": "" if public else f'<div class="blk" data-blk="league"><div class="sec-h" id="leagueSec"><h2>Paper predictions</h2>'
                                           f'<p>Logged before the result was known, scored against two plain guesses.</p></div>{paper_html}</div>',

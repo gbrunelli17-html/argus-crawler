@@ -655,9 +655,9 @@ JS = r"""
 
   // a company's deep dive in its own window: open a few to compare companies side by side
   window.openDeepWindow = t => {
-    const tpl = _byId("dd-" + t); if (!tpl) return;
+    const html = window.deepDiveHtml ? window.deepDiveHtml(t) : ""; if (!html) return;
     const el = document.createElement("div");
-    el.className = "dd-win"; el.appendChild(tpl.content.cloneNode(true));
+    el.className = "dd-win"; el.innerHTML = html;
     popOutPart("dd-" + t, el, t + " deep dive", false);
   };
   document.querySelector(".dd-inner").insertAdjacentHTML("afterbegin",
@@ -883,8 +883,9 @@ JS = r"""
     filings: () => goTo("filings"),
     new: () => { setNewOnly(true); goTo("filings"); },
   };
+  const allFilings = () => window.FILINGS_ROWS || $$(".row").map(r => ({ isNew: r.isNew, acc: r.dataset.acc, t: r.dataset.t, f: r.dataset.f }));
   $$(".stat[data-go]").forEach(b => {
-    if (b.dataset.go === "new" && !$$(".row").some(r => r.isNew)) { b.disabled = true; b.title = "No filings are new this check"; return; }
+    if (b.dataset.go === "new" && !allFilings().some(r => r.isNew)) { b.disabled = true; b.title = "No filings are new this check"; return; }
     b.onclick = () => GO[b.dataset.go]();
   });
 
@@ -902,17 +903,17 @@ JS = r"""
   };
   // filings already on the page count as announced, so turning alerts on doesn't replay old ones
   function markSeen() {
-    const acc = $$(".row").filter(r => r.isNew).map(r => r.dataset.acc);
+    const acc = allFilings().filter(r => r.isNew).map(r => r.acc);
     let seen = []; try { seen = JSON.parse(localStorage.getItem(SEEN) || "[]"); } catch (e) {}
     localStorage.setItem(SEEN, JSON.stringify([...new Set([...seen, ...acc])].slice(-500)));
   }
   function announceNew() {
     if (!S.notify || !("Notification" in window) || Notification.permission !== "granted") return;
     let seen = []; try { seen = JSON.parse(localStorage.getItem(SEEN) || "[]"); } catch (e) {}
-    const fresh = $$(".row").filter(r => r.isNew && !seen.includes(r.dataset.acc) && (!S.notifyPinned || PINS.has(r.dataset.t)));
+    const fresh = allFilings().filter(r => r.isNew && !seen.includes(r.acc) && (!S.notifyPinned || PINS.has(r.t)));
     markSeen();
     if (!fresh.length) return;
-    const what = fresh.slice(0, 4).map(r => `${r.dataset.t} ${r.dataset.f}`).join(", ") + (fresh.length > 4 ? `, and ${fresh.length - 4} more` : "");
+    const what = fresh.slice(0, 4).map(r => `${r.t} ${r.f}`).join(", ") + (fresh.length > 4 ? `, and ${fresh.length - 4} more` : "");
     const n = new Notification(`${fresh.length} new filing${fresh.length === 1 ? "" : "s"}`, { body: what, tag: "crawler-new" });
     n.onclick = () => { window.focus(); setNewOnly(true); goTo("filings"); n.close(); };
   }

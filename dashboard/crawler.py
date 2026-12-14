@@ -277,8 +277,8 @@ FILINGS_HTML = r"""
   <div class="ftools"><input type="search" id="fq" placeholder="Search filings by ticker, company or words" aria-label="Search filings"><span id="fCount" aria-live="polite"></span>
     <button type="button" class="newonly" id="newOnly" hidden>Only new filings <span aria-hidden="true">×</span></button></div>
   <div class="chips">__FORMCHIPS__</div>
+  <script type="application/json" id="filingsData">__FILINGS_DATA__</script>
   <div class="list" id="list">
-    __ROWS__
     <div class="empty" id="none" hidden>Nothing matches those filters.</div>
   </div>
   <div class="fmore"><button id="rowMore" hidden></button></div>
@@ -296,30 +296,154 @@ JS = r"""
   document.getElementById = id => _byId(id) || popDocs().map(d => d.getElementById(id)).find(Boolean) || null;
   document.querySelector = sel => _qs(sel) || popDocs().map(d => d.querySelector(sel)).find(Boolean) || null;
   const $$ = s => [document, ...popDocs()].flatMap(d => [...d.querySelectorAll(s)]);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#x27;"}[c]));
   // the sector filter can also be "PINNED": only the companies you starred (saved in Settings)
   const PINS = new Set(SETTINGS.pins || []);
   const sectorOk = (s, tk) => sct === "ALL" || (sct === "PINNED" ? PINS.has(tk) : s === sct);
-  // the filings list is long (over a thousand rows), so it shows one page at a time
+  // the filings list is long (2,600+ rows), so it lives as compact columnar JSON (#filingsData) and renders one page at a time
   const pageSize = () => +SETTINGS.rows || Infinity;
   let rowLimit = pageSize();
   const coName = {};
   $$(".co").forEach(c => coName[c.dataset.t] = (c.querySelector(".co-top span") || {}).textContent || "");
-  // what the search box matches: ticker, company name, form and the one-line summary
-  $$(".row").forEach(r => r.isNew = !!r.querySelector(".new"));
-  $$(".row").forEach(r => r.q = (r.dataset.t + " " + (coName[r.dataset.t] || "") + " " + [...r.querySelectorAll(".line span, .line small")].map(x => x.textContent).join(" ")).toLowerCase());
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const niceIso = d => { const p = String(d || "").split("-"); return p.length === 3 ? `${MON3[+p[1] - 1]} ${+p[2]}, ${p[0]}` : String(d || ""); };
+  const fullSecUrl = u => u && u[0] === "^" ? "https://www.sec.gov/Archives/edgar/data/" + u.slice(1) : (u || "");
+  const FILINGS_RAW = (() => {
+    const el = document.getElementById("filingsData");
+    try { return el ? JSON.parse(el.textContent) : { forms: {}, items8k: {}, sectors: {}, rows: [] }; }
+    catch (e) { return { forms: {}, items8k: {}, sectors: {}, rows: [] }; }
+  })();
+  const FILINGS_FORMS = FILINGS_RAW.forms || {};
+  const FILINGS_8K = FILINGS_RAW.items8k || {};
+  const FILINGS_SECTORS = FILINGS_RAW.sectors || {};
+  const FILINGS_BY_ACC = {};
+  const FILINGS_ROWS = (FILINGS_RAW.rows || []).map(row => {
+    const [tk, frm, acc, dt, sum, tn, nw, lnk, det] = row;
+    const s = FILINGS_SECTORS[tk] || "Other", nd = niceIso(dt), formName = FILINGS_FORMS[frm] || "Filing";
+    const rec = {
+      t: tk, s, f: frm, acc, d: dt, ym: dt.slice(0, 7), nd, sum, tone: tn, isNew: !!nw, link: fullSecUrl(lnk), det,
+      q: (tk + " " + (coName[tk] || "") + " " + frm + " " + formName + " " + sum + (nw ? " new" : "") + " " + nd).toLowerCase(),
+    };
+    FILINGS_BY_ACC[acc] = rec;
+    return rec;
+  });
+  window.FILINGS_ROWS = FILINGS_ROWS;
+  const expandedAcc = new Set();
+  let curScanAcc = null;
+  // rebuilds exact detail_html(f) + SEC link for one filing when its row is opened
+  function renderFilingDetailInner(r, items8k) {
+    const d = r.det;
+    if (!d) return "";
+    const kind = d[0];
+    if (kind === "nr") return '<p class="muted">Not read yet. It\'ll try again next check.</p>';
+    if (kind === "nn") return '<p class="muted">This filing has no tagged numbers the crawler knows how to read.</p>';
+    if (kind === "m") return `<p class="muted">${esc(d[1])}</p>`;
+    if (kind === "fin") {
+      const cards = d[1].map(c => {
+        const hasBefore = c.length > 3;
+        let head, pct, before, tag;
+        if (hasBefore) {
+          const up = !!c[7];
+          head = `${esc(c[0])} ${up ? "rose" : "fell"} from <b>${c[3]}</b> to <b>${c[1]}</b>`;
+          pct = c[6] ? `<span class="pct ${up ? "up" : "down"}">${c[6]}</span>` : "";
+          before = `<div class="bn"><span>Before</span><b>${c[3]}</b><small>${esc(c[4])}</small><a href="${esc(fullSecUrl(c[5]))}" target="_blank" rel="noopener">source</a></div>`;
+          tag = '<span class="tag">Changed</span>';
+        } else {
+          head = `${esc(c[0])}: <b>${c[1]}</b>`; pct = "";
+          before = '<div class="bn"><span>Before</span><b>—</b><small>no year-ago number found</small></div>';
+          tag = '<span class="tag plain">Reported</span>';
+        }
+        const now = `<div class="bn"><span>Now</span><b>${c[1]}</b><small>${esc(c[2])}</small><a href="${esc(r.link)}" target="_blank" rel="noopener">source</a></div>`;
+        return `<div class="change"><div class="ch-head">${tag}${pct}</div><p>${head}</p><div class="bns">${before}${now}</div></div>`;
+      }).join("");
+      return `<div class="changes">${cards}</div><p class="muted small">Numbers come from the data the company tagged in its filing. Tap "source" to check them on SEC.gov.</p>`;
+    }
+    if (kind === "f4") {
+      const [, owner, role, txs] = d;
+      const rows = txs.map(x => `<tr class="${x[1]}"><td>${esc(x[0])}</td><td><span class="dot"></span>${esc(x[2])}</td><td>${x[3]}</td><td>${x[4] || "—"}</td><td>${x[5] || "—"}</td></tr>`).join("");
+      const who = esc(owner) + (role ? ` · <span class="muted">${esc(role)}</span>` : "");
+      const table = rows ? `<table><thead><tr><th>Date</th><th>Type</th><th>Shares</th><th>Price</th><th>Value</th></tr></thead><tbody>${rows}</tbody></table>`
+        : '<p class="muted">No common stock traded (options or derivatives only).</p>';
+      return `<p class="who">${who}</p>${table}`;
+    }
+    if (kind === "13") {
+      const [, owners, amend, cls, evDate] = d;
+      const rows = owners.map(p => `<tr><td>${esc(p[0])}</td><td>${p[1]}</td><td>${p[2]}</td></tr>`).join("");
+      const what = r.f === "13D" ? "A 13D is the longer form, for 5%+ owners who don't certify that they are passive investors."
+        : "A 13G is the short form for 5%+ owners who certify that they are passive investors.";
+      return `<table><thead><tr><th>Owner</th><th>Shares</th><th>Of the class</th></tr></thead><tbody>${rows}</tbody></table>`
+        + `<p class="muted small">${esc(what)} ${amend ? "This one updates an earlier filing." : "This is the first filing, not an update."} `
+        + `Class: ${esc(cls || "not given")}. As of ${esc(evDate || "a date not given")}.</p>`;
+    }
+    if (kind === "144") {
+      const [, seller, rel, approx, sh, val, sold3m, planDates] = d;
+      const who = esc(seller) + (rel ? ` · <span class="muted">${esc(rel)}</span>` : "");
+      let rows = `<tr class="sale"><td>${esc(approx || "not given")}</td><td><span class="dot"></span>Planned sale</td><td>${sh}</td><td>—</td><td>${val || "—"}</td></tr>`;
+      rows += sold3m.map(s => `<tr><td>${esc(s[0])}</td><td>Sold in the 3 months before</td><td>${s[1]}</td><td>—</td><td>${s[2] || "—"}</td></tr>`).join("");
+      const plan = planDates.length ? `<p class="muted small">Says it is under a trading plan adopted ${esc(planDates.join(", "))}.</p>` : "";
+      return `<p class="who">${who}</p><table><thead><tr><th>Date</th><th>Type</th><th>Shares</th><th>Price</th><th>Value</th></tr></thead><tbody>${rows}</tbody></table>${plan}`
+        + '<p class="muted small">A Form 144 is a notice of a planned sale. The value is the seller\'s estimate on the notice day. The Form 4 filed after the sale says what actually happened.</p>';
+    }
+    if (kind === "8k") {
+      const codes = d[1];
+      if (!codes.length) return '<p class="muted">The SEC didn\'t list items for this one. Open it to see what it\'s about.</p>';
+      const lis = codes.map(c => {
+        const info = items8k[c] || ["Item " + c, 0];
+        return `<li class="${info[1] ? "flag" : ""}"><code>${esc(c)}</code>${esc(info[0])}${info[1] ? " <em>worth a closer look</em>" : ""}</li>`;
+      }).join("");
+      return `<ul class="items">${lis}</ul>`;
+    }
+    return "";
+  }
+  function renderFilingDetail(r) {
+    return `<div class="detail">${renderFilingDetailInner(r, FILINGS_8K)}<a class="open" href="${esc(r.link)}" target="_blank" rel="noopener">Open the full filing on SEC.gov ↗</a></div>`;
+  }
+  function renderFilingRow(r, forms, opts) {
+    const cls = "f" + r.f.replace(/-/g, "");
+    const exp = opts && opts.expanded ? " expanded" : "";
+    const scn = opts && opts.scan ? " scan" : "";
+    const det = opts && opts.expanded ? renderFilingDetail(r) : "";
+    return `<div class="row${exp}${scn}" data-t="${esc(r.t)}" data-s="${esc(r.s)}" data-f="${esc(r.f)}" data-acc="${esc(r.acc)}" data-d="${esc(r.ym)}">`
+      + `<button class="line">`
+      + `<span class="tick">${esc(r.t)}</span>`
+      + `<span class="badge ${cls}">${esc(r.f)}</span>`
+      + `<span class="what">${esc(forms[r.f] || "Filing")}<small class="${r.tone}">${esc(r.sum)}</small></span>`
+      + (r.isNew ? '<span class="new">NEW</span>' : "")
+      + `<span class="date">${esc(r.nd)}</span>`
+      + `<span class="chev">›</span>`
+      + `</button>${det}</div>`;
+  }
   function apply() {
-    let shown = 0, match = 0;
+    let match = 0;
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    $$(".row").forEach(r => {
-      const ok = (t === "ALL" || r.dataset.t === t) && (f === "ALL" || r.dataset.f === f) && sectorOk(r.dataset.s, r.dataset.t)
+    const matchedByMonth = {};   // month -> matching filings, counting ones past the current page too
+    const visible = [];
+    for (let i = 0; i < FILINGS_ROWS.length; i++) {
+      const r = FILINGS_ROWS[i];
+      const ok = (t === "ALL" || r.t === t) && (f === "ALL" || r.f === f) && sectorOk(r.s, r.t)
                  && words.every(w => r.q.includes(w)) && (!newOnly || r.isNew);
-      if (ok) match++;
-      r.matched = ok;
-      const show = ok && match <= rowLimit;
-      r.style.display = show ? "" : "none"; if (show) shown++;
-    });
-    drawMonths();
-    document.getElementById("none").hidden = match > 0;
+      if (!ok) continue;
+      match++;
+      matchedByMonth[r.ym] = (matchedByMonth[r.ym] || 0) + 1;
+      if (visible.length < rowLimit) visible.push(r);
+    }
+    const shown = visible.length;
+    const list = document.getElementById("list");
+    if (list) {
+      let html = "", last = null;
+      for (let i = 0; i < shown; i++) {
+        const r = visible[i];
+        if (r.ym !== last) {
+          last = r.ym;
+          const [y, m] = last.split("-"), n = matchedByMonth[last];
+          html += `<div class="grp"><b>${MONTHS[+m - 1]} ${y}</b><span>${n} filing${n === 1 ? "" : "s"}</span></div>`;
+        }
+        html += renderFilingRow(r, FILINGS_FORMS, { expanded: expandedAcc.has(r.acc), scan: curScanAcc === r.acc });
+      }
+      const emptyMsg = FILINGS_ROWS.length ? "Nothing matches those filters." : "No filings yet.";
+      list.innerHTML = html + `<div class="empty" id="none"${match > 0 ? " hidden" : ""}>${emptyMsg}</div>`;
+    }
     document.getElementById("fCount").textContent = match ? `Showing ${shown.toLocaleString()} of ${match.toLocaleString()}` : "0 filings match";
     const more = document.getElementById("rowMore");
     more.hidden = shown >= match;
@@ -327,25 +451,6 @@ JS = r"""
     $$(".co").forEach(c => { c.classList.toggle("on", c.dataset.t === t); c.style.display = sectorOk(c.dataset.s, c.dataset.t) ? "" : "none"; });
     if (typeof wsFilter === "function") wsFilter();   // the Workspace's watchlist follows the sector filter too
     if (typeof filterFindings === "function") filterFindings();   // the sector and company filters scope the findings too
-  }
-  // a heading above each month of filings, with how many filings in that month match the filters
-  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  function drawMonths() {
-    const list = document.getElementById("list");
-    list.querySelectorAll(".grp").forEach(g => g.remove());
-    const rows = [...list.querySelectorAll(".row")];
-    const matched = {};   // month -> matching filings, counting ones past the current page too
-    rows.forEach(r => { if (r.matched) matched[r.dataset.d] = (matched[r.dataset.d] || 0) + 1; });
-    let last = null;
-    rows.forEach(r => {
-      if (r.style.display === "none" || r.dataset.d === last) return;
-      last = r.dataset.d;
-      const [y, m] = last.split("-"), n = matched[last];
-      const g = document.createElement("div");
-      g.className = "grp";
-      g.innerHTML = `<b>${MONTHS[+m - 1]} ${y}</b><span>${n} filing${n === 1 ? "" : "s"}</span>`;
-      r.before(g);
-    });
   }
   function setChip(group, val) {
     $$(".chip[data-" + group + "]").forEach(x => x.classList.toggle("on", x.dataset[group] === val));
@@ -355,12 +460,16 @@ JS = r"""
   }
   $$(".chip").forEach(c => c.onclick = () => c.dataset.s !== undefined ? setChip("s", c.dataset.s) : setChip("f", c.dataset.f));
   $$(".co").forEach(c => c.onclick = () => setChip("t", t === c.dataset.t ? "ALL" : c.dataset.t));
-  // each row's details wait in a <template> (parsed, but not built or drawn) until the row is first opened:
-  // with 2,600+ filings that's most of the page's elements, so the page starts lighter
-  $$(".line").forEach(b => b.onclick = () => {
-    const row = b.parentElement, waiting = row.querySelector(":scope > template.dt");
-    if (waiting) waiting.replaceWith(waiting.content.cloneNode(true));
-    row.classList.toggle("expanded");
+  // each row's details are built from #filingsData on first open, so only opened filings create detail DOM
+  document.getElementById("list").addEventListener("click", ev => {
+    const b = ev.target.closest(".line"); if (!b) return;
+    const row = b.parentElement, acc = row.dataset.acc;
+    if (!row.querySelector(":scope > .detail")) {
+      const rec = FILINGS_BY_ACC[acc];
+      if (rec) row.insertAdjacentHTML("beforeend", renderFilingDetail(rec));
+    }
+    const on = row.classList.toggle("expanded");
+    if (on) expandedAcc.add(acc); else expandedAcc.delete(acc);
   });
   document.getElementById("rowMore").onclick = () => { rowLimit += pageSize(); apply(); };
   let qTimer;   // wait for a short pause in typing before filtering 1,000+ rows
@@ -375,7 +484,6 @@ JS = r"""
   const rep = document.getElementById("rep");
   // standing still: reduced motion, Settings → Animations off, or ?still (web.js decides, asked each time)
   const isStill = () => window.Web ? Web.reduce() : matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const COLORS = __SPIDER_COLORS__;   // every spider colour (dashboard/themes.py)
   window.SPIDER_COLORS = COLORS;
   let C = COLORS.starlight;
@@ -682,6 +790,7 @@ JS = r"""
       sbLive.textContent = liveNow ? "LIVE" : "Replay"; sbLive.classList.toggle("replay", !liveNow);
       sbLive.title = liveNow ? "Reading your document now, in this browser" : "Replaying what the last check read from SEC.gov";
       updateBar();
+      curScanAcc = item.acc;
       $$(".row.scan").forEach(r => r.classList.remove("scan"));
       const row = document.querySelector(`.row[data-acc="${item.acc}"]`); if (row) row.classList.add("scan");
       if (isStill()) { targets.forEach(t => hit(t, true)); finish(); }
