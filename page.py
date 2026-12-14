@@ -809,6 +809,11 @@ def write_dashboard(filings, companies, updating=False, public=False):
                           "study": json.loads(study_file.read_text()) if study_file.exists() else None,
                           "paper_folder": sc.DATA / "paper",
                           "pred_log": sc.predictions.read_log(sc.PREDICTIONS_LOG_FILE)})   # paper predictions: private only
+            try:   # the simulated Bot Arena (paper/arena.py): private only. A problem here leaves the Arena out, nothing else
+                from paper import arena
+                extra["arena"] = arena.payload()
+            except Exception as ex:
+                print(f"Couldn't read the Bot Arena's saved runs: {ex}")
         # electricity demand (EIA, public domain) and Wikipedia views (CC0): on both copies; not used by any finding rule
         outside = {**sc.outside_data(public), "grid": sc.load_cache(sc.GRID_FILE), "pageviews": sc.load_cache(sc.PAGEVIEWS_FILE),
                    "treasury": sc.load_cache(sc.TREASURY_FILE), "cot": sc.load_cache(sc.COT_FILE),

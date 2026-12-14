@@ -751,6 +751,7 @@ def build(found, fstats, filings, companies_saved, sector_of, sector_order, outs
             data["pred"] = {"rules": predictions.by_rule(extra["pred_log"], prices), "version": predictions.RULES_VERSION,
                             "logged": len(extra["pred_log"])}
         data["paper"] = paper(extra["paper_folder"]) if extra.get("paper_folder") else None
+        data["arena"] = extra.get("arena")   # the simulated Bot Arena: every bot's saved runs (private only)
         data["priceCoverage"] = extra.get("price_coverage")
         # dated filings and insider trades for the marks under each private price chart (the last year and a bit)
         data["daily"] = daily_time()                       # when the daily check runs (this Mac's schedule): private

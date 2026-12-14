@@ -29,6 +29,7 @@ NEVER = [
     (r"finnhub", "Finnhub headlines (personal use only, no redistribution)"),
     (r"paper-predictions|paper predictions|predictions_log", "the paper predictions (private page only)"),
     (r'"px":\{|"pp":\{|"pc_last"', "prices or paper calls in the Workspace's data (private page only)"),
+    (r'"arena":\{|"spy_hold"|"results_seen"', "the simulated Bot Arena (private page only)"),
     (r"tiingo", "Tiingo prices (internal use only, never shown to others)"),
     (r'id="econ"', "the FRED economy box (FRED numbers are never saved)"),
     (r'id="ctlBtn"|id="runPanel"|/api/run', "the Run panel (it only works on your own computer)"),
