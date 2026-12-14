@@ -57,6 +57,8 @@ core research accounting has unresolved defects.
 
 ### 1. Corporate-action accounting
 
+**Status:** 2026-12-14. Fixed in `423af45`. The simulated account adjusts shares, entry and prior close before trading. Both engines exclude entry-day dividends.
+
 `paper/engine.py`, `simulate()`:
 
 - Dividends are credited to positions remaining after that day's opening and closing operations.
@@ -76,6 +78,8 @@ Financial reference: [Investor.gov on ex-dividend entitlement](https://www.inves
 
 ### 2. Price enrichment and corrections
 
+**Status:** 2026-12-14. `wanted()` requests enrichment after five non-Tiingo days lack volume. `0144267` keeps revised closes separately.
+
 `sources/tiingo_prices.py`, `wanted()`, and `sources/prices.py`, `merge_day()`:
 
 - After the initial history fill, requests target sufficiently large missing-date gaps. A complete Finnhub week
@@ -87,6 +91,8 @@ Financial reference: [Investor.gov on ex-dividend entitlement](https://www.inves
 
 ### 3. Missing-day statistics
 
+**Status:** 2026-12-14. Dashboard statistics now pass SPY trading days to `daily_returns()` to skip gaps (`0144267`). The calendar remains optional.
+
 `quant.py`, `daily_returns()` and `aligned()`:
 
 - Adjacent saved rows may span missing trading days. A Monday-to-Wednesday 100 -> 121 move became a single 21% daily
@@ -97,6 +103,8 @@ Financial reference: [Investor.gov on ex-dividend entitlement](https://www.inves
   The event study already performs stricter calendar checks.
 
 ### 4. DCF model consistency
+
+**Status:** 2026-12-14. Open. The page still defaults missing cash and debt to zero. It gives a cash flow formula without specifying firm versus equity cash flow or the matching discount rate.
 
 `dashboard/static/site.js`, `lab/dcf`, and `quant.py`, `dcf()`:
 
@@ -112,6 +120,8 @@ Financial reference: [Damodaran on cash-flow definitions](https://pages.stern.ny
 
 ### 5. Paper benchmark and summary accounting
 
+**Status:** 2026-12-14. `423af45` includes starting cash in returns and dividends in trade results. SPY total return still starts at the first close, while the simulated account starts with cash.
+
 `paper/engine.py`, `summary()`:
 
 - Portfolio equity receives dividends; SPY comparison uses raw close-to-close prices. Return conventions differ.
@@ -123,6 +133,8 @@ P&L from total economic P&L.
 
 ### 6. Reproducibility and append-only state
 
+**Status:** 2026-12-14. `36c0d6e` logs runs and archives replaced results. Replacing a held-out event study now requires `--force-held-out`.
+
 `paper/__main__.py`, `live()`, and `research/event_study.py`, `main()`:
 
 - Live paper reruns the full simulation using current code/data, then appends unseen records. An engine correction
@@ -132,6 +144,8 @@ P&L from total economic P&L.
   original results and label corrected successor results instead of silently replacing them.
 
 ### 7. Frontend cleanup, weight, and duplicate interface models
+
+**Status:** 2026-12-14. `lineChart._cleanups` runs on route changes. After `8f88335` and `cb8c389`, reported sizes were 11.7 MB private and 8.2 MB public. Navigation is planned in [the company view plan](company-view-plan.md).
 
 `dashboard/static/site.js`, `lineChart()`/`route()`; `dashboard/site.py`; `page.py`; `dashboard/workspace.py`:
 
@@ -150,6 +164,8 @@ Visual evidence: `docs/images/dashboard.jpg`, `docs/images/company.jpg`. Light p
 `docs/design/screens/direction-4-web-company-CRVO-light.jpg` (explicitly made-up sample data).
 
 ### 8. MCP cache freshness
+
+**Status:** 2026-12-14. `Store.load()` checks modification time and file size (`423af45`). `save_json()` replaces cache files atomically (`052f4d2`).
 
 `mcp_server.py`, `Store.load()`:
 

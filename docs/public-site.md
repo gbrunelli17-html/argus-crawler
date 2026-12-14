@@ -38,6 +38,10 @@ panel). It never uploads or pushes anything.
 
 | Source | On the public page | Terms, as checked on 2026-12-07 |
 | --- | --- | --- |
+| BLS | monthly CPI-U, unemployment, nonfarm payrolls and final-demand PPI on both copies | US public domain |
+| Treasury Fiscal Data | daily public debt and Treasury cash balance on both copies | US public domain |
+| openFDA | recent drug recall reports on both copies | US public domain |
+| USAspending | federal contract obligations by fiscal year for LMT, BA and PLTR on both copies | US public domain |
 | SEC EDGAR | filings, numbers, insider trades, quoted lines from filings | US government data, public |
 | SEC frames | where each company sits among all large companies | same |
 | GDELT | news counts per company, and headline links | free to republish, including commercially, with a citation and a link to gdeltproject.org (the footer has both). The terms don't name the news API specifically, and the headlines and links belong to the news sites they point to |

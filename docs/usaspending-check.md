@@ -1,3 +1,5 @@
+> **Update, 2026-12-14.** Argus now uses [USAspending](../sources/usaspending.py) for annual federal contract obligations for LMT, BA and PLTR. Each parent company’s UEI was checked by hand. The original research follows.
+
 # USAspending.gov: a research check (not in the app)
 
 **First pass, 2026-12-07. Research only: nothing here is used by the crawler.**

@@ -8,7 +8,7 @@ where each piece lives and the rules that keep every page alike. To see all of i
 
 | File | Holds |
 | --- | --- |
-| `dashboard/static/tokens.css` | every colour, font and space, for dark and light. Change a value here and every page follows |
+| `dashboard/static/tokens.css` | every colour, font and space. Change a value here and every page follows |
 | `dashboard/static/base.css` | the shared pieces: top bar, headlines, hubs, panels, rows, tables, strength marks, filters, terminal, footer |
 | `dashboard/static/web.js` | `Web.draw` (one spider's web), `Web.spin` (spins it in once), `Web.line` (a glowing line), `Web.sky` (the stars) |
 | `dashboard/vendor/InterVariable.woff2` | the font, Inter 4.1 (SIL Open Font License, `Inter-OFL.txt`) |
@@ -17,13 +17,11 @@ where each piece lives and the rules that keep every page alike. To see all of i
 
 ## Rules
 
-- **Two modes.** Dark (a black night sky with stars) is the default; light is pale gray with no stars. Picked by
-  `<html data-mode>`, remembered in the browser.
+- **Dark only.** The page uses a dark background with stars.
 - **One font.** Inter for everything. Numbers use tabular digits so columns line up.
 - **Headlines are the loud part:** huge, bold, silver. Everything else is quiet: hairlines instead of boxes,
   small muted labels.
-- **Colour only means something.** Teal `#2bb3a3` up / buys, orange `#f0703c` down / sales (darker shades in light
-  mode), amber for high findings and "far from normal". Every change also carries a + or −, so colour is never
+- **Colour only means something.** Teal `#2bb3a3` up / buys, orange `#f0703c` down / sales, amber for high findings and "far from normal". Every change also carries a + or −, so colour is never
   alone. The index (SPY) line is gray.
 - **Strength** is three bars plus the word (low, medium, high): shape and text, not just colour.
 - **Simulated** things wear an amber outlined tag, and past-data (backtest) ones a dashed tag. Private-only things
@@ -33,11 +31,11 @@ where each piece lives and the rules that keep every page alike. To see all of i
 
 ## Contrast (checked by the test)
 
-| | Dark | Light | Needs |
-| --- | --- | --- | --- |
-| Faintest text (`--faint`) | 5.64:1 | 4.82:1 | 4.5:1 |
-| Up / down words | 9.54 / 8.40 | 5.23 / 4.98 | 4.5:1 |
-| Up / down marks | 8.08 / 7.09 | 3.92 / 4.27 | 3:1 |
-| Index line (`--spy`) | 6.75 | 3.62 | 3:1 |
+| | Dark | Needs |
+| --- | --- | --- |
+| Faintest text (`--faint`) | 5.64:1 | 4.5:1 |
+| Up / down words | 9.54 / 8.40 | 4.5:1 |
+| Up / down marks | 8.08 / 7.09 | 3:1 |
+| Index line (`--spy`) | 6.75 | 3:1 |
 
 Text is also checked on the see-through panels, as they show on screen.

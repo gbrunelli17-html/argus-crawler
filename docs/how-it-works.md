@@ -133,6 +133,10 @@ At the end of the loop, everything is written to `data/filings.json`.
 
 | Source | File | Saved in | How often it changes |
 | --- | --- | --- | --- |
+| BLS prices, unemployment and payrolls (both copies) | `sources/bls.py` | `bls.json` | monthly |
+| Treasury Fiscal Data, public debt and cash balance (both copies) | `sources/fiscal_data.py` | `fiscal_data.json` | daily |
+| openFDA drug recalls (both copies) | `sources/openfda.py` | `openfda.json` | as reports appear |
+| USAspending federal contract obligations for LMT, BA and PLTR (both copies) | `sources/usaspending.py` | `usaspending.json` | totals by fiscal year |
 | News counts (GDELT) | `sources/news.py` | `news.json` | daily; GDELT often says "too many requests", so it fills in over several checks |
 | Short volume (FINRA) | `sources/shorts.py` | `shorts.json` | each trading day |
 | Short interest (FINRA) | `sources/short_interest.py` | `short_interest.json` | twice a month |

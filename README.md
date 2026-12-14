@@ -177,7 +177,7 @@ a dark-only Argus obsidian palette (`#080B10`) with colorblind-checked data hues
 
 **Getting around:**
 - **Search** (⌘K on a Mac, Ctrl+K elsewhere): type a page, a ticker or words from a finding and go straight there.
-- `1` to `5` open the five sections, `H` goes home, `T` switches dark and light, `j`/`k` move to the next or
+- `1` to `5` open the five sections, `H` goes home, `j`/`k` move to the next or
   previous company on a company's page, `R` opens the Run panel, `/` searches the filings, `,` opens Settings.
 - The sector filter under the top bar applies to the pages it makes sense on (findings, insiders, filings,
   companies, crawler).
@@ -344,11 +344,12 @@ python3 argus_crawler.py --serve    # the dashboard at http://127.0.0.1:8000 wit
 python3 argus_crawler.py --serve --loop   # the same, with "Keep checking" switched on from the start
 python3 argus_crawler.py --rebuild  # rebuild the page from saved data (no internet): the Run panel's "Rebuild"
 python3 argus_crawler.py --news     # only fill in news from GDELT (no SEC requests), for up to an hour
-python3 argus_crawler.py --grid-views   # only electricity demand (EIA), Treasury yields, ECB exchange rates, CFTC positions and Wikipedia views (no SEC requests)
+python3 argus_crawler.py --grid-views   # refresh ten outside sources, including BLS, Fiscal Data, openFDA and USAspending (no SEC requests)
 python3 argus_crawler.py --public   # a copy for a public website, without FINRA or FRED (docs/public-site.md)
 python3 schedule.py install       # on a Mac: run one check every day at 7:00 by itself (status / remove too)
 python3 -m findings               # print the findings from saved data, no internet needed
 python3 readme_numbers.py         # update the numbers in "What it found" from saved data
+python3 tools/page_weight.py      # show what takes up space in the dashboard and public copy, if present
 python3 check_public.py           # build the public copy and check it for anything private (never uploads)
 python3 mcp_server.py             # the saved data, read-only, for an AI assistant (see below)
 python3 -m unittest discover tests -v   # run the tests (all on made-up data)
@@ -390,6 +391,8 @@ own devices only (never `funnel`, which is public), plus one `PHONE_HOST` line i
 **Changing the companies.** Use **Companies watched** in the Run panel, or edit `watchlist.txt`. A `[Sector]` line starts a group, then one ticker per line.
 For a company the news search doesn't know yet, add its name: `ABNB = Airbnb`. Only companies that file 10-Qs and
 10-Ks with the SEC work; foreign companies like TSMC file other forms.
+
+Private simulations, the backtest, the event study and replay log runs in `data/runs.jsonl` and archive replaced results in `data/runs/`.
 
 **Starting fresh.** Saved data goes into the `data/` folder. Delete it to start over.
 
@@ -452,7 +455,7 @@ argus-crawler/
 │   ├── big_picture.py         # Today: where to look first, and across the market
 │   ├── compare.py             # two companies side by side
 │   ├── controls.py            # the Run button and panel (asks server.py to run a check)
-│   ├── themes.py              # spider colours and the data colours' light-mode shades
+│   ├── themes.py              # spider colours for the live crawl
 │   ├── tape.py                # the insider tape
 │   ├── heatmap.py             # findings by week, per company
 │   └── coverage.py            # what each source has saved

@@ -12,6 +12,7 @@ A Python tool that watches 61 companies (`watchlist.txt`, read by `watchlist.py`
 finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
 - `argus_crawler.py` (with `sec_crawler.py` compat shim, `./argus` CLI, and `Argus.command` launcher): fetching (SEC via `get()`), the main check, the command-line entry points
 - `page.py`: formatting and `write_dashboard()` (handed back out as `argus_crawler.write_dashboard`; load it through `argus_crawler`)
+- `envfile.py` reads private settings from `.env`. Shell settings take priority.
 - `schedule.py`: `install`/`status`/`remove` a daily launchd job (`com.argus.daily`, Mac) that runs `argus_crawler.py --daily` (the check, then the simulated paper step, its weekly summary in `data/paper/weekly/` and a notification); logs in `logs/`
 - `server.py`: `--serve`, the local server (127.0.0.1 only) that serves the dashboard and fresh FRED numbers
 - `predictions.py`: paper predictions (written RULES table, append-only log, scoring vs "always up" / "repeat the last move");
@@ -21,8 +22,11 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   `convergence.py` (independent kinds of source lining up; runs last), `alerts.py` (Mac notification for new high findings), `log.py` (append-only findings log; raise `RULE_VERSIONS` when a rule changes), `__main__.py` (`python3 -m findings`)
 - `dashboard/site.py` + `site_data.py` + `static/` (`site.js`, `site.css`, `base.css`, `tokens.css`, `web.js`): the site.
   One self-contained `dashboard.html`, hash-routed: hubs Markets, Research, Data, Tools, Crawler; company pages
-  (`#company/NVDA/risk`); Inter font, dark/light (`T`). `site_data.build` makes one JSON object the pages draw from;
+  (`#company/NVDA/risk`); Inter font, dark only. `site_data.build` makes one JSON object the pages draw from;
   private-only parts (Tiingo stats, study, paper, provider names) only go in when `public` is False
+- `dashboard/design.py` bundles Inter, the shared styles and the web animation for offline use.
+- `dashboard/static/ask.js` uses written rules to filter findings and insider trades from a question on the page.
+- Cortex (`#crawler` in `dashboard/static/site.js`) lets you inspect a source or trace one company's findings.
 - The sections built before live on as blocks (`.blk[data-blk=...]`) that pages show: `crawler.py` (spider, live crawl,
   Read a document, cards, filings list), `workspace.py` (a company's Overview: watchlist, uPlot chart, findings rail;
   prices private only), `view.py` (every chart, findings, deep-dives), `settings.py` (Settings drawer, pop-outs, pins,
@@ -34,6 +38,7 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   (rules on the past, point in time), `research/event_study.py` (frozen rules: `docs/event-study-rules.md`; held-out
   2026 run once on 2026-12-12), `paper/` (simulated trading: `strategy.py` rules, `engine.py`, `weekly.py`;
   `python3 -m paper [--backtest]`), `findings/news_flags.py` (stories, 8-K without news, news without 8-K)
+- `research/rule_test.py` checks how often gross margin falls after inventory growth outpaces revenue growth.
 - Lab calculators: maths in `quant.py`, the page's copy in `dashboard/static/calc.js` (`tests/test_calc.py` checks
   they agree via node); pages `#lab`, `#lab/options|dcf|growth|real|var|pair|bond|ytm|payoff|frontier` (frontier private); `#recession` (private, FRED live),
   `#fed` (Fed and rates: Treasury yield curve and spreads, then the Fed); `#workflows` (Research: findings around each 10-Q/10-K, sector outliers,
@@ -44,6 +49,7 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
 - `mcp_server.py`: stdio MCP server, standard library only, read-only tools over `data/*.json` (findings, company,
   insider trades, filings); never imports `sec_crawler` or reads `.env`; FINRA and prices only with `--private`.
   Speaks MCP 2026-07-28 (no handshake, `_meta` version) and 2025-11-25 and earlier (`initialize`); spec checked 2026-12-13
+- `tools/page_weight.py` reports page sizes before and after gzip and shows which parts take up space.
 - `tools/us_dots.py`: run by hand; turns Natural Earth's public-domain state outlines into `dashboard/static/us-dots.json`
   (the Data page's agents map; the one committed JSON). Companies' states: `state`/`city` from the SEC submissions
   business address (`company_info`). One spider moves at a time: `Web.spider` token in `web.js` (Live crawl wins)
@@ -67,13 +73,18 @@ finds what stands out, shows it on `dashboard.html`, and exports Markdown notes.
   the CFTC; `#data/positioning`, agent 09), `fx.py` (ECB euro reference rates via data-api.ecb.europa.eu, no key, 29 currencies daily
   since 2016; free reuse with the ECB cited; per-dollar rates are calculated and labelled so; `#fx` on Markets).
   `ecb_rates.py` (the ECB's three key rates, every change since 1999, same portal; both copies).
-  `python3 sec_crawler.py --grid-views` fetches these six (no SEC)
+  `bls.py` (monthly CPI-U, unemployment, nonfarm payrolls and final-demand PPI, optional `BLS_API_KEY` for v2, public domain, both copies).
+  `fiscal_data.py` (daily Treasury cash balance and US public debt, no key, public domain, both copies).
+  `openfda.py` (recent FDA drug recall reports, no key, public domain, both copies).
+  `usaspending.py` (federal contract obligations by fiscal year for LMT, BA and PLTR, no key, public domain, both copies).
+  `python3 sec_crawler.py --grid-views` fetches these ten sources from `grid.py` through `usaspending.py` (no SEC)
   `schedules.py` (Fed FOMC, ECB Governing Council, Bank of England MPC, EIA weekly and FINRA short interest dates copied
   from their own calendars, checked 2026-12-12/13; nothing past the last published date; FINRA and Bank of England rows
   (and its hand-copied Bank Rate, `BOE_RATE`) private only: the Bank's site is personal-use and its database blocks bots;
   add new years and rate changes by hand)
 - Caches (git-ignored) in `data/`: `filings.json`, `findings.json`, `news.json`, `shorts.json`, `short_interest.json`, `frames.json`,
-  `tickers_cache.json`, `insider_history.json`, `replay_findings.json`, `event_study.json`, `study/`, `paper/`, `holdings_13f.json`, `headlines.json`, `energy.json`, `grid.json`, `pageviews.json`, `treasury.json`, `cot.json`, `fx.json`, `ecb_rates.json`, `prices.json`, `predictions_log.jsonl` (append-only), `crawler.lock`, `findings_log.jsonl` (append-only, never rewritten). Paths are set once near the top of `sec_crawler.py`.
+  `tickers_cache.json`, `insider_history.json`, `replay_findings.json`, `event_study.json`, `runs.jsonl` (append-only), `runs/`, `study/`, `paper/`, `holdings_13f.json`, `headlines.json`, `energy.json`, `grid.json`, `pageviews.json`, `treasury.json`, `cot.json`, `fx.json`, `ecb_rates.json`,
+  `bls.json`, `fiscal_data.json`, `openfda.json`, `usaspending.json`, `rule_test_rows.json`, `prices.json`, `predictions_log.jsonl` (append-only), `crawler.lock`, `findings_log.jsonl` (append-only, never rewritten). Paths are set once near the top of `sec_crawler.py`.
 The plan and what was checked about each API are in `docs/plan-next-stages.md`.
 
 ## How the owner works
